@@ -8,4 +8,5 @@
 - [#5](https://github.com/dblock/bored-ci/pull/5): Add a security policy, a Sponsor button, coverage on Coveralls, and cancel superseded pull request runs - [@dblock](https://github.com/dblock).
 - [#6](https://github.com/dblock/bored-ci/pull/6): Add a logo - [@dblock](https://github.com/dblock).
 - [#7](https://github.com/dblock/bored-ci/pull/7): Lint the documentation with ESLint, checking heading case, links and unlinked pages, and restructure the contributor documents - [@dblock](https://github.com/dblock).
+- [#8](https://github.com/dblock/bored-ci/pull/8): Test endpoint publishing and discovery, the Pinggy tunnel, and a real bore tunnel end to end - [@dblock](https://github.com/dblock).
 - Your contribution here.

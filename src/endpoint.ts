@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ArtifactNotFoundError, DefaultArtifactClient } from '@actions/artifact';
+import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import type { Endpoint } from './client.js';
 import { message } from './client.js';
 
@@ -29,19 +29,28 @@ export function parseEndpoint(text: string): Published {
   return { store: value.store, host: value.host, port: value.port };
 }
 
-async function upload(name: string, content: object): Promise<void> {
+async function upload(name: string, content: object, artifacts: ArtifactClient): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
   await writeFile(join(dir, FILE), JSON.stringify(content));
-  await new DefaultArtifactClient().uploadArtifact(artifactName(name), [join(dir, FILE)], dir, { retentionDays: 1 });
+  await artifacts.uploadArtifact(artifactName(name), [join(dir, FILE)], dir, { retentionDays: 1 });
 }
 
-export async function publishEndpoint(name: string, store: string, endpoint: Endpoint): Promise<void> {
-  await upload(name, { store, host: endpoint.host, port: endpoint.port });
+export async function publishEndpoint(
+  name: string,
+  store: string,
+  endpoint: Endpoint,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<void> {
+  await upload(name, { store, host: endpoint.host, port: endpoint.port }, artifacts);
 }
 
 // Tells waiting workers that the coordinator failed, so that they fail at once with its error.
-export async function publishFailure(name: string, error: string): Promise<void> {
-  await upload(name, { error });
+export async function publishFailure(
+  name: string,
+  error: string,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<void> {
+  await upload(name, { error }, artifacts);
 }
 
 // Waits for the coordinator to publish its endpoint, checking every interval until the timeout.
@@ -50,8 +59,8 @@ export async function discoverEndpoint(
   timeoutMs: number,
   intervalMs: number,
   log: (line: string) => void,
+  client: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<Published> {
-  const client = new DefaultArtifactClient();
   const artifact = artifactName(name);
   const deadline = Date.now() + timeoutMs;
   log(`Waiting for the coordinator to publish ${artifact}.`);

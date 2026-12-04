@@ -40,6 +40,10 @@ describe('listTasks', () => {
   it('fails when the command fails, including in a pipeline', async () => {
     await expect(listTasks('false | cat')).rejects.toThrow('The list command exited with 1.');
   });
+
+  it('fails when a signal kills the command', async () => {
+    await expect(listTasks('kill -KILL $$')).rejects.toThrow('The list command exited with 128.');
+  });
 });
 
 describe('runTasks', () => {

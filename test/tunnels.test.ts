@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { boreUrl, parseBoreAddress } from '../src/tunnels/bore.js';
 import { parseTunnel, TUNNELS } from '../src/tunnels/index.js';
-import { createIdentity, parsePinggyAddress, pinggyArgs } from '../src/tunnels/pinggy.js';
+import { createIdentity, openPinggy, parsePinggyAddress, pinggyArgs } from '../src/tunnels/pinggy.js';
 import { startTunnel, stripColors } from '../src/tunnels/process.js';
 
 // Stands in for tunnel commands with scripts that print like them, so the tests need no network.
@@ -127,6 +127,29 @@ describe('createIdentity', () => {
     expect(readFileSync(identity, 'utf8')).toContain('BEGIN OPENSSH PRIVATE KEY');
     expect(readFileSync(`${identity}.pub`, 'utf8')).toMatch(/^ssh-ed25519 \S+ bored-ci\n$/);
     rmSync(dirname(identity), { recursive: true, force: true });
+  });
+});
+
+describe('openPinggy', () => {
+  it('runs ssh with a new key and reads the address that Pinggy prints', async () => {
+    // Stands in for ssh on the PATH: it fails unless given an existing key, then prints the server and forwarded port.
+    const bin = mkdtempSync(join(dir, 'bin-'));
+    writeFileSync(
+      join(bin, 'ssh'),
+      '#!/usr/bin/env bash\n' +
+        'while [ $# -gt 0 ]; do case $1 in -i) key=$2; shift;; -R) forward=$2; shift;; tcp@*) host=${1#tcp@};; esac; shift; done\n' +
+        'test -f "$key" || exit 3\necho "tcp://$host:${forward##*:}"\nexec sleep 30\n',
+    );
+    chmodSync(join(bin, 'ssh'), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      const tunnel = await openPinggy(32768, 'a.pinggy.io', 5_000);
+      expect(tunnel).toMatchObject({ host: 'a.pinggy.io', port: 32768 });
+      tunnel.stop();
+    } finally {
+      process.env.PATH = path;
+    }
   });
 });
 

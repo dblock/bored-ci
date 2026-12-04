@@ -21,7 +21,7 @@ export function boreUrl(version: string, platform: string, arch: string): string
 }
 
 // Downloads bore once per runner and returns the path to its binary.
-async function installBore(): Promise<string> {
+export async function installBore(): Promise<string> {
   const cached = tc.find('bore', BORE_VERSION);
   if (cached) return join(cached, 'bore');
   const archive = await tc.downloadTool(boreUrl(BORE_VERSION, process.platform, process.arch));
