@@ -17,9 +17,9 @@ inputs:
   retries:
     description: How many times to retry a failed task, possibly on another worker.
     default: '0'
-  timeout-minutes:
-    description: How long to wait for all workers to finish before failing.
-    default: '30'
+  timeout:
+    description: How long to wait for all workers to finish before failing, in seconds.
+    default: '1800'
   name:
     description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
     default: bored-ci

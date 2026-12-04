@@ -103,7 +103,7 @@ export async function discoverEndpoint(
     }
     if (Date.now() >= deadline) {
       throw new Error(
-        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 60_000)} minute(s); check that a coordinator with the same name runs in this workflow.`,
+        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 1000)} second(s); check that a coordinator with the same name runs in this workflow.`,
       );
     }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));

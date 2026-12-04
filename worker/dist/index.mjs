@@ -114971,7 +114971,7 @@ async function discoverEndpoint(name, timeoutMs, intervalMs, log2, client2 = new
     }
     if (Date.now() >= deadline) {
       throw new Error(
-        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 6e4)} minute(s); check that a coordinator with the same name runs in this workflow.`
+        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 1e3)} second(s); check that a coordinator with the same name runs in this workflow.`
       );
     }
     await new Promise((resolve2) => setTimeout(resolve2, intervalMs));
@@ -115285,8 +115285,8 @@ async function work(queue, options) {
 async function main() {
   const name = parseName(getInput("name"));
   const run = getInput("run", { required: true });
-  const waitMinutes = parseInteger("wait-minutes", getInput("wait-minutes"), 1);
-  const endpoint2 = await discoverEndpoint(name, waitMinutes * 6e4, 5e3, info);
+  const waitSeconds = parseInteger("wait", getInput("wait"), 1);
+  const endpoint2 = await discoverEndpoint(name, waitSeconds * 1e3, 5e3, info);
   if (await coordinatorDone(name)) return nothingLeft();
   const store = findStore(endpoint2.store);
   info(`Connecting to the coordinator's ${store.name} store at ${endpoint2.host}:${endpoint2.port}.`);

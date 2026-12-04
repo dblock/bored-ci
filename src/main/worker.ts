@@ -9,9 +9,9 @@ import { work } from '../worker.js';
 async function main(): Promise<void> {
   const name = parseName(core.getInput('name'));
   const run = core.getInput('run', { required: true });
-  const waitMinutes = parseInteger('wait-minutes', core.getInput('wait-minutes'), 1);
+  const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
 
-  const endpoint = await discoverEndpoint(name, waitMinutes * 60_000, 5_000, core.info);
+  const endpoint = await discoverEndpoint(name, waitSeconds * 1000, 5_000, core.info);
   if (await coordinatorDone(name)) return nothingLeft();
   const store = findStore(endpoint.store);
   core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
