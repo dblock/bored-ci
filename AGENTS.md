@@ -1,9 +1,39 @@
-# Agent Instructions
+# Working on bored-ci
 
-- Read [CONTRIBUTING](CONTRIBUTING.md) for commands and [DESIGN](DESIGN.md) for the queue protocol before changing behavior.
-- Run `npm run lint`, `npm test` against a Valkey server, and `npm run build` before committing; commit the rebuilt `coordinator/dist` and `worker/dist` with the source change.
+Read [CONTRIBUTING](CONTRIBUTING.md) for commands and pull request rules and [DESIGN](DESIGN.md) for the queue protocol before changing behavior.
+
+## Purpose
+
+bored-ci distributes tests across GitHub Actions jobs from a queue that a coordinator job runs in a container and exposes through a TCP tunnel. It needs no service outside GitHub Actions and the tunnel. It does not run tests itself, split tests by timing history, or keep state between workflow runs.
+
+## Layout
+
+- `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a committed bundle in its `dist`, built from `src/main`.
+- `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
+- `test` holds the Vitest tests, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
+
+## Invariants
+
 - Keep queue state changes atomic in Lua scripts in `src/stores/valkey.ts`, and update the key table in DESIGN when keys change.
 - Add a store as a module in `src/stores` that implements `Queue` from `src/queue.ts`, and register it in `src/stores/index.ts`; add a tunnel as a module in `src/tunnels`, registered in `src/tunnels/index.ts`.
 - Test failures fail only worker jobs; the coordinator fails only for coordination problems, such as a timeout or tasks that never ran.
+- Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.
 - Messages are full sentences ending with a period.
 - Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`.
+- The actions run on the runner's Node 24; do not add a step that installs Node.
+
+## Validation
+
+Run these before every commit, and commit the rebuilt `coordinator/dist` and `worker/dist` with the source change:
+
+```sh
+npm run lint
+npm test
+npm run build
+```
+
+`npm test` needs a Valkey server (see CONTRIBUTING) and reports coverage. Add behavioral tests for new behavior and errors, aim for full coverage of `src` outside the action entry points, and explain any remaining gap in the pull request.
+
+## Pull Requests
+
+Follow [CONTRIBUTING](CONTRIBUTING.md#pull-requests): topic branches, small stacked pull requests, one commit each, rebase merges only, and a changelog entry. Disclose AI authorship in pull request descriptions and comments. Never push to `main`, force-push it, publish releases, or move tags unless the maintainer explicitly asks; see [RELEASING](RELEASING.md).
