@@ -1,8 +1,13 @@
 {
   "name": "bored-ci",
   "version": "0.1.1",
-  "private": true,
   "description": "Distribute tests across GitHub Actions jobs from a Valkey queue that one job hosts and exposes through a tunnel.",
+  "bin": {
+    "bored-ci": "cli/dist/index.mjs"
+  },
+  "files": [
+    "cli/dist"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -22,14 +27,10 @@
     "logo": "node scripts/logo.ts",
     "format": "prettier --write . && eslint --fix ."
   },
-  "dependencies": {
+  "devDependencies": {
     "@actions/artifact": "6.3.1",
     "@actions/core": "3.0.1",
     "@actions/tool-cache": "4.0.0",
-    "iovalkey": "0.4.0",
-    "jose": "6.2.19"
-  },
-  "devDependencies": {
     "@cspell/dict-en_us": "4.4.43",
     "@cspell/dict-software-terms": "5.4.11",
     "@eslint/js": "10.0.1",
@@ -43,7 +44,9 @@
     "eslint-plugin-markdown-preferences": "0.44.0",
     "eslint-plugin-markdown-preferences-paragraph": "0.3.0",
     "eslint-plugin-prose-spellcheck": "0.2.0",
-    "npm-package-release": "0.5.0",
+    "iovalkey": "0.4.0",
+    "jose": "6.2.19",
+    "npm-package-release": "0.6.0",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

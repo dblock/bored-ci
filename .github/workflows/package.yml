@@ -28,11 +28,28 @@ jobs:
         run: npm run build
       - name: Check the Bundles
         run: |
-          for action in coordinator worker; do
-            node --check "$action/dist/index.mjs"
+          for bundle in coordinator worker cli; do
+            node --check "$bundle/dist/index.mjs"
           done
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             git status --short --untracked-files=all
             echo "::error::The build changed files that Git tracks or does not ignore."
+            exit 1
+          fi
+      - name: Check the npm Package
+        run: |
+          consumer="$(mktemp -d)"
+          npm pack --pack-destination "$consumer"
+          cd "$consumer"
+          npm init --yes > /dev/null
+          npm install --ignore-scripts ./bored-ci-*.tgz
+          if [ "$(node --print "Object.keys(require('./node_modules/bored-ci/package.json').dependencies ?? {}).join(' ')")" != "" ]; then
+            echo "::error::The npm package declares dependencies; its bundle already includes them."
+            exit 1
+          fi
+          expected="$(node --print "require('$GITHUB_WORKSPACE/package.json').version")"
+          actual="$(npm exec --offline -- bored-ci --version)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::bored-ci --version printed $actual, not $expected."
             exit 1
           fi
