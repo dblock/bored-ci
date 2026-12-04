@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 
-// Runs the list command with bash and returns the tasks it prints, one per line, without blank lines.
-export async function listTasks(command: string): Promise<string[]> {
-  const child = spawn('bash', ['-eo', 'pipefail', '-c', command], { stdio: ['ignore', 'pipe', 'inherit'] });
+// Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without blank lines.
+export async function listTasks(command: string, cwd?: string): Promise<string[]> {
+  const child = spawn('bash', ['-eo', 'pipefail', '-c', command], { cwd, stdio: ['ignore', 'pipe', 'inherit'] });
   let output = '';
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => (output += chunk));
   const code = await exit(child);

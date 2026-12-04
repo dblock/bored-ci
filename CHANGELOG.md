@@ -4,6 +4,7 @@
 
 - [#17](https://github.com/dblock/bored-ci/pull/17): Publish a `bored-ci` npm package with a command that prints its version and usage and no dependencies, released with the actions - [@dblock](https://github.com/dblock).
 - [#18](https://github.com/dblock/bored-ci/pull/18): Add `bored-ci init`, which detects a project's test runner and writes a workflow that runs its tests across worker jobs - [@dblock](https://github.com/dblock).
+- [#19](https://github.com/dblock/bored-ci/pull/19): Add `bored-ci list`, which lists the tasks and estimates the batches that workers would take - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)

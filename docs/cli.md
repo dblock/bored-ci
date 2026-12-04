@@ -24,3 +24,25 @@ It detects the runner from files in the current directory: a `Gemfile` and a `sp
 | `--force`   |                                  | Overwrite an existing workflow; without it, `init` refuses to replace one. |
 
 The workflow is a starting point: adjust its setup steps, such as the Ruby, Node, Python or Go version and how dependencies install, to match the project.
+
+## List
+
+`bored-ci list` runs the list command and estimates how workers would split the tasks, to help choose the number of workers and the batch size. It reads the list command, `batch` and the number of workers from the coordinator in `.github/workflows`, which options override.
+
+```console
+$ npx bored-ci list
+Listed 42 tasks with find spec -name '*_spec.rb' | sort from .github/workflows/bored-ci.yml.
+3 workers with batch auto (up to 10) would take 15 batches of 7, 6, 5, 4 ×2, 3 ×2, 2 ×2, 1 ×6 tasks, in that order.
+Each worker would run 14, 14, 14 tasks, if every task took as long.
+```
+
+The estimate assumes that every task takes as long and that the workers start together, taking batches as the [Valkey](stores/valkey.md) store hands them out; real tasks vary, so treat it as a guide. The number of workers comes from the coordinator's `workers` input, else from a worker job's matrix with one list, such as `worker: [1, 2, 3]`.
+
+| Option       | Default                                | Description                                                                       |
+| ------------ | -------------------------------------- | --------------------------------------------------------------------------------- |
+| `--list`     | the coordinator's `list`               | The list command, run with `bash` in the current directory.                       |
+| `--workers`  | the workflow's, else `3`               | The number of worker jobs.                                                        |
+| `--batch`    | the coordinator's `batch`, else `auto` | The [`batch`](../README.md#coordinator) input.                                    |
+| `--workflow` | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                       |
+| `--name`     | `bored-ci`                             | The coordinator's `name` input, for workflows with more than one coordinator.     |
+| `--tasks`    |                                        | Print only the tasks, one per line, such as to check what the list command finds. |
