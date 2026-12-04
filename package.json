@@ -14,6 +14,7 @@
     "lint": "npm run lint:code && npm run lint:docs",
     "lint:code": "tsc --noEmit && eslint . && prettier --check .",
     "lint:docs": "markdownlint-cli2 && cspell --no-progress --gitignore '**/*.md'",
+    "logo": "node scripts/logo.ts",
     "format": "prettier --write . && eslint --fix ."
   },
   "dependencies": {
