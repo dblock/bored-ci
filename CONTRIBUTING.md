@@ -30,6 +30,10 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a bore server on the same machine, so it needs to reach GitHub releases. The action entry points in `src/main` run only end to end in the `Test` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnels. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.
 
+## Benchmarks
+
+[`bench/queue.bench.ts`](bench/queue.bench.ts) measures filling, draining and summarizing the queue against a local Valkey server with Vitest benchmarks, which run on tinybench. Run it with `npm run bench`, given the same Valkey server as the tests, and compare the table before and after a change to the queue or its Lua scripts, quoting both in the pull request. The `Benchmark` job in the `Test` workflow runs it once and writes the table to the job summary; it does not fail on slower numbers, since shared runners vary too much.
+
 ## Continuous Integration
 
 The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. Each workflow cancels its superseded pull request runs, but never cancels runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).

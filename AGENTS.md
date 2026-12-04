@@ -10,7 +10,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 
 - `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a committed bundle in its `dist`, built from `src/main`.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
-- `test` holds the Vitest tests, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
+- `test` holds the Vitest tests, `bench` the queue benchmark, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
 
 ## Invariants
 

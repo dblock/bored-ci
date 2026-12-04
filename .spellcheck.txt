@@ -6,5 +6,6 @@ Lifecycle
 Pinggy
 Pinggy's
 rubygems
+tinybench
 Valkey
 Vitest
