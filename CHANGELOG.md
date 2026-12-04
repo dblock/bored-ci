@@ -3,4 +3,5 @@
 ## 0.1.0 (Next)
 
 - [#1](https://github.com/dblock/bored-ci/pull/1): Distribute tests across GitHub Actions jobs from a Valkey queue exposed through a Pinggy or bore tunnel - [@dblock](https://github.com/dblock).
+- [#2](https://github.com/dblock/bored-ci/pull/2): Choose a tunnel and its server with one `tunnel` input, such as `bore://bore.example.com` - [@dblock](https://github.com/dblock).
 - Your contribution here.

@@ -2,15 +2,10 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-  boreUrl,
-  createIdentity,
-  parseBoreAddress,
-  parsePinggyAddress,
-  parseTunnel,
-  pinggyArgs,
-  startTunnel,
-} from '../src/tunnel.js';
+import { boreUrl, parseBoreAddress } from '../src/tunnels/bore.js';
+import { parseTunnel, TUNNELS } from '../src/tunnels/index.js';
+import { createIdentity, parsePinggyAddress, pinggyArgs } from '../src/tunnels/pinggy.js';
+import { startTunnel, stripColors } from '../src/tunnels/process.js';
 
 // Stands in for tunnel commands with scripts that print like them, so the tests need no network.
 const dir = mkdtempSync(join(tmpdir(), 'bored-ci-tunnel-'));
@@ -25,13 +20,35 @@ function fake(name: string, script: string): string {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('parseTunnel', () => {
-  it('accepts the supported tunnels', () => {
-    expect(parseTunnel(' pinggy ')).toBe('pinggy');
-    expect(parseTunnel('bore')).toBe('bore');
+  it('uses the default server of a kind', () => {
+    expect(parseTunnel(' pinggy ')).toEqual({ kind: TUNNELS.pinggy, server: 'a.pinggy.io' });
+    expect(parseTunnel('bore')).toEqual({ kind: TUNNELS.bore, server: 'bore.pub' });
   });
 
-  it('rejects others', () => {
-    expect(() => parseTunnel('ngrok')).toThrow('Input tunnel must be one of pinggy, bore, not "ngrok".');
+  it('takes a server after the kind', () => {
+    expect(parseTunnel('bore://bore.example.com')).toEqual({ kind: TUNNELS.bore, server: 'bore.example.com' });
+    expect(parseTunnel('pinggy://eu.pinggy.io')).toEqual({ kind: TUNNELS.pinggy, server: 'eu.pinggy.io' });
+  });
+
+  it('rejects other kinds', () => {
+    for (const value of ['ngrok', 'ngrok://example.com', '', 'toString']) {
+      expect(() => parseTunnel(value)).toThrow(
+        `Input tunnel must be a kind or kind://server, not "${value}"; the kinds are pinggy, bore.`,
+      );
+    }
+  });
+
+  it('rejects servers that are not host names', () => {
+    for (const value of ['bore://', 'bore://host:7835', 'bore://host/path', 'bore://user@host', 'bore://a://b']) {
+      expect(() => parseTunnel(value)).toThrow(
+        `Input tunnel must be a kind or kind://server, not "${value}"; the server must be a host name.`,
+      );
+    }
+  });
+
+  it('says how long free Pinggy tunnels last', () => {
+    expect(TUNNELS.pinggy!.expiresMinutes).toBe(60);
+    expect(TUNNELS.bore!.expiresMinutes).toBeUndefined();
   });
 });
 
@@ -40,13 +57,15 @@ describe('boreUrl', () => {
     expect(boreUrl('0.6.0', 'linux', 'x64')).toBe(
       'https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-unknown-linux-musl.tar.gz',
     );
-    expect(boreUrl('v0.6.0', 'darwin', 'arm64')).toBe(
+    expect(boreUrl('0.6.0', 'darwin', 'arm64')).toBe(
       'https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-aarch64-apple-darwin.tar.gz',
     );
   });
 
   it('rejects Windows', () => {
-    expect(() => boreUrl('0.6.0', 'win32', 'x64')).toThrow('bored-ci cannot run a coordinator on win32 x64');
+    expect(() => boreUrl('0.6.0', 'win32', 'x64')).toThrow(
+      'bored-ci cannot run bore on win32 x64; use a Linux runner.',
+    );
   });
 });
 
@@ -54,7 +73,9 @@ describe('parseBoreAddress', () => {
   it('reads the address from colored bore output', () => {
     expect(
       parseBoreAddress(
-        '\x1b[2m2026-12-04T11:00:00Z\x1b[0m \x1b[32m INFO\x1b[0m bore_cli::client: listening at bore.pub:41234',
+        stripColors(
+          '\x1b[2m2026-12-04T11:00:00Z\x1b[0m \x1b[32m INFO\x1b[0m bore_cli::client: listening at bore.pub:41234',
+        ),
       ),
     ).toEqual({ host: 'bore.pub', port: 41234 });
   });
@@ -118,6 +139,13 @@ describe('startTunnel', () => {
     );
     const tunnel = await startTunnel('ssh', pinggy, [], parsePinggyAddress, 5_000);
     expect(tunnel).toMatchObject({ host: 'abc.run.pinggy-free.link', port: 45575 });
+    tunnel.stop();
+  });
+
+  it('strips colors before parsing', async () => {
+    const bore = fake('colored', 'printf "\\033[32m INFO\\033[0m listening at bore.pub:41234\\n" >&2; exec sleep 30');
+    const tunnel = await startTunnel('bore', bore, [], parseBoreAddress, 5_000);
+    expect(tunnel).toMatchObject({ host: 'bore.pub', port: 41234 });
     tunnel.stop();
   });
 

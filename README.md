@@ -47,20 +47,17 @@ The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The q
 
 ### Coordinator
 
-| Input             | Default             | Description                                                                                             |
-| ----------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `list`            |                     | A bash command that prints the tasks to distribute, one per line. Required.                             |
-| `workers`         |                     | The number of worker jobs to wait for, which must match the size of the worker matrix. Required.        |
-| `batch-size`      | `4`                 | The most tasks a worker takes and runs at once.                                                         |
-| `retries`         | `0`                 | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky. |
-| `timeout-minutes` | `30`                | How long to wait for every worker to finish.                                                            |
-| `name`            | `bored-ci`          | Names the queue, to run more than one coordinator in a workflow.                                        |
-| `image`           | `valkey/valkey:9.2` | The Valkey image, or any image that speaks the Redis protocol.                                          |
-| `port`            | `6379`              | The port that the image listens on.                                                                     |
-| `tunnel`          | `pinggy`            | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`.                           |
-| `pinggy-server`   | `a.pinggy.io`       | The Pinggy server to tunnel through.                                                                    |
-| `bore-version`    | `0.6.0`             | The version of bore to tunnel with, when `tunnel` is `bore`.                                            |
-| `bore-server`     | `bore.pub`          | The bore server to tunnel through, when `tunnel` is `bore`, such as one you run yourself.               |
+| Input             | Default             | Description                                                                                                                                |
+| ----------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list`            |                     | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
+| `workers`         |                     | The number of worker jobs to wait for, which must match the size of the worker matrix. Required.                                           |
+| `batch-size`      | `4`                 | The most tasks a worker takes and runs at once.                                                                                            |
+| `retries`         | `0`                 | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
+| `timeout-minutes` | `30`                | How long to wait for every worker to finish.                                                                                               |
+| `name`            | `bored-ci`          | Names the queue, to run more than one coordinator in a workflow.                                                                           |
+| `image`           | `valkey/valkey:9.2` | The Valkey image, or any image that speaks the Redis protocol.                                                                             |
+| `port`            | `6379`              | The port that the image listens on.                                                                                                        |
+| `tunnel`          | `pinggy`            | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`, optionally with a server, such as `bore://bore.example.com`. |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 
@@ -74,7 +71,7 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 It sets the `tasks` output to the number of tasks it ran.
 
-Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeout-minutes` is 60 or more; for longer runs, use `bore` with a bore server you run, since the public `bore.pub` server is often down.
+Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeout-minutes` is 60 or more; for longer runs, use a bore server you run, such as `tunnel: bore://bore.example.com`, since the public `bore.pub` server is often down.
 
 A worker that stops sending heartbeats for 30 seconds, such as one that was cancelled, is lost: its unfinished tasks go back on the queue for the other workers. Re-running only failed jobs starts a new run attempt with a new queue, so re-run all jobs instead.
 

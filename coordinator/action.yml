@@ -30,17 +30,8 @@ inputs:
     description: The port that the image listens on.
     default: '6379'
   tunnel:
-    description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore.
+    description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.
     default: pinggy
-  pinggy-server:
-    description: The Pinggy server to tunnel through.
-    default: a.pinggy.io
-  bore-version:
-    description: The version of bore to tunnel with, when tunnel is bore.
-    default: 0.6.0
-  bore-server:
-    description: The bore server to tunnel through, when tunnel is bore, such as one you run yourself.
-    default: bore.pub
 outputs:
   endpoint:
     description: The public host and port of the queue.

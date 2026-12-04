@@ -37680,7 +37680,7 @@ var require_BufferList = __commonJS({
         this.head = this.tail = null;
         this.length = 0;
       };
-      BufferList.prototype.join = function join7(s) {
+      BufferList.prototype.join = function join8(s) {
         if (this.length === 0) return "";
         var p = this.head;
         var ret = "" + p.data;
@@ -118279,12 +118279,8 @@ function renderSummary(summary2, total) {
   return lines.join("\n");
 }
 
-// src/tunnel.ts
-import { execFile as execFile2, spawn as spawn3 } from "node:child_process";
-import { mkdtemp as mkdtemp2 } from "node:fs/promises";
-import { tmpdir as tmpdir2 } from "node:os";
+// src/tunnels/bore.ts
 import { join as join6 } from "node:path";
-import { promisify as promisify3 } from "node:util";
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
 import * as crypto4 from "crypto";
@@ -118650,14 +118646,52 @@ function _getGlobal(key, defaultValue) {
   return value !== void 0 ? value : defaultValue;
 }
 
-// src/tunnel.ts
-var TUNNELS = ["pinggy", "bore"];
-function parseTunnel(value) {
-  const kind = value.trim();
-  if (!TUNNELS.includes(kind)) throw new Error(`Input tunnel must be one of ${TUNNELS.join(", ")}, not "${value}".`);
-  return kind;
+// src/tunnels/process.ts
+import { spawn as spawn3 } from "node:child_process";
+function stripColors(line) {
+  return line.replace(/\x1b\[[0-9;]*m/g, "");
 }
-var PINGGY_MINUTES = 60;
+function startTunnel(label, command, args, parse4, timeoutMs) {
+  const child2 = spawn3(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+  const stop = () => {
+    child2.kill();
+  };
+  return new Promise((resolve3, reject) => {
+    let output = "";
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error(`${label} did not report a public address within ${timeoutMs / 1e3}s.${tail(output)}`));
+    }, timeoutMs);
+    const read = (chunk) => {
+      output += chunk.toString("utf8");
+      for (const line of output.split("\n")) {
+        const address = parse4(stripColors(line));
+        if (!address) continue;
+        clearTimeout(timer);
+        resolve3({ ...address, stop });
+        return;
+      }
+    };
+    child2.stdout.on("data", read);
+    child2.stderr.on("data", read);
+    child2.on("error", (error2) => {
+      clearTimeout(timer);
+      reject(new Error(`Could not start ${label}: ${error2.message}`));
+    });
+    child2.on("exit", (code2) => {
+      clearTimeout(timer);
+      reject(new Error(`${label} exited with ${code2} before reporting a public address.${tail(output)}`));
+    });
+  });
+}
+function tail(output) {
+  const text = output.trim();
+  return text ? `
+${text.split("\n").slice(-10).join("\n")}` : "";
+}
+
+// src/tunnels/bore.ts
+var BORE_VERSION = "0.6.0";
 var TARGETS = {
   "linux-x64": "x86_64-unknown-linux-musl",
   "linux-arm64": "aarch64-unknown-linux-musl",
@@ -118666,26 +118700,33 @@ var TARGETS = {
 };
 function boreUrl(version3, platform2, arch3) {
   const target = TARGETS[`${platform2}-${arch3}`];
-  if (!target) throw new Error(`bored-ci cannot run a coordinator on ${platform2} ${arch3}; use a Linux runner.`);
-  const tag = version3.startsWith("v") ? version3 : `v${version3}`;
-  return `https://github.com/ekzhang/bore/releases/download/${tag}/bore-${tag}-${target}.tar.gz`;
+  if (!target) throw new Error(`bored-ci cannot run bore on ${platform2} ${arch3}; use a Linux runner.`);
+  return `https://github.com/ekzhang/bore/releases/download/v${version3}/bore-v${version3}-${target}.tar.gz`;
 }
-async function installBore(version3) {
-  const cached = find("bore", version3);
+async function installBore() {
+  const cached = find("bore", BORE_VERSION);
   if (cached) return join6(cached, "bore");
-  const archive = await downloadTool(boreUrl(version3, process.platform, process.arch));
-  const dir = await cacheDir(await extractTar(archive), "bore", version3);
+  const archive = await downloadTool(boreUrl(BORE_VERSION, process.platform, process.arch));
+  const dir = await cacheDir(await extractTar(archive), "bore", BORE_VERSION);
   return join6(dir, "bore");
 }
-function stripColors(line) {
-  return line.replace(/\x1b\[[0-9;]*m/g, "");
-}
 function parseBoreAddress(line) {
-  const match = /listening at ([^\s:]+):(\d+)/.exec(stripColors(line));
+  const match = /listening at ([^\s:]+):(\d+)/.exec(line);
   return match ? { host: match[1], port: Number(match[2]) } : void 0;
 }
+async function openBore(localPort, server, timeoutMs) {
+  const args = ["local", String(localPort), "--to", server];
+  return startTunnel("bore", await installBore(), args, parseBoreAddress, timeoutMs);
+}
+
+// src/tunnels/pinggy.ts
+import { execFile as execFile2 } from "node:child_process";
+import { mkdtemp as mkdtemp2 } from "node:fs/promises";
+import { tmpdir as tmpdir2 } from "node:os";
+import { join as join7 } from "node:path";
+import { promisify as promisify3 } from "node:util";
 function parsePinggyAddress(line) {
-  const match = /tcp:\/\/([^\s:/]+):(\d+)/.exec(stripColors(line));
+  const match = /tcp:\/\/([^\s:/]+):(\d+)/.exec(line);
   return match ? { host: match[1], port: Number(match[2]) } : void 0;
 }
 function pinggyArgs(localPort, server, identity) {
@@ -118713,56 +118754,29 @@ function pinggyArgs(localPort, server, identity) {
   ];
 }
 async function createIdentity() {
-  const identity = join6(await mkdtemp2(join6(tmpdir2(), "bored-ci-ssh-")), "key");
+  const identity = join7(await mkdtemp2(join7(tmpdir2(), "bored-ci-ssh-")), "key");
   await promisify3(execFile2)("ssh-keygen", ["-t", "ed25519", "-N", "", "-q", "-C", "bored-ci", "-f", identity]);
   return identity;
 }
-async function openTunnel(kind, localPort, options) {
-  if (kind === "bore") {
-    const bore = await installBore(options.boreVersion);
-    const args2 = ["local", String(localPort), "--to", options.boreServer];
-    return startTunnel("bore", bore, args2, parseBoreAddress, options.timeoutMs);
-  }
-  const args = pinggyArgs(localPort, options.pinggyServer, await createIdentity());
-  return startTunnel("ssh", "ssh", args, parsePinggyAddress, options.timeoutMs);
+async function openPinggy(localPort, server, timeoutMs) {
+  const args = pinggyArgs(localPort, server, await createIdentity());
+  return startTunnel("ssh", "ssh", args, parsePinggyAddress, timeoutMs);
 }
-function startTunnel(label, command, args, parse4, timeoutMs) {
-  const child2 = spawn3(command, args, { stdio: ["ignore", "pipe", "pipe"] });
-  const stop = () => {
-    child2.kill();
-  };
-  return new Promise((resolve3, reject) => {
-    let output = "";
-    const timer = setTimeout(() => {
-      stop();
-      reject(new Error(`${label} did not report a public address within ${timeoutMs / 1e3}s.${tail(output)}`));
-    }, timeoutMs);
-    const read = (chunk) => {
-      output += chunk.toString("utf8");
-      for (const line of output.split("\n")) {
-        const address = parse4(line);
-        if (!address) continue;
-        clearTimeout(timer);
-        resolve3({ ...address, stop });
-        return;
-      }
-    };
-    child2.stdout.on("data", read);
-    child2.stderr.on("data", read);
-    child2.on("error", (error2) => {
-      clearTimeout(timer);
-      reject(new Error(`Could not start ${label}: ${error2.message}`));
-    });
-    child2.on("exit", (code2) => {
-      clearTimeout(timer);
-      reject(new Error(`${label} exited with ${code2} before reporting a public address.${tail(output)}`));
-    });
-  });
-}
-function tail(output) {
-  const text = output.trim();
-  return text ? `
-${text.split("\n").slice(-10).join("\n")}` : "";
+
+// src/tunnels/index.ts
+var TUNNELS = {
+  pinggy: { name: "pinggy", server: "a.pinggy.io", expiresMinutes: 60, open: openPinggy },
+  bore: { name: "bore", server: "bore.pub", open: openBore }
+};
+function parseTunnel(value) {
+  const text = value.trim();
+  const invalid = (reason) => new Error(`Input tunnel must be a kind or kind://server, not "${value}"; ${reason}.`);
+  const [name = "", server, ...rest] = text.split("://");
+  const kind = Object.hasOwn(TUNNELS, name) ? TUNNELS[name] : void 0;
+  if (!kind) throw invalid(`the kinds are ${Object.keys(TUNNELS).join(", ")}`);
+  if (server === void 0) return { kind, server: kind.server };
+  if (rest.length > 0 || !/^[A-Za-z0-9.-]+$/.test(server)) throw invalid("the server must be a host name");
+  return { kind, server };
 }
 
 // src/main/coordinator.ts
@@ -118775,10 +118789,10 @@ async function main(name) {
   const timeoutMinutes = parseInteger("timeout-minutes", getInput("timeout-minutes"), 1);
   const image = getInput("image");
   const port = parseInteger("port", getInput("port"), 1);
-  const kind = parseTunnel(getInput("tunnel"));
-  if (kind === "pinggy" && timeoutMinutes >= PINGGY_MINUTES) {
+  const { kind, server } = parseTunnel(getInput("tunnel"));
+  if (kind.expiresMinutes !== void 0 && timeoutMinutes >= kind.expiresMinutes) {
     warning(
-      `Free Pinggy tunnels close after ${PINGGY_MINUTES} minutes, so workers lose the queue if they run longer than that.`
+      `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`
     );
   }
   const tasks = await listTasks(list);
@@ -118794,17 +118808,12 @@ async function main(name) {
     await waitForPing(client2, 6e4);
     const queue = new Queue(client2, name);
     await queue.fill(tasks, { batchSize, retries });
-    tunnel2 = await openTunnel(kind, store.port, {
-      boreVersion: getInput("bore-version"),
-      boreServer: getInput("bore-server"),
-      pinggyServer: getInput("pinggy-server"),
-      timeoutMs: 6e4
-    });
+    tunnel2 = await kind.open(store.port, server, 6e4);
     const remote = connect(tunnel2);
     clients.push(remote);
     await waitForPing(remote, 6e4);
     const endpoint2 = `${tunnel2.host}:${tunnel2.port}`;
-    info(`Valkey is reachable through ${kind} at ${endpoint2}.`);
+    info(`Valkey is reachable through ${kind.name} at ${endpoint2}.`);
     setOutput("endpoint", endpoint2);
     setOutput("tasks", tasks.length);
     await publishEndpoint(name, tunnel2);
