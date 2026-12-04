@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="bored-ci logo: a green tunnel with an orange task fanning out to three green workers" width="160">
+
 # bored-ci
 
 [![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml)

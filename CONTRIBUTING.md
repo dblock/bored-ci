@@ -40,6 +40,12 @@ Each action runs a bundle in its `dist` directory, which is committed. Rebuild a
 npm run build
 ```
 
+[scripts/logo.ts](scripts/logo.ts) draws the logo in [assets/logo.svg](assets/logo.svg). Redraw it after changing the script, since a test fails when the two differ.
+
+```sh
+npm run logo
+```
+
 ## Changelog
 
 Add a line to [CHANGELOG](CHANGELOG.md) for each feature, improvement or fix.

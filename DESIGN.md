@@ -39,3 +39,7 @@ Lua scripts keep each step atomic. Taking a batch moves tasks from `retry` or `q
 3. The coordinator blocks on `signals`, and on every wake-up or every few seconds puts the tasks of workers whose heartbeat expired back at the front of `queue`. Once as many workers as the `workers` input are done or lost, it succeeds if every task has a final result, and fails otherwise. It writes the summary and stops the tunnel and Valkey.
 
 Test failures fail only worker jobs, where their output is; the coordinator fails only for coordination problems, so a red coordinator means the run is incomplete.
+
+## Logo
+
+The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [scripts/logo.ts](scripts/logo.ts) draws [assets/logo.svg](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220">
+  <title>bored-ci</title>
+  <rect x="1.5" y="1.5" width="217" height="217" rx="36" fill="#e6f7ec" stroke="#b7e4c7" stroke-width="3"/>
+  <path d="M45 95 A65 65 0 0 1 175 95 L148 95 A38 38 0 0 0 72 95 Z" fill="#1a7f37"/>
+  <path d="M110 100 L60 168 M110 100 L110 168 M110 100 L160 168" stroke="#1a7f37" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+  <circle cx="110" cy="88" r="10" fill="#ff7a00"/>
+  <rect x="43" y="166" width="34" height="26" rx="7" fill="#2da44e"/>
+  <rect x="93" y="166" width="34" height="26" rx="7" fill="#2da44e"/>
+  <rect x="143" y="166" width="34" height="26" rx="7" fill="#2da44e"/>
+</svg>

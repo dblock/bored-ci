@@ -6,4 +6,5 @@
 - [#2](https://github.com/dblock/bored-ci/pull/2): Choose a tunnel and its server with one `tunnel` input, such as `bore://bore.example.com` - [@dblock](https://github.com/dblock).
 - [#4](https://github.com/dblock/bored-ci/pull/4): Choose the store that holds the queue with a `store` input, behind a `Queue` interface that other stores can implement - [@dblock](https://github.com/dblock).
 - [#5](https://github.com/dblock/bored-ci/pull/5): Add a security policy, a Sponsor button, coverage on Coveralls, and cancel superseded pull request runs - [@dblock](https://github.com/dblock).
+- [#6](https://github.com/dblock/bored-ci/pull/6): Add a logo - [@dblock](https://github.com/dblock).
 - Your contribution here.
