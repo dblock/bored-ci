@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import type { Endpoint } from './client.js';
+import type { Summary } from './queue.js';
 import { message } from './client.js';
 
 const FILE = 'endpoint.json';
@@ -15,6 +16,18 @@ export function artifactName(name: string, attempt = process.env.GITHUB_RUN_ATTE
 // The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
 export function doneArtifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
   return `${name}-done-${attempt}`;
+}
+
+// The artifact that holds the results of a run attempt, which bored-ci status reads.
+export function resultsArtifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
+  return `${name}-results-${attempt}`;
+}
+
+export const RESULTS_FILE = 'results.json';
+
+// What the results artifact holds: the number of tasks and the queue's summary.
+export interface Results extends Summary {
+  total: number;
 }
 
 // The coordinator failed before workers could connect, so waiting longer will not help.
@@ -43,10 +56,18 @@ export function parseEndpoint(text: string): Published {
   return { store: value.store, host: value.host, port: value.port, auth: value.auth };
 }
 
-async function upload(artifact: string, content: object, artifacts: ArtifactClient): Promise<void> {
+// Uploads an artifact with one JSON file, kept for a day unless given another retention, or null for the
+// repository's default.
+async function upload(
+  artifact: string,
+  content: object,
+  artifacts: ArtifactClient,
+  file = FILE,
+  retentionDays: number | null = 1,
+): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-  await writeFile(join(dir, FILE), JSON.stringify(content));
-  await artifacts.uploadArtifact(artifact, [join(dir, FILE)], dir, { retentionDays: 1 });
+  await writeFile(join(dir, file), JSON.stringify(content));
+  await artifacts.uploadArtifact(artifact, [join(dir, file)], dir, retentionDays === null ? {} : { retentionDays });
 }
 
 export async function publishEndpoint(
@@ -74,6 +95,15 @@ export async function publishDone(
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
   await upload(doneArtifactName(name), { done: true }, artifacts);
+}
+
+// Publishes the results of the run attempt, kept as long as the repository keeps artifacts, for bored-ci status.
+export async function publishResults(
+  name: string,
+  results: Results,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<void> {
+  await upload(resultsArtifactName(name), results, artifacts, RESULTS_FILE, null);
 }
 
 // Whether the coordinator has published that it is done. Errors other than a missing artifact count as not done, so

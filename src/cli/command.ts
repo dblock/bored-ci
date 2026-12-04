@@ -21,5 +21,7 @@ export interface Command {
   summary: string;
   usage: string;
   options: NonNullable<ParseArgsConfig['options']>;
-  run(values: Values, context: Context): Promise<number>;
+  // The most arguments the command takes besides its options, none by default.
+  arguments?: number;
+  run(values: Values, context: Context, args: string[]): Promise<number>;
 }
