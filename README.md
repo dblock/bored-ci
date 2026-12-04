@@ -14,9 +14,13 @@ There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock
 
 ## Usage
 
-Add a coordinator job and a matrix of worker jobs to a workflow. They start together: workers wait for the coordinator to publish its queue.
+Add a coordinator job and a matrix of worker jobs to a workflow. They start together: workers wait for the coordinator to publish its queue. The `id-token: write` permission lets each job prove to the queue that it belongs to the run; see [Security](docs/security.md).
 
 ```yaml
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   coordinator:
     runs-on: ubuntu-latest
@@ -42,28 +46,29 @@ jobs:
           run: bundle exec rspec
 ```
 
-The `list` command prints one task per line, and the `run` command runs a batch of them, which are appended to it as arguments, so tasks can be test files for any test runner. A worker job fails when any of its tests fail; the coordinator job fails only when the tests could not all run, and writes a summary of every worker, failed test and flaky test to the run. See [Failures](docs/failures.md) for how bored-ci handles failed and flaky tests, lost and late workers, and a coordinator that cannot start.
+The `list` command prints one task per line, and the `run` command runs a batch of them, which are appended to it as arguments, so tasks can be test files for any test runner. A worker job fails when any of its tests fail; the coordinator job fails only when the tests could not all run, and writes a summary of every worker, failed test and flaky test to the run. See [Failures](docs/failures.md) for how bored-ci handles failed and flaky tests, lost and late workers, and a coordinator that cannot start, and [Security](docs/security.md) for how it keeps others out of the queue.
 
 There are complete examples for [RSpec](docs/runners/rspec.md), [Jest](docs/runners/jest.md), [pytest](docs/runners/pytest.md) and [Go](docs/runners/go.md).
 
 The coordinator advertises its queue through a workflow artifact. Once the queue answers through the tunnel, the coordinator uploads an artifact named `<name>-endpoint-<run attempt>`, such as `bored-ci-endpoint-1`, that holds the kind of store and its public host and port, and keeps it for a day. Workers in the same run look for that artifact every 5 seconds for up to `wait` seconds, then connect to the address in it, so they need no token and no input naming the address. When the coordinator fails before then, the artifact holds its error instead, and when every task has a final result, it uploads `<name>-done-<run attempt>` so that workers that start later have nothing to do; see [Failures](docs/failures.md).
 
-The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The queue has no password, and anyone who can see the run's artifacts can read its address, which on a public repository is anyone with a GitHub account, so do not run untrusted code or store secrets in it.
+The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. Anyone who can see the run's artifacts can read the queue's address, which on a public repository is anyone with a GitHub account, so the coordinator lets a connection through only when it carries an OIDC token that GitHub issued to a job in the same run. With `auth: none`, or without the `id-token: write` permission, as in pull requests from forks, the queue is open to anyone who learns its address; see [Security](docs/security.md).
 
 ## Configuration
 
 ### Coordinator
 
-| Input     | Default    | Description                                                                                                                                                                                                                                                           |
-| --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`    |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                                                                                                                                           |
-| `workers` |            | The number of worker jobs to wait for, so that the coordinator fails at once when every worker is lost with tasks left; see [Failures](docs/failures.md#lost-workers).                                                                                                |
-| `batch`   | `auto`     | How many tasks a worker takes and runs at once: `auto` for batches that shrink as the queue empties, from at most 10 tasks down to one, so workers finish close together; `auto` with another largest batch, such as `auto:20`; or a number for batches of that size. |
-| `retries` | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                                                                                                                                               |
-| `timeout` | `1800`     | How long to wait for every worker to finish, in seconds.                                                                                                                                                                                                              |
-| `name`    | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                                                                                                                                                      |
-| `store`   | `valkey`   | The store that holds the queue, [`valkey`](docs/stores/valkey.md), optionally with a tag of its image, such as `valkey:8.1`.                                                                                                                                          |
-| `tunnel`  | `pinggy`   | How to expose the queue: [`pinggy`](docs/tunnels/pinggy.md) or [`bore`](docs/tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.                                                                                                           |
+| Input     | Default    | Description                                                                                                                                                                                                                                                                      |
+| --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`    |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                                                                                                                                                      |
+| `workers` |            | The number of worker jobs to wait for, so that the coordinator fails at once when every worker is lost with tasks left; see [Failures](docs/failures.md#lost-workers).                                                                                                           |
+| `batch`   | `auto`     | How many tasks a worker takes and runs at once: `auto` for batches that shrink as the queue empties, from at most 10 tasks down to one, so workers finish close together; `auto` with another largest batch, such as `auto:20`; or a number for batches of that size.            |
+| `retries` | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                                                                                                                                                          |
+| `timeout` | `1800`     | How long to wait for every worker to finish, in seconds.                                                                                                                                                                                                                         |
+| `name`    | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                                                                                                                                                                 |
+| `store`   | `valkey`   | The store that holds the queue, [`valkey`](docs/stores/valkey.md), optionally with a tag of its image, such as `valkey:8.1`.                                                                                                                                                     |
+| `tunnel`  | `pinggy`   | How to expose the queue: [`pinggy`](docs/tunnels/pinggy.md) or [`bore`](docs/tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.                                                                                                                      |
+| `auth`    | `oidc`     | How workers prove that they belong to the run before they reach the queue: `oidc` for GitHub OIDC tokens, which takes the `id-token: write` permission and falls back to an open queue with a warning without it, or `none` for an open queue; see [Security](docs/security.md). |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 

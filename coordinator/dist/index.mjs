@@ -355,8 +355,8 @@ var require_errors = __commonJS({
     "use strict";
     var kUndiciError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR");
     var UndiciError = class extends Error {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "UndiciError";
         this.code = "UND_ERR";
       }
@@ -367,10 +367,10 @@ var require_errors = __commonJS({
     };
     var kConnectTimeoutError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_CONNECT_TIMEOUT");
     var ConnectTimeoutError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "ConnectTimeoutError";
-        this.message = message2 || "Connect Timeout Error";
+        this.message = message3 || "Connect Timeout Error";
         this.code = "UND_ERR_CONNECT_TIMEOUT";
       }
       static [Symbol.hasInstance](instance) {
@@ -380,10 +380,10 @@ var require_errors = __commonJS({
     };
     var kHeadersTimeoutError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_HEADERS_TIMEOUT");
     var HeadersTimeoutError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "HeadersTimeoutError";
-        this.message = message2 || "Headers Timeout Error";
+        this.message = message3 || "Headers Timeout Error";
         this.code = "UND_ERR_HEADERS_TIMEOUT";
       }
       static [Symbol.hasInstance](instance) {
@@ -393,10 +393,10 @@ var require_errors = __commonJS({
     };
     var kHeadersOverflowError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_HEADERS_OVERFLOW");
     var HeadersOverflowError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "HeadersOverflowError";
-        this.message = message2 || "Headers Overflow Error";
+        this.message = message3 || "Headers Overflow Error";
         this.code = "UND_ERR_HEADERS_OVERFLOW";
       }
       static [Symbol.hasInstance](instance) {
@@ -406,10 +406,10 @@ var require_errors = __commonJS({
     };
     var kBodyTimeoutError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_BODY_TIMEOUT");
     var BodyTimeoutError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "BodyTimeoutError";
-        this.message = message2 || "Body Timeout Error";
+        this.message = message3 || "Body Timeout Error";
         this.code = "UND_ERR_BODY_TIMEOUT";
       }
       static [Symbol.hasInstance](instance) {
@@ -419,10 +419,10 @@ var require_errors = __commonJS({
     };
     var kResponseStatusCodeError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_RESPONSE_STATUS_CODE");
     var ResponseStatusCodeError = class extends UndiciError {
-      constructor(message2, statusCode, headers, body2) {
-        super(message2);
+      constructor(message3, statusCode, headers, body2) {
+        super(message3);
         this.name = "ResponseStatusCodeError";
-        this.message = message2 || "Response Status Code Error";
+        this.message = message3 || "Response Status Code Error";
         this.code = "UND_ERR_RESPONSE_STATUS_CODE";
         this.body = body2;
         this.status = statusCode;
@@ -436,10 +436,10 @@ var require_errors = __commonJS({
     };
     var kInvalidArgumentError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_INVALID_ARG");
     var InvalidArgumentError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "InvalidArgumentError";
-        this.message = message2 || "Invalid Argument Error";
+        this.message = message3 || "Invalid Argument Error";
         this.code = "UND_ERR_INVALID_ARG";
       }
       static [Symbol.hasInstance](instance) {
@@ -449,10 +449,10 @@ var require_errors = __commonJS({
     };
     var kInvalidReturnValueError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_INVALID_RETURN_VALUE");
     var InvalidReturnValueError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "InvalidReturnValueError";
-        this.message = message2 || "Invalid Return Value Error";
+        this.message = message3 || "Invalid Return Value Error";
         this.code = "UND_ERR_INVALID_RETURN_VALUE";
       }
       static [Symbol.hasInstance](instance) {
@@ -462,10 +462,10 @@ var require_errors = __commonJS({
     };
     var kAbortError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_ABORT");
     var AbortError3 = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "AbortError";
-        this.message = message2 || "The operation was aborted";
+        this.message = message3 || "The operation was aborted";
         this.code = "UND_ERR_ABORT";
       }
       static [Symbol.hasInstance](instance) {
@@ -475,10 +475,10 @@ var require_errors = __commonJS({
     };
     var kRequestAbortedError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_ABORTED");
     var RequestAbortedError = class extends AbortError3 {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "AbortError";
-        this.message = message2 || "Request aborted";
+        this.message = message3 || "Request aborted";
         this.code = "UND_ERR_ABORTED";
       }
       static [Symbol.hasInstance](instance) {
@@ -488,10 +488,10 @@ var require_errors = __commonJS({
     };
     var kInformationalError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_INFO");
     var InformationalError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "InformationalError";
-        this.message = message2 || "Request information";
+        this.message = message3 || "Request information";
         this.code = "UND_ERR_INFO";
       }
       static [Symbol.hasInstance](instance) {
@@ -501,10 +501,10 @@ var require_errors = __commonJS({
     };
     var kRequestContentLengthMismatchError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_REQ_CONTENT_LENGTH_MISMATCH");
     var RequestContentLengthMismatchError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "RequestContentLengthMismatchError";
-        this.message = message2 || "Request body length does not match content-length header";
+        this.message = message3 || "Request body length does not match content-length header";
         this.code = "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH";
       }
       static [Symbol.hasInstance](instance) {
@@ -514,10 +514,10 @@ var require_errors = __commonJS({
     };
     var kResponseContentLengthMismatchError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_RES_CONTENT_LENGTH_MISMATCH");
     var ResponseContentLengthMismatchError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "ResponseContentLengthMismatchError";
-        this.message = message2 || "Response body length does not match content-length header";
+        this.message = message3 || "Response body length does not match content-length header";
         this.code = "UND_ERR_RES_CONTENT_LENGTH_MISMATCH";
       }
       static [Symbol.hasInstance](instance) {
@@ -527,10 +527,10 @@ var require_errors = __commonJS({
     };
     var kClientDestroyedError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_DESTROYED");
     var ClientDestroyedError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "ClientDestroyedError";
-        this.message = message2 || "The client is destroyed";
+        this.message = message3 || "The client is destroyed";
         this.code = "UND_ERR_DESTROYED";
       }
       static [Symbol.hasInstance](instance) {
@@ -540,10 +540,10 @@ var require_errors = __commonJS({
     };
     var kClientClosedError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_CLOSED");
     var ClientClosedError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "ClientClosedError";
-        this.message = message2 || "The client is closed";
+        this.message = message3 || "The client is closed";
         this.code = "UND_ERR_CLOSED";
       }
       static [Symbol.hasInstance](instance) {
@@ -553,10 +553,10 @@ var require_errors = __commonJS({
     };
     var kSocketError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_SOCKET");
     var SocketError = class extends UndiciError {
-      constructor(message2, socket) {
-        super(message2);
+      constructor(message3, socket) {
+        super(message3);
         this.name = "SocketError";
-        this.message = message2 || "Socket error";
+        this.message = message3 || "Socket error";
         this.code = "UND_ERR_SOCKET";
         this.socket = socket;
       }
@@ -567,10 +567,10 @@ var require_errors = __commonJS({
     };
     var kNotSupportedError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_NOT_SUPPORTED");
     var NotSupportedError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "NotSupportedError";
-        this.message = message2 || "Not supported error";
+        this.message = message3 || "Not supported error";
         this.code = "UND_ERR_NOT_SUPPORTED";
       }
       static [Symbol.hasInstance](instance) {
@@ -580,10 +580,10 @@ var require_errors = __commonJS({
     };
     var kBalancedPoolMissingUpstreamError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_BPL_MISSING_UPSTREAM");
     var BalancedPoolMissingUpstreamError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "MissingUpstreamError";
-        this.message = message2 || "No upstream has been added to the BalancedPool";
+        this.message = message3 || "No upstream has been added to the BalancedPool";
         this.code = "UND_ERR_BPL_MISSING_UPSTREAM";
       }
       static [Symbol.hasInstance](instance) {
@@ -593,8 +593,8 @@ var require_errors = __commonJS({
     };
     var kHTTPParserError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_HTTP_PARSER");
     var HTTPParserError = class extends Error {
-      constructor(message2, code2, data) {
-        super(message2);
+      constructor(message3, code2, data) {
+        super(message3);
         this.name = "HTTPParserError";
         this.code = code2 ? `HPE_${code2}` : void 0;
         this.data = data ? data.toString() : void 0;
@@ -606,10 +606,10 @@ var require_errors = __commonJS({
     };
     var kResponseExceededMaxSizeError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_RES_EXCEEDED_MAX_SIZE");
     var ResponseExceededMaxSizeError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "ResponseExceededMaxSizeError";
-        this.message = message2 || "Response content exceeded max size";
+        this.message = message3 || "Response content exceeded max size";
         this.code = "UND_ERR_RES_EXCEEDED_MAX_SIZE";
       }
       static [Symbol.hasInstance](instance) {
@@ -619,10 +619,10 @@ var require_errors = __commonJS({
     };
     var kRequestRetryError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_REQ_RETRY");
     var RequestRetryError = class extends UndiciError {
-      constructor(message2, code2, { headers, data }) {
-        super(message2);
+      constructor(message3, code2, { headers, data }) {
+        super(message3);
         this.name = "RequestRetryError";
-        this.message = message2 || "Request retry error";
+        this.message = message3 || "Request retry error";
         this.code = "UND_ERR_REQ_RETRY";
         this.statusCode = code2;
         this.data = data;
@@ -635,10 +635,10 @@ var require_errors = __commonJS({
     };
     var kResponseError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_RESPONSE");
     var ResponseError = class extends UndiciError {
-      constructor(message2, code2, { headers, data }) {
-        super(message2);
+      constructor(message3, code2, { headers, data }) {
+        super(message3);
         this.name = "ResponseError";
-        this.message = message2 || "Response error";
+        this.message = message3 || "Response error";
         this.code = "UND_ERR_RESPONSE";
         this.statusCode = code2;
         this.data = data;
@@ -651,10 +651,10 @@ var require_errors = __commonJS({
     };
     var kSecureProxyConnectionError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_PRX_TLS");
     var SecureProxyConnectionError = class extends UndiciError {
-      constructor(cause, message2, options) {
-        super(message2, { cause, ...options ?? {} });
+      constructor(cause, message3, options) {
+        super(message3, { cause, ...options ?? {} });
         this.name = "SecureProxyConnectionError";
-        this.message = message2 || "Secure Proxy Connection failed";
+        this.message = message3 || "Secure Proxy Connection failed";
         this.code = "UND_ERR_PRX_TLS";
         this.cause = cause;
       }
@@ -665,10 +665,10 @@ var require_errors = __commonJS({
     };
     var kMessageSizeExceededError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR_WS_MESSAGE_SIZE_EXCEEDED");
     var MessageSizeExceededError = class extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         this.name = "MessageSizeExceededError";
-        this.message = message2 || "Max decompressed message size exceeded";
+        this.message = message3 || "Max decompressed message size exceeded";
         this.code = "UND_ERR_WS_MESSAGE_SIZE_EXCEEDED";
       }
       static [Symbol.hasInstance](instance) {
@@ -2581,7 +2581,7 @@ var require_connect = __commonJS({
       const sessionCache = new SessionCache(maxCachedSessions == null ? 100 : maxCachedSessions);
       timeout = timeout == null ? 1e4 : timeout;
       allowH2 = allowH2 != null ? allowH2 : false;
-      return function connect2({ hostname, host, protocol, port, servername, localAddress, httpSocket }, callback) {
+      return function connect3({ hostname, host, protocol, port, servername, localAddress, httpSocket }, callback) {
         let socket;
         if (protocol === "https:") {
           if (!tls) {
@@ -2679,14 +2679,14 @@ var require_connect = __commonJS({
       if (socket == null) {
         return;
       }
-      let message2 = "Connect Timeout Error";
+      let message3 = "Connect Timeout Error";
       if (Array.isArray(socket.autoSelectFamilyAttemptedAddresses)) {
-        message2 += ` (attempted addresses: ${socket.autoSelectFamilyAttemptedAddresses.join(", ")},`;
+        message3 += ` (attempted addresses: ${socket.autoSelectFamilyAttemptedAddresses.join(", ")},`;
       } else {
-        message2 += ` (attempted address: ${opts.hostname}:${opts.port},`;
+        message3 += ` (attempted address: ${opts.hostname}:${opts.port},`;
       }
-      message2 += ` timeout: ${opts.timeout}ms)`;
-      util4.destroy(socket, new ConnectTimeoutError(message2));
+      message3 += ` timeout: ${opts.timeout}ms)`;
+      util4.destroy(socket, new ConnectTimeoutError(message3));
     }
     module.exports = buildConnector;
   }
@@ -3310,7 +3310,7 @@ var require_data_url = __commonJS({
   "node_modules/undici/lib/web/fetch/data-url.js"(exports2, module) {
     "use strict";
     var assert = __require("node:assert");
-    var encoder = new TextEncoder();
+    var encoder2 = new TextEncoder();
     var HTTP_TOKEN_CODEPOINTS = /^[!#$%&'*+\-.^_|~A-Za-z0-9]+$/;
     var HTTP_WHITESPACE_REGEX = /[\u000A\u000D\u0009\u0020]/;
     var ASCII_WHITESPACE_REPLACE_REGEX = /[\u0009\u000A\u000C\u000D\u0020]/g;
@@ -3383,7 +3383,7 @@ var require_data_url = __commonJS({
       return input.slice(start, position.position);
     }
     function stringPercentDecode(input) {
-      const bytes = encoder.encode(input);
+      const bytes = encoder2.encode(input);
       return percentDecode(bytes);
     }
     function isHexCharByte(byte) {
@@ -3668,15 +3668,15 @@ var require_webidl = __commonJS({
     webidl.converters = {};
     webidl.util = {};
     webidl.errors = {};
-    webidl.errors.exception = function(message2) {
-      return new TypeError(`${message2.header}: ${message2.message}`);
+    webidl.errors.exception = function(message3) {
+      return new TypeError(`${message3.header}: ${message3.message}`);
     };
     webidl.errors.conversionFailed = function(context5) {
       const plural = context5.types.length === 1 ? "" : " one of";
-      const message2 = `${context5.argument} could not be converted to${plural}: ${context5.types.join(", ")}.`;
+      const message3 = `${context5.argument} could not be converted to${plural}: ${context5.types.join(", ")}.`;
       return webidl.errors.exception({
         header: context5.prefix,
-        message: message2
+        message: message3
       });
     };
     webidl.errors.invalidArgument = function(context5) {
@@ -4091,11 +4091,11 @@ var require_util2 = __commonJS({
     var { isUint8Array } = __require("node:util/types");
     var { webidl } = require_webidl();
     var supportedHashes = [];
-    var crypto5;
+    var crypto6;
     try {
-      crypto5 = __require("node:crypto");
+      crypto6 = __require("node:crypto");
       const possibleRelevantHashes = ["sha256", "sha384", "sha512"];
-      supportedHashes = crypto5.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
+      supportedHashes = crypto6.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
     } catch {
     }
     function responseURL(response) {
@@ -4368,7 +4368,7 @@ var require_util2 = __commonJS({
       }
     }
     function bytesMatch(bytes, metadataList) {
-      if (crypto5 === void 0) {
+      if (crypto6 === void 0) {
         return true;
       }
       const parsedMetadata = parseMetadata(metadataList);
@@ -4383,7 +4383,7 @@ var require_util2 = __commonJS({
       for (const item of metadata2) {
         const algorithm = item.algo;
         const expectedValue = item.hash;
-        let actualValue = crypto5.createHash(algorithm).update(bytes).digest("base64");
+        let actualValue = crypto6.createHash(algorithm).update(bytes).digest("base64");
         if (actualValue[actualValue.length - 1] === "=") {
           if (actualValue[actualValue.length - 2] === "=") {
             actualValue = actualValue.slice(0, -2);
@@ -5447,8 +5447,8 @@ var require_body = __commonJS({
     var { multipartFormDataParser } = require_formdata_parser();
     var random;
     try {
-      const crypto5 = __require("node:crypto");
-      random = (max) => crypto5.randomInt(0, max);
+      const crypto6 = __require("node:crypto");
+      random = (max) => crypto6.randomInt(0, max);
     } catch {
       random = (max) => Math.floor(Math.random(max));
     }
@@ -6013,12 +6013,12 @@ var require_client_h1 = __commonJS({
           return new ResponseContentLengthMismatchError();
         }
         const ptr = llhttp.llhttp_get_error_reason(this.ptr);
-        let message2 = "";
+        let message3 = "";
         if (ptr) {
           const len = new Uint8Array(llhttp.memory.buffer, ptr).indexOf(0);
-          message2 = "Response does not match the HTTP/1.1 protocol (" + Buffer.from(llhttp.memory.buffer, ptr, len).toString() + ")";
+          message3 = "Response does not match the HTTP/1.1 protocol (" + Buffer.from(llhttp.memory.buffer, ptr, len).toString() + ")";
         }
-        return new HTTPParserError(message2, constants3.ERROR[ret], data);
+        return new HTTPParserError(message3, constants3.ERROR[ret], data);
       }
       destroy() {
         assert(this.ptr != null);
@@ -7730,7 +7730,7 @@ var require_client = __commonJS({
         strictContentLength,
         maxCachedSessions,
         maxRedirections,
-        connect: connect3,
+        connect: connect4,
         maxRequestsPerClient,
         localAddress,
         maxResponseSize,
@@ -7782,7 +7782,7 @@ var require_client = __commonJS({
         if (bodyTimeout != null && (!Number.isInteger(bodyTimeout) || bodyTimeout < 0)) {
           throw new InvalidArgumentError("bodyTimeout must be a positive integer or zero");
         }
-        if (connect3 != null && typeof connect3 !== "function" && typeof connect3 !== "object") {
+        if (connect4 != null && typeof connect4 !== "function" && typeof connect4 !== "object") {
           throw new InvalidArgumentError("connect must be a function or an object");
         }
         if (maxRedirections != null && (!Number.isInteger(maxRedirections) || maxRedirections < 0)) {
@@ -7806,15 +7806,15 @@ var require_client = __commonJS({
         if (maxConcurrentStreams != null && (typeof maxConcurrentStreams !== "number" || maxConcurrentStreams < 1)) {
           throw new InvalidArgumentError("maxConcurrentStreams must be a positive integer, greater than 0");
         }
-        if (typeof connect3 !== "function") {
-          connect3 = buildConnector({
+        if (typeof connect4 !== "function") {
+          connect4 = buildConnector({
             ...tls,
             maxCachedSessions,
             allowH2,
             socketPath,
             timeout: connectTimeout,
             ...autoSelectFamily ? { autoSelectFamily, autoSelectFamilyAttemptTimeout } : void 0,
-            ...connect3
+            ...connect4
           });
         }
         if (interceptors?.Client && Array.isArray(interceptors.Client)) {
@@ -7829,7 +7829,7 @@ var require_client = __commonJS({
           this[kInterceptors] = [createRedirectInterceptor({ maxRedirections })];
         }
         this[kUrl] = util4.parseOrigin(url2);
-        this[kConnector] = connect3;
+        this[kConnector] = connect4;
         this[kPipelining] = pipelining != null ? pipelining : 1;
         this[kMaxHeadersSize] = maxHeaderSize || http3.maxHeaderSize;
         this[kKeepAliveDefaultTimeout] = keepAliveTimeout == null ? 4e3 : keepAliveTimeout;
@@ -7883,7 +7883,7 @@ var require_client = __commonJS({
       }
       /* istanbul ignore: only used for test */
       [kConnect](cb) {
-        connect2(this);
+        connect3(this);
         this.once("connect", cb);
       }
       [kDispatch](opts, handler2) {
@@ -7947,7 +7947,7 @@ var require_client = __commonJS({
         assert(client2[kSize] === 0);
       }
     }
-    async function connect2(client2) {
+    async function connect3(client2) {
       assert(!client2[kConnecting]);
       assert(!client2[kHTTPContext]);
       let { host, hostname, protocol, port } = client2[kUrl];
@@ -8118,7 +8118,7 @@ var require_client = __commonJS({
           return;
         }
         if (!client2[kHTTPContext]) {
-          connect2(client2);
+          connect3(client2);
           return;
         }
         if (client2[kHTTPContext].destroyed) {
@@ -8410,7 +8410,7 @@ var require_pool = __commonJS({
       constructor(origin, {
         connections,
         factory = defaultFactory,
-        connect: connect2,
+        connect: connect3,
         connectTimeout,
         tls,
         maxCachedSessions,
@@ -8426,25 +8426,25 @@ var require_pool = __commonJS({
         if (typeof factory !== "function") {
           throw new InvalidArgumentError("factory must be a function.");
         }
-        if (connect2 != null && typeof connect2 !== "function" && typeof connect2 !== "object") {
+        if (connect3 != null && typeof connect3 !== "function" && typeof connect3 !== "object") {
           throw new InvalidArgumentError("connect must be a function or an object");
         }
-        if (typeof connect2 !== "function") {
-          connect2 = buildConnector({
+        if (typeof connect3 !== "function") {
+          connect3 = buildConnector({
             ...tls,
             maxCachedSessions,
             allowH2,
             socketPath,
             timeout: connectTimeout,
             ...autoSelectFamily ? { autoSelectFamily, autoSelectFamilyAttemptTimeout } : void 0,
-            ...connect2
+            ...connect3
           });
         }
         super(options);
         this[kInterceptors] = options.interceptors?.Pool && Array.isArray(options.interceptors.Pool) ? options.interceptors.Pool : [];
         this[kConnections] = connections || null;
         this[kUrl] = util4.parseOrigin(origin);
-        this[kOptions] = { ...util4.deepClone(options), connect: connect2, allowH2 };
+        this[kOptions] = { ...util4.deepClone(options), connect: connect3, allowH2 };
         this[kOptions].interceptors = options.interceptors ? { ...options.interceptors } : void 0;
         this[kFactory] = factory;
         this.on("connectionError", (origin2, targets, error2) => {
@@ -8639,25 +8639,25 @@ var require_agent = __commonJS({
       return opts && opts.connections === 1 ? new Client(origin, opts) : new Pool(origin, opts);
     }
     var Agent3 = class extends DispatcherBase {
-      constructor({ factory = defaultFactory, maxRedirections = 0, connect: connect2, tls, ...options } = {}) {
+      constructor({ factory = defaultFactory, maxRedirections = 0, connect: connect3, tls, ...options } = {}) {
         if (typeof factory !== "function") {
           throw new InvalidArgumentError("factory must be a function.");
         }
-        if (connect2 != null && typeof connect2 !== "function" && typeof connect2 !== "object") {
+        if (connect3 != null && typeof connect3 !== "function" && typeof connect3 !== "object") {
           throw new InvalidArgumentError("connect must be a function or an object");
         }
         if (!Number.isInteger(maxRedirections) || maxRedirections < 0) {
           throw new InvalidArgumentError("maxRedirections must be a positive number");
         }
         super(options);
-        if (connect2 && typeof connect2 !== "function") {
-          connect2 = { ...connect2 };
+        if (connect3 && typeof connect3 !== "function") {
+          connect3 = { ...connect3 };
         }
         if (tls && typeof tls !== "function") {
           tls = { ...tls };
         }
         this[kInterceptors] = options.interceptors?.Agent && Array.isArray(options.interceptors.Agent) ? options.interceptors.Agent : [createRedirectInterceptor({ maxRedirections })];
-        this[kOptions] = { ...util4.deepClone(options), connect: connect2, tls };
+        this[kOptions] = { ...util4.deepClone(options), connect: connect3, tls };
         this[kOptions].interceptors = options.interceptors ? { ...options.interceptors } : void 0;
         this[kMaxRedirections] = maxRedirections;
         this[kFactory] = factory;
@@ -8752,16 +8752,16 @@ var require_proxy_agent = __commonJS({
     }
     var Http1ProxyWrapper = class extends DispatcherBase {
       #client;
-      constructor(proxyUrl, { headers = {}, connect: connect2, factory }) {
+      constructor(proxyUrl, { headers = {}, connect: connect3, factory }) {
         super();
         if (!proxyUrl) {
           throw new InvalidArgumentError("Proxy URL is mandatory");
         }
         this[kProxyHeaders] = headers;
         if (factory) {
-          this.#client = factory(proxyUrl, { connect: connect2 });
+          this.#client = factory(proxyUrl, { connect: connect3 });
         } else {
-          this.#client = new Client(proxyUrl, { connect: connect2 });
+          this.#client = new Client(proxyUrl, { connect: connect3 });
         }
       }
       [kDispatch](opts, handler2) {
@@ -8823,7 +8823,7 @@ var require_proxy_agent = __commonJS({
         } else if (username && password) {
           this[kProxyHeaders]["proxy-authorization"] = `Basic ${Buffer.from(`${decodeURIComponent(username)}:${decodeURIComponent(password)}`).toString("base64")}`;
         }
-        const connect2 = buildConnector({ ...opts.proxyTls });
+        const connect3 = buildConnector({ ...opts.proxyTls });
         this[kConnectEndpoint] = buildConnector({ ...opts.requestTls });
         const agentFactory = opts.factory || defaultAgentFactory;
         const factory = (origin2, options) => {
@@ -8831,13 +8831,13 @@ var require_proxy_agent = __commonJS({
           if (!this[kTunnelProxy] && protocol2 === "http:" && this[kProxy].protocol === "http:") {
             return new Http1ProxyWrapper(this[kProxy].uri, {
               headers: this[kProxyHeaders],
-              connect: connect2,
+              connect: connect3,
               factory: agentFactory
             });
           }
           return agentFactory(origin2, options);
         };
-        this[kClient] = clientFactory(url2, { connect: connect2 });
+        this[kClient] = clientFactory(url2, { connect: connect3 });
         this[kAgent] = new Agent3({
           ...opts,
           factory,
@@ -8967,11 +8967,11 @@ var require_env_http_proxy_agent = __commonJS({
           });
         }
         const { httpProxy, httpsProxy, noProxy, ...agentOpts } = opts;
-        const { connect: connect2, tls, requestTls } = agentOpts;
-        const connectOpts = typeof connect2 === "function" ? void 0 : connect2;
+        const { connect: connect3, tls, requestTls } = agentOpts;
+        const connectOpts = typeof connect3 === "function" ? void 0 : connect3;
         const tlsOpts = typeof tls === "object" ? tls : void 0;
         this[kNoProxyAgent] = new Agent3(
-          requestTls && typeof connect2 !== "function" ? { ...agentOpts, connect: { ...requestTls, ...connect2 } } : agentOpts
+          requestTls && typeof connect3 !== "function" ? { ...agentOpts, connect: { ...requestTls, ...connect3 } } : agentOpts
         );
         const proxyOpts = connectOpts || tlsOpts ? { ...agentOpts, requestTls: { ...tlsOpts, ...requestTls, ...connectOpts } } : agentOpts;
         const HTTP_PROXY2 = httpProxy ?? process.env.http_proxy ?? process.env.HTTP_PROXY;
@@ -9786,9 +9786,9 @@ var require_util3 = __commonJS({
         chunks = [];
         length = 0;
       }
-      const message2 = `Response status code ${statusCode}${statusMessage ? `: ${statusMessage}` : ""}`;
+      const message3 = `Response status code ${statusCode}${statusMessage ? `: ${statusMessage}` : ""}`;
       if (statusCode === 204 || !contentType2 || !length) {
-        queueMicrotask(() => callback(new ResponseStatusCodeError(message2, statusCode, headers)));
+        queueMicrotask(() => callback(new ResponseStatusCodeError(message3, statusCode, headers)));
         return;
       }
       const stackTraceLimit = Error.stackTraceLimit;
@@ -9804,7 +9804,7 @@ var require_util3 = __commonJS({
       } finally {
         Error.stackTraceLimit = stackTraceLimit;
       }
-      queueMicrotask(() => callback(new ResponseStatusCodeError(message2, statusCode, headers, payload)));
+      queueMicrotask(() => callback(new ResponseStatusCodeError(message3, statusCode, headers, payload)));
     }
     var isContentTypeApplicationJson = (contentType2) => {
       return contentType2.length > 15 && contentType2[11] === "/" && contentType2[0] === "a" && contentType2[1] === "p" && contentType2[2] === "p" && contentType2[3] === "l" && contentType2[4] === "i" && contentType2[5] === "c" && contentType2[6] === "a" && contentType2[7] === "t" && contentType2[8] === "i" && contentType2[9] === "o" && contentType2[10] === "n" && contentType2[12] === "j" && contentType2[13] === "s" && contentType2[14] === "o" && contentType2[15] === "n";
@@ -10593,10 +10593,10 @@ var require_api_connect = __commonJS({
         }
       }
     };
-    function connect2(opts, callback) {
+    function connect3(opts, callback) {
       if (callback === void 0) {
         return new Promise((resolve3, reject) => {
-          connect2.call(this, opts, (err, data) => {
+          connect3.call(this, opts, (err, data) => {
             return err ? reject(err) : resolve3(data);
           });
         });
@@ -10612,7 +10612,7 @@ var require_api_connect = __commonJS({
         queueMicrotask(() => callback(err, { opaque }));
       }
     }
-    module.exports = connect2;
+    module.exports = connect3;
   }
 });
 
@@ -10635,11 +10635,11 @@ var require_mock_errors = __commonJS({
     var { UndiciError } = require_errors();
     var kMockNotMatchedError = /* @__PURE__ */ Symbol.for("undici.error.UND_MOCK_ERR_MOCK_NOT_MATCHED");
     var MockNotMatchedError = class _MockNotMatchedError extends UndiciError {
-      constructor(message2) {
-        super(message2);
+      constructor(message3) {
+        super(message3);
         Error.captureStackTrace(this, _MockNotMatchedError);
         this.name = "MockNotMatchedError";
-        this.message = message2 || "The request does not match any registered mock dispatches";
+        this.message = message3 || "The request does not match any registered mock dispatches";
         this.code = "UND_MOCK_ERR_MOCK_NOT_MATCHED";
       }
       static [Symbol.hasInstance](instance) {
@@ -12203,7 +12203,7 @@ var require_headers = __commonJS({
         }
       }
     };
-    var Headers2 = class _Headers {
+    var Headers3 = class _Headers {
       #guard;
       #headersList;
       constructor(init = void 0) {
@@ -12353,13 +12353,13 @@ var require_headers = __commonJS({
         o.#headersList = list;
       }
     };
-    var { getHeadersGuard, setHeadersGuard, getHeadersList, setHeadersList } = Headers2;
-    Reflect.deleteProperty(Headers2, "getHeadersGuard");
-    Reflect.deleteProperty(Headers2, "setHeadersGuard");
-    Reflect.deleteProperty(Headers2, "getHeadersList");
-    Reflect.deleteProperty(Headers2, "setHeadersList");
-    iteratorMixin("Headers", Headers2, kHeadersSortedMap, 0, 1);
-    Object.defineProperties(Headers2.prototype, {
+    var { getHeadersGuard, setHeadersGuard, getHeadersList, setHeadersList } = Headers3;
+    Reflect.deleteProperty(Headers3, "getHeadersGuard");
+    Reflect.deleteProperty(Headers3, "setHeadersGuard");
+    Reflect.deleteProperty(Headers3, "getHeadersList");
+    Reflect.deleteProperty(Headers3, "setHeadersList");
+    iteratorMixin("Headers", Headers3, kHeadersSortedMap, 0, 1);
+    Object.defineProperties(Headers3.prototype, {
       append: kEnumerableProperty,
       delete: kEnumerableProperty,
       get: kEnumerableProperty,
@@ -12377,7 +12377,7 @@ var require_headers = __commonJS({
     webidl.converters.HeadersInit = function(V, prefix2, argument) {
       if (webidl.util.Type(V) === "Object") {
         const iterator2 = Reflect.get(V, Symbol.iterator);
-        if (!util4.types.isProxy(V) && iterator2 === Headers2.prototype.entries) {
+        if (!util4.types.isProxy(V) && iterator2 === Headers3.prototype.entries) {
           try {
             return getHeadersList(V).entriesList;
           } catch {
@@ -12398,7 +12398,7 @@ var require_headers = __commonJS({
       fill,
       // for test.
       compareHeaderName,
-      Headers: Headers2,
+      Headers: Headers3,
       HeadersList,
       getHeadersGuard,
       setHeadersGuard,
@@ -12412,7 +12412,7 @@ var require_headers = __commonJS({
 var require_response = __commonJS({
   "node_modules/undici/lib/web/fetch/response.js"(exports2, module) {
     "use strict";
-    var { Headers: Headers2, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers();
+    var { Headers: Headers3, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers();
     var { extractBody, cloneBody, mixinBody, hasFinalizationRegistry, streamRegistry, bodyUnusable } = require_body();
     var util4 = require_util();
     var nodeUtil = __require("node:util");
@@ -12490,7 +12490,7 @@ var require_response = __commonJS({
         }
         init = webidl.converters.ResponseInit(init);
         this[kState] = makeResponse({});
-        this[kHeaders] = new Headers2(kConstruct);
+        this[kHeaders] = new Headers3(kConstruct);
         setHeadersGuard(this[kHeaders], "response");
         setHeadersList(this[kHeaders], this[kState].headersList);
         let bodyWithType = null;
@@ -12734,7 +12734,7 @@ var require_response = __commonJS({
     function fromInnerResponse(innerResponse, guard) {
       const response = new Response2(kConstruct);
       response[kState] = innerResponse;
-      response[kHeaders] = new Headers2(kConstruct);
+      response[kHeaders] = new Headers3(kConstruct);
       setHeadersList(response[kHeaders], innerResponse.headersList);
       setHeadersGuard(response[kHeaders], guard);
       if (hasFinalizationRegistry && innerResponse.body?.stream) {
@@ -12854,7 +12854,7 @@ var require_request2 = __commonJS({
   "node_modules/undici/lib/web/fetch/request.js"(exports2, module) {
     "use strict";
     var { extractBody, mixinBody, cloneBody, bodyUnusable } = require_body();
-    var { Headers: Headers2, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers();
+    var { Headers: Headers3, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers();
     var { FinalizationRegistry: FinalizationRegistry2 } = require_dispatcher_weakref()();
     var util4 = require_util();
     var nodeUtil = __require("node:util");
@@ -13122,7 +13122,7 @@ var require_request2 = __commonJS({
             requestFinalizer.register(ac, { signal, abort }, abort);
           }
         }
-        this[kHeaders] = new Headers2(kConstruct);
+        this[kHeaders] = new Headers3(kConstruct);
         setHeadersList(this[kHeaders], request2.headersList);
         setHeadersGuard(this[kHeaders], "request");
         if (mode === "no-cors") {
@@ -13411,7 +13411,7 @@ var require_request2 = __commonJS({
       const request2 = new Request(kConstruct);
       request2[kState] = innerRequest;
       request2[kSignal] = signal;
-      request2[kHeaders] = new Headers2(kConstruct);
+      request2[kHeaders] = new Headers3(kConstruct);
       setHeadersList(request2[kHeaders], innerRequest.headersList);
       setHeadersGuard(request2[kHeaders], guard);
       return request2;
@@ -13646,7 +13646,7 @@ var require_fetch = __commonJS({
     function handleFetchDone(response) {
       finalizeAndReportTiming(response, "fetch");
     }
-    function fetch2(input, init = void 0) {
+    function fetch3(input, init = void 0) {
       webidl.argumentLengthCheck(arguments, 1, "globalThis.fetch");
       let p = createDeferredPromise();
       let requestObject;
@@ -14601,7 +14601,7 @@ var require_fetch = __commonJS({
       }
     }
     module.exports = {
-      fetch: fetch2,
+      fetch: fetch3,
       Fetch,
       fetching,
       finalizeAndReportTiming
@@ -15084,11 +15084,11 @@ var require_util4 = __commonJS({
             dataURL += serializeAMimeType(parsed);
           }
           dataURL += ";base64,";
-          const decoder = new StringDecoder("latin1");
+          const decoder2 = new StringDecoder("latin1");
           for (const chunk of bytes) {
-            dataURL += btoa2(decoder.write(chunk));
+            dataURL += btoa2(decoder2.write(chunk));
           }
-          dataURL += btoa2(decoder.end());
+          dataURL += btoa2(decoder2.end());
           return dataURL;
         }
         case "Text": {
@@ -15105,7 +15105,7 @@ var require_util4 = __commonJS({
           if (encoding === "failure") {
             encoding = "UTF-8";
           }
-          return decode(bytes, encoding);
+          return decode2(bytes, encoding);
         }
         case "ArrayBuffer": {
           const sequence = combineByteSequences(bytes);
@@ -15113,16 +15113,16 @@ var require_util4 = __commonJS({
         }
         case "BinaryString": {
           let binaryString = "";
-          const decoder = new StringDecoder("latin1");
+          const decoder2 = new StringDecoder("latin1");
           for (const chunk of bytes) {
-            binaryString += decoder.write(chunk);
+            binaryString += decoder2.write(chunk);
           }
-          binaryString += decoder.end();
+          binaryString += decoder2.end();
           return binaryString;
         }
       }
     }
-    function decode(ioQueue, encoding) {
+    function decode2(ioQueue, encoding) {
       const bytes = combineByteSequences(ioQueue);
       const BOMEncoding = BOMSniffing(bytes);
       let slice = 0;
@@ -15797,8 +15797,8 @@ var require_cache = __commonJS({
        * @returns {requestResponseList}
        */
       #batchCacheOperations(operations) {
-        const cache = this.#relevantRequestResponseList;
-        const backupCache = [...cache];
+        const cache2 = this.#relevantRequestResponseList;
+        const backupCache = [...cache2];
         const addedItems = [];
         const resultList = [];
         try {
@@ -15825,9 +15825,9 @@ var require_cache = __commonJS({
                 return [];
               }
               for (const requestResponse of requestResponses) {
-                const idx = cache.indexOf(requestResponse);
+                const idx = cache2.indexOf(requestResponse);
                 assert(idx !== -1);
-                cache.splice(idx, 1);
+                cache2.splice(idx, 1);
               }
             } else if (operation.type === "put") {
               if (operation.response == null) {
@@ -15857,11 +15857,11 @@ var require_cache = __commonJS({
               }
               requestResponses = this.#queryCache(operation.request);
               for (const requestResponse of requestResponses) {
-                const idx = cache.indexOf(requestResponse);
+                const idx = cache2.indexOf(requestResponse);
                 assert(idx !== -1);
-                cache.splice(idx, 1);
+                cache2.splice(idx, 1);
               }
-              cache.push([operation.request, operation.response]);
+              cache2.push([operation.request, operation.response]);
               addedItems.push([operation.request, operation.response]);
             }
             resultList.push([operation.request, operation.response]);
@@ -16035,13 +16035,13 @@ var require_cachestorage = __commonJS({
         if (options.cacheName != null) {
           if (this.#caches.has(options.cacheName)) {
             const cacheList = this.#caches.get(options.cacheName);
-            const cache = new Cache(kConstruct, cacheList);
-            return await cache.match(request2, options);
+            const cache2 = new Cache(kConstruct, cacheList);
+            return await cache2.match(request2, options);
           }
         } else {
           for (const cacheList of this.#caches.values()) {
-            const cache = new Cache(kConstruct, cacheList);
-            const response = await cache.match(request2, options);
+            const cache2 = new Cache(kConstruct, cacheList);
+            const response = await cache2.match(request2, options);
             if (response !== void 0) {
               return response;
             }
@@ -16071,12 +16071,12 @@ var require_cachestorage = __commonJS({
         webidl.argumentLengthCheck(arguments, 1, prefix2);
         cacheName = webidl.converters.DOMString(cacheName, prefix2, "cacheName");
         if (this.#caches.has(cacheName)) {
-          const cache2 = this.#caches.get(cacheName);
-          return new Cache(kConstruct, cache2);
+          const cache3 = this.#caches.get(cacheName);
+          return new Cache(kConstruct, cache3);
         }
-        const cache = [];
-        this.#caches.set(cacheName, cache);
-        return new Cache(kConstruct, cache);
+        const cache2 = [];
+        this.#caches.set(cacheName, cache2);
+        return new Cache(kConstruct, cache2);
       }
       /**
        * @see https://w3c.github.io/ServiceWorker/#cache-storage-delete
@@ -16481,10 +16481,10 @@ var require_cookies = __commonJS({
     var { parseSetCookie } = require_parse();
     var { stringify } = require_util6();
     var { webidl } = require_webidl();
-    var { Headers: Headers2 } = require_headers();
+    var { Headers: Headers3 } = require_headers();
     function getCookies(headers) {
       webidl.argumentLengthCheck(arguments, 1, "getCookies");
-      webidl.brandCheck(headers, Headers2, { strict: false });
+      webidl.brandCheck(headers, Headers3, { strict: false });
       const cookie = headers.get("cookie");
       const out = {};
       if (!cookie) {
@@ -16497,7 +16497,7 @@ var require_cookies = __commonJS({
       return out;
     }
     function deleteCookie(headers, name, attributes) {
-      webidl.brandCheck(headers, Headers2, { strict: false });
+      webidl.brandCheck(headers, Headers3, { strict: false });
       const prefix2 = "deleteCookie";
       webidl.argumentLengthCheck(arguments, 2, prefix2);
       name = webidl.converters.DOMString(name, prefix2, "name");
@@ -16511,7 +16511,7 @@ var require_cookies = __commonJS({
     }
     function getSetCookies(headers) {
       webidl.argumentLengthCheck(arguments, 1, "getSetCookies");
-      webidl.brandCheck(headers, Headers2, { strict: false });
+      webidl.brandCheck(headers, Headers3, { strict: false });
       const cookies = headers.getSetCookie();
       if (!cookies) {
         return [];
@@ -16520,7 +16520,7 @@ var require_cookies = __commonJS({
     }
     function setCookie(headers, cookie) {
       webidl.argumentLengthCheck(arguments, 2, "setCookie");
-      webidl.brandCheck(headers, Headers2, { strict: false });
+      webidl.brandCheck(headers, Headers3, { strict: false });
       cookie = webidl.converters.Cookie(cookie);
       const str = stringify(cookie);
       if (str) {
@@ -17132,13 +17132,13 @@ var require_frame = __commonJS({
     "use strict";
     var { maxUnsigned16Bit } = require_constants5();
     var BUFFER_SIZE = 16386;
-    var crypto5;
+    var crypto6;
     var buffer2 = null;
     var bufIdx = BUFFER_SIZE;
     try {
-      crypto5 = __require("node:crypto");
+      crypto6 = __require("node:crypto");
     } catch {
-      crypto5 = {
+      crypto6 = {
         // not full compatibility, but minimum.
         randomFillSync: function randomFillSync(buffer3, _offset, _size) {
           for (let i = 0; i < buffer3.length; ++i) {
@@ -17151,7 +17151,7 @@ var require_frame = __commonJS({
     function generateMask() {
       if (bufIdx === BUFFER_SIZE) {
         bufIdx = 0;
-        crypto5.randomFillSync(buffer2 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
+        crypto6.randomFillSync(buffer2 ??= Buffer.allocUnsafe(BUFFER_SIZE), 0, BUFFER_SIZE);
       }
       return [buffer2[bufIdx++], buffer2[bufIdx++], buffer2[bufIdx++], buffer2[bufIdx++]];
     }
@@ -17220,12 +17220,12 @@ var require_connection = __commonJS({
     var { CloseEvent } = require_events();
     var { makeRequest } = require_request2();
     var { fetching } = require_fetch();
-    var { Headers: Headers2, getHeadersList } = require_headers();
+    var { Headers: Headers3, getHeadersList } = require_headers();
     var { getDecodeSplit } = require_util2();
     var { WebsocketFrameSend } = require_frame();
-    var crypto5;
+    var crypto6;
     try {
-      crypto5 = __require("node:crypto");
+      crypto6 = __require("node:crypto");
     } catch {
     }
     function establishWebSocketConnection(url2, protocols, client2, ws, onEstablish, options) {
@@ -17242,10 +17242,10 @@ var require_connection = __commonJS({
         redirect: "error"
       });
       if (options.headers) {
-        const headersList = getHeadersList(new Headers2(options.headers));
+        const headersList = getHeadersList(new Headers3(options.headers));
         request2.headersList = headersList;
       }
-      const keyValue = crypto5.randomBytes(16).toString("base64");
+      const keyValue = crypto6.randomBytes(16).toString("base64");
       request2.headersList.append("sec-websocket-key", keyValue);
       request2.headersList.append("sec-websocket-version", "13");
       for (const protocol of protocols) {
@@ -17277,7 +17277,7 @@ var require_connection = __commonJS({
             return;
           }
           const secWSAccept = response.headersList.get("Sec-WebSocket-Accept");
-          const digest = crypto5.createHash("sha1").update(keyValue + uid).digest("base64");
+          const digest = crypto6.createHash("sha1").update(keyValue + uid).digest("base64");
           if (secWSAccept !== digest) {
             failWebsocketConnection(ws, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
@@ -18309,15 +18309,15 @@ var require_websocket = __commonJS({
       this.ws[kResponse].socket.resume();
     }
     function onParserError(err) {
-      let message2;
+      let message3;
       let code2;
       if (err instanceof CloseEvent) {
-        message2 = err.reason;
+        message3 = err.reason;
         code2 = err.code;
       } else {
-        message2 = err.message;
+        message3 = err.message;
       }
-      fireEvent("error", this, () => new ErrorEvent("error", { error: err, message: message2 }));
+      fireEvent("error", this, () => new ErrorEvent("error", { error: err, message: message3 }));
       closeWebSocketConnection(this, code2);
     }
     module.exports = {
@@ -19151,7 +19151,7 @@ var require_undici = __commonJS({
     module.exports.setGlobalDispatcher = setGlobalDispatcher;
     module.exports.getGlobalDispatcher = getGlobalDispatcher;
     var fetchImpl = require_fetch().fetch;
-    module.exports.fetch = async function fetch2(init, options = void 0) {
+    module.exports.fetch = async function fetch3(init, options = void 0) {
       try {
         return await fetchImpl(init, options);
       } catch (err) {
@@ -19369,23 +19369,23 @@ var require_binary_format_contract = __commonJS({
     var UnknownFieldHandler4;
     (function(UnknownFieldHandler5) {
       UnknownFieldHandler5.symbol = /* @__PURE__ */ Symbol.for("protobuf-ts/unknown");
-      UnknownFieldHandler5.onRead = (typeName, message2, fieldNo, wireType, data) => {
-        let container = is(message2) ? message2[UnknownFieldHandler5.symbol] : message2[UnknownFieldHandler5.symbol] = [];
+      UnknownFieldHandler5.onRead = (typeName, message3, fieldNo, wireType, data) => {
+        let container = is(message3) ? message3[UnknownFieldHandler5.symbol] : message3[UnknownFieldHandler5.symbol] = [];
         container.push({ no: fieldNo, wireType, data });
       };
-      UnknownFieldHandler5.onWrite = (typeName, message2, writer) => {
-        for (let { no, wireType, data } of UnknownFieldHandler5.list(message2))
+      UnknownFieldHandler5.onWrite = (typeName, message3, writer) => {
+        for (let { no, wireType, data } of UnknownFieldHandler5.list(message3))
           writer.tag(no, wireType).raw(data);
       };
-      UnknownFieldHandler5.list = (message2, fieldNo) => {
-        if (is(message2)) {
-          let all = message2[UnknownFieldHandler5.symbol];
+      UnknownFieldHandler5.list = (message3, fieldNo) => {
+        if (is(message3)) {
+          let all = message3[UnknownFieldHandler5.symbol];
           return fieldNo ? all.filter((uf) => uf.no == fieldNo) : all;
         }
         return [];
       };
-      UnknownFieldHandler5.last = (message2, fieldNo) => UnknownFieldHandler5.list(message2, fieldNo).slice(-1)[0];
-      const is = (message2) => message2 && Array.isArray(message2[UnknownFieldHandler5.symbol]);
+      UnknownFieldHandler5.last = (message3, fieldNo) => UnknownFieldHandler5.list(message3, fieldNo).slice(-1)[0];
+      const is = (message3) => message3 && Array.isArray(message3[UnknownFieldHandler5.symbol]);
     })(UnknownFieldHandler4 = exports2.UnknownFieldHandler || (exports2.UnknownFieldHandler = {}));
     function mergeBinaryOptions(a, b) {
       return Object.assign(Object.assign({}, a), b);
@@ -19839,7 +19839,7 @@ var require_binary_reader = __commonJS({
        * Reads a tag - field number and wire type.
        */
       tag() {
-        let tag = this.uint32(), fieldNo = tag >>> 3, wireType = tag & 7;
+        let tag2 = this.uint32(), fieldNo = tag2 >>> 3, wireType = tag2 & 7;
         if (fieldNo <= 0 || wireType < 0 || wireType > 5)
           throw new Error("illegal tag: field no " + fieldNo + " wire type " + wireType);
         return [fieldNo, wireType];
@@ -20532,13 +20532,13 @@ var require_reflection_type_check = __commonJS({
        * The number of map entries / repeated values being checked
        * is < depth.
        */
-      is(message2, depth, allowExcessProperties = false) {
+      is(message3, depth, allowExcessProperties = false) {
         if (depth < 0)
           return true;
-        if (message2 === null || message2 === void 0 || typeof message2 != "object")
+        if (message3 === null || message3 === void 0 || typeof message3 != "object")
           return false;
         this.prepare();
-        let keys = Object.keys(message2), data = this.data;
+        let keys = Object.keys(message3), data = this.data;
         if (keys.length < data.req.length || data.req.some((n) => !keys.includes(n)))
           return false;
         if (!allowExcessProperties) {
@@ -20549,7 +20549,7 @@ var require_reflection_type_check = __commonJS({
           return true;
         }
         for (const name of data.oneofs) {
-          const group = message2[name];
+          const group = message3[name];
           if (!oneof_1.isOneofGroup(group))
             return false;
           if (group.oneofKind === void 0)
@@ -20563,7 +20563,7 @@ var require_reflection_type_check = __commonJS({
         for (const field of this.fields) {
           if (field.oneof !== void 0)
             continue;
-          if (!this.field(message2[field.localName], field, allowExcessProperties, depth))
+          if (!this.field(message3[field.localName], field, allowExcessProperties, depth))
             return false;
         }
         return true;
@@ -20758,7 +20758,7 @@ var require_reflection_json_reader = __commonJS({
        * If a message field is already present, it will be merged with the
        * new data.
        */
-      read(input, message2, options) {
+      read(input, message3, options) {
         this.prepare();
         const oneofsHandled = [];
         for (const [jsonKey, jsonValue] of Object.entries(input)) {
@@ -20777,11 +20777,11 @@ var require_reflection_json_reader = __commonJS({
             if (oneofsHandled.includes(field.oneof))
               throw new Error(`Multiple members of the oneof group "${field.oneof}" of ${this.info.typeName} are present in JSON.`);
             oneofsHandled.push(field.oneof);
-            target = message2[field.oneof] = {
+            target = message3[field.oneof] = {
               oneofKind: localName
             };
           } else {
-            target = message2;
+            target = message3;
           }
           if (field.kind == "map") {
             if (jsonValue === null) {
@@ -21029,8 +21029,8 @@ var require_reflection_json_writer = __commonJS({
       /**
        * Converts the message to a JSON object, based on the field descriptors.
        */
-      write(message2, options) {
-        const json = {}, source = message2;
+      write(message3, options) {
+        const json = {}, source = message3;
         for (const field of this.fields) {
           if (!field.oneof) {
             let jsonValue2 = this.field(field, source[field.localName], options);
@@ -21296,7 +21296,7 @@ var require_reflection_binary_reader = __commonJS({
        * If a message field is already present, it will be merged with the
        * new data.
        */
-      read(reader, message2, options, length) {
+      read(reader, message3, options, length) {
         this.prepare();
         const end = length === void 0 ? reader.len : reader.pos + length;
         while (reader.pos < end) {
@@ -21307,14 +21307,14 @@ var require_reflection_binary_reader = __commonJS({
               throw new Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.info.typeName}`);
             let d = reader.skip(wireType);
             if (u !== false)
-              (u === true ? binary_format_contract_1.UnknownFieldHandler.onRead : u)(this.info.typeName, message2, fieldNo, wireType, d);
+              (u === true ? binary_format_contract_1.UnknownFieldHandler.onRead : u)(this.info.typeName, message3, fieldNo, wireType, d);
             continue;
           }
-          let target = message2, repeated = field.repeat, localName = field.localName;
+          let target = message3, repeated = field.repeat, localName = field.localName;
           if (field.oneof) {
             target = target[field.oneof];
             if (target.oneofKind !== localName)
-              target = message2[field.oneof] = {
+              target = message3[field.oneof] = {
                 oneofKind: localName
               };
           }
@@ -21463,18 +21463,18 @@ var require_reflection_binary_writer = __commonJS({
       /**
        * Writes the message to binary format.
        */
-      write(message2, writer, options) {
+      write(message3, writer, options) {
         this.prepare();
         for (const field of this.fields) {
           let value, emitDefault, repeated = field.repeat, localName = field.localName;
           if (field.oneof) {
-            const group = message2[field.oneof];
+            const group = message3[field.oneof];
             if (group.oneofKind !== localName)
               continue;
             value = group[localName];
             emitDefault = true;
           } else {
-            value = message2[localName];
+            value = message3[localName];
             emitDefault = false;
           }
           switch (field.kind) {
@@ -21511,7 +21511,7 @@ var require_reflection_binary_writer = __commonJS({
         }
         let u = options.writeUnknownFields;
         if (u !== false)
-          (u === true ? binary_format_contract_1.UnknownFieldHandler.onWrite : u)(this.info.typeName, message2, writer);
+          (u === true ? binary_format_contract_1.UnknownFieldHandler.onWrite : u)(this.info.typeName, message3, writer);
       }
       mapEntry(writer, options, field, key, value) {
         writer.tag(field.no, binary_format_contract_1.WireType.LengthDelimited);
@@ -21874,20 +21874,20 @@ var require_message_type = __commonJS({
         this.refBinWriter = new reflection_binary_writer_1.ReflectionBinaryWriter(this);
       }
       create(value) {
-        let message2 = reflection_create_1.reflectionCreate(this);
+        let message3 = reflection_create_1.reflectionCreate(this);
         if (value !== void 0) {
-          reflection_merge_partial_1.reflectionMergePartial(this, message2, value);
+          reflection_merge_partial_1.reflectionMergePartial(this, message3, value);
         }
-        return message2;
+        return message3;
       }
       /**
        * Clone the message.
        *
        * Unknown fields are discarded.
        */
-      clone(message2) {
+      clone(message3) {
         let copy = this.create();
-        reflection_merge_partial_1.reflectionMergePartial(this, copy, message2);
+        reflection_merge_partial_1.reflectionMergePartial(this, copy, message3);
         return copy;
       }
       /**
@@ -21943,24 +21943,24 @@ var require_message_type = __commonJS({
       /**
        * Write the message to canonical JSON value.
        */
-      toJson(message2, options) {
-        return this.internalJsonWrite(message2, json_format_contract_1.jsonWriteOptions(options));
+      toJson(message3, options) {
+        return this.internalJsonWrite(message3, json_format_contract_1.jsonWriteOptions(options));
       }
       /**
        * Convert the message to canonical JSON string.
        * This is equivalent to `JSON.stringify(T.toJson(t))`
        */
-      toJsonString(message2, options) {
+      toJsonString(message3, options) {
         var _a;
-        let value = this.toJson(message2, options);
+        let value = this.toJson(message3, options);
         return JSON.stringify(value, null, (_a = options === null || options === void 0 ? void 0 : options.prettySpaces) !== null && _a !== void 0 ? _a : 0);
       }
       /**
        * Write the message to binary format.
        */
-      toBinary(message2, options) {
+      toBinary(message3, options) {
         let opt = binary_writer_1.binaryWriteOptions(options);
-        return this.internalBinaryWrite(message2, opt.writerFactory(), opt).finish();
+        return this.internalBinaryWrite(message3, opt.writerFactory(), opt).finish();
       }
       /**
        * This is an internal method. If you just want to read a message from
@@ -21972,9 +21972,9 @@ var require_message_type = __commonJS({
        */
       internalJsonRead(json, options, target) {
         if (json !== null && typeof json == "object" && !Array.isArray(json)) {
-          let message2 = target !== null && target !== void 0 ? target : this.create();
-          this.refJsonReader.read(json, message2, options);
-          return message2;
+          let message3 = target !== null && target !== void 0 ? target : this.create();
+          this.refJsonReader.read(json, message3, options);
+          return message3;
         }
         throw new Error(`Unable to parse message ${this.typeName} from JSON ${json_typings_1.typeofJsonValue(json)}.`);
       }
@@ -21984,8 +21984,8 @@ var require_message_type = __commonJS({
        *
        * Writes JSON value and returns it.
        */
-      internalJsonWrite(message2, options) {
-        return this.refJsonWriter.write(message2, options);
+      internalJsonWrite(message3, options) {
+        return this.refJsonWriter.write(message3, options);
       }
       /**
        * This is an internal method. If you just want to write a message
@@ -21994,8 +21994,8 @@ var require_message_type = __commonJS({
        * Serializes the message in binary format and appends it to the given
        * writer. Returns passed writer.
        */
-      internalBinaryWrite(message2, writer, options) {
-        this.refBinWriter.write(message2, writer, options);
+      internalBinaryWrite(message3, writer, options) {
+        this.refBinWriter.write(message3, writer, options);
         return writer;
       }
       /**
@@ -22007,9 +22007,9 @@ var require_message_type = __commonJS({
        * omitted, a new instance is created first.
        */
       internalBinaryRead(reader, length, options, target) {
-        let message2 = target !== null && target !== void 0 ? target : this.create();
-        this.refBinReader.read(reader, message2, options, length);
-        return message2;
+        let message3 = target !== null && target !== void 0 ? target : this.create();
+        this.refBinReader.read(reader, message3, options, length);
+        return message3;
       }
     };
     exports2.MessageType = MessageType4;
@@ -22349,8 +22349,8 @@ var require_rpc_error = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RpcError = void 0;
     var RpcError = class extends Error {
-      constructor(message2, code2 = "UNKNOWN", meta) {
-        super(message2);
+      constructor(message3, code2 = "UNKNOWN", meta) {
+        super(message3);
         this.name = "RpcError";
         Object.setPrototypeOf(this, new.target.prototype);
         this.code = code2;
@@ -22573,10 +22573,10 @@ var require_rpc_output_stream = __commonJS({
        * at a time.
        * Can be used to wrap a stream by using the other stream's `onNext`.
        */
-      notifyNext(message2, error2, complete) {
-        runtime_1.assert((message2 ? 1 : 0) + (error2 ? 1 : 0) + (complete ? 1 : 0) <= 1, "only one emission at a time");
-        if (message2)
-          this.notifyMessage(message2);
+      notifyNext(message3, error2, complete) {
+        runtime_1.assert((message3 ? 1 : 0) + (error2 ? 1 : 0) + (complete ? 1 : 0) <= 1, "only one emission at a time");
+        if (message3)
+          this.notifyMessage(message3);
         if (error2)
           this.notifyError(error2);
         if (complete)
@@ -22587,11 +22587,11 @@ var require_rpc_output_stream = __commonJS({
        *
        * Triggers onNext and onMessage callbacks.
        */
-      notifyMessage(message2) {
+      notifyMessage(message3) {
         runtime_1.assert(!this.closed, "stream is closed");
-        this.pushIt({ value: message2, done: false });
-        this._lis.msg.forEach((l) => l(message2));
-        this._lis.nxt.forEach((l) => l(message2, void 0, false));
+        this.pushIt({ value: message3, done: false });
+        this._lis.msg.forEach((l) => l(message3));
+        this._lis.nxt.forEach((l) => l(message3, void 0, false));
       }
       /**
        * Closes the stream with an error. Throws if stream is closed.
@@ -22672,7 +22672,7 @@ var require_rpc_output_stream = __commonJS({
 var require_unary_call = __commonJS({
   "node_modules/@protobuf-ts/runtime-rpc/build/commonjs/unary-call.js"(exports2) {
     "use strict";
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -22719,7 +22719,7 @@ var require_unary_call = __commonJS({
         return this.promiseFinished().then((value) => onfulfilled ? Promise.resolve(onfulfilled(value)) : value, (reason) => onrejected ? Promise.resolve(onrejected(reason)) : Promise.reject(reason));
       }
       promiseFinished() {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           let [headers, response, status, trailers] = yield Promise.all([this.headers, this.response, this.status, this.trailers]);
           return {
             method: this.method,
@@ -22741,7 +22741,7 @@ var require_unary_call = __commonJS({
 var require_server_streaming_call = __commonJS({
   "node_modules/@protobuf-ts/runtime-rpc/build/commonjs/server-streaming-call.js"(exports2) {
     "use strict";
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -22790,7 +22790,7 @@ var require_server_streaming_call = __commonJS({
         return this.promiseFinished().then((value) => onfulfilled ? Promise.resolve(onfulfilled(value)) : value, (reason) => onrejected ? Promise.resolve(onrejected(reason)) : Promise.reject(reason));
       }
       promiseFinished() {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           let [headers, status, trailers] = yield Promise.all([this.headers, this.status, this.trailers]);
           return {
             method: this.method,
@@ -22811,7 +22811,7 @@ var require_server_streaming_call = __commonJS({
 var require_client_streaming_call = __commonJS({
   "node_modules/@protobuf-ts/runtime-rpc/build/commonjs/client-streaming-call.js"(exports2) {
     "use strict";
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -22859,7 +22859,7 @@ var require_client_streaming_call = __commonJS({
         return this.promiseFinished().then((value) => onfulfilled ? Promise.resolve(onfulfilled(value)) : value, (reason) => onrejected ? Promise.resolve(onrejected(reason)) : Promise.reject(reason));
       }
       promiseFinished() {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           let [headers, response, status, trailers] = yield Promise.all([this.headers, this.response, this.status, this.trailers]);
           return {
             method: this.method,
@@ -22880,7 +22880,7 @@ var require_client_streaming_call = __commonJS({
 var require_duplex_streaming_call = __commonJS({
   "node_modules/@protobuf-ts/runtime-rpc/build/commonjs/duplex-streaming-call.js"(exports2) {
     "use strict";
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -22928,7 +22928,7 @@ var require_duplex_streaming_call = __commonJS({
         return this.promiseFinished().then((value) => onfulfilled ? Promise.resolve(onfulfilled(value)) : value, (reason) => onrejected ? Promise.resolve(onrejected(reason)) : Promise.reject(reason));
       }
       promiseFinished() {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           let [headers, status, trailers] = yield Promise.all([this.headers, this.status, this.trailers]);
           return {
             method: this.method,
@@ -22948,7 +22948,7 @@ var require_duplex_streaming_call = __commonJS({
 var require_test_transport = __commonJS({
   "node_modules/@protobuf-ts/runtime-rpc/build/commonjs/test-transport.js"(exports2) {
     "use strict";
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -23052,7 +23052,7 @@ var require_test_transport = __commonJS({
        * not reject. If it does, code is broken.
        */
       streamResponses(method, stream5, abort) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           const messages = [];
           if (this.data.response === void 0) {
             messages.push(method.O.create());
@@ -23194,13 +23194,13 @@ var require_test_transport = __commonJS({
       get completed() {
         return this._completed;
       }
-      send(message2) {
+      send(message3) {
         if (this.data.inputMessage instanceof rpc_error_1.RpcError) {
           return Promise.reject(this.data.inputMessage);
         }
         const delayMs = this.data.inputMessage === void 0 ? 10 : this.data.inputMessage;
         return Promise.resolve(void 0).then(() => {
-          this._sent.push(message2);
+          this._sent.push(message3);
         }).then(delay4(delayMs, this.abort));
       }
       complete() {
@@ -24593,10 +24593,10 @@ var require_dist2 = __commonJS({
         const proxyResponsePromise = (0, parse_proxy_response_1.parseProxyResponse)(socket);
         socket.write(`${payload}\r
 `);
-        const { connect: connect2, buffered } = await proxyResponsePromise;
-        req.emit("proxyConnect", connect2);
-        this.emit("proxyConnect", connect2, req);
-        if (connect2.statusCode === 200) {
+        const { connect: connect3, buffered } = await proxyResponsePromise;
+        req.emit("proxyConnect", connect3);
+        this.emit("proxyConnect", connect3, req);
+        if (connect3.statusCode === 200) {
           req.once("socket", resume);
           if (opts.secureEndpoint) {
             debug2("Upgrading socket connection to TLS");
@@ -24907,20 +24907,20 @@ var require_brace_expansion = __commonJS({
     }
     function maskUnmatchedOpens(masked, budget) {
       budget.remaining -= masked.length;
-      var open2 = [];
+      var open3 = [];
       for (var i = 0; i < masked.length; i++) {
         var c = masked.charCodeAt(i);
         if (c === 123) {
-          open2.push(i);
-        } else if (c === 125 && open2.length) {
-          open2.pop();
+          open3.push(i);
+        } else if (c === 125 && open3.length) {
+          open3.pop();
         }
       }
       var out = "";
       var last = 0;
-      for (var j = 0; j < open2.length; j++) {
-        out += masked.slice(last, open2[j]) + "\0";
-        last = open2[j] + 1;
+      for (var j = 0; j < open3.length; j++) {
+        out += masked.slice(last, open3[j]) + "\0";
+        last = open3[j] + 1;
       }
       return out + masked.slice(last);
     }
@@ -26261,7 +26261,7 @@ var require_async = __commonJS({
         return value && typeof value.length === "number" && value.length >= 0 && value.length % 1 === 0;
       }
       const breakLoop = {};
-      function once(fn) {
+      function once2(fn) {
         function wrapper(...args) {
           if (fn === null) return;
           var callFn = fn;
@@ -26368,7 +26368,7 @@ var require_async = __commonJS({
       }
       var eachOfLimit$2 = (limit) => {
         return (obj, iteratee, callback) => {
-          callback = once(callback);
+          callback = once2(callback);
           if (limit <= 0) {
             throw new RangeError("concurrency limit cannot be less than 1");
           }
@@ -26426,7 +26426,7 @@ var require_async = __commonJS({
       }
       var eachOfLimit$1 = awaitify(eachOfLimit, 4);
       function eachOfArrayLike(coll, iteratee, callback) {
-        callback = once(callback);
+        callback = once2(callback);
         var index2 = 0, completed = 0, { length } = coll, canceled = false;
         if (length === 0) {
           callback(null);
@@ -26485,7 +26485,7 @@ var require_async = __commonJS({
           callback = concurrency;
           concurrency = null;
         }
-        callback = once(callback || promiseCallback());
+        callback = once2(callback || promiseCallback());
         var numTasks = Object.keys(tasks).length;
         if (!numTasks) {
           return callback(null);
@@ -26779,7 +26779,7 @@ var require_async = __commonJS({
         function on(event, handler2) {
           events2[event].push(handler2);
         }
-        function once2(event, handler2) {
+        function once3(event, handler2) {
           const handleAndRemove = (...args) => {
             off(event, handleAndRemove);
             handler2(...args);
@@ -26864,7 +26864,7 @@ var require_async = __commonJS({
         const eventMethod = (name) => (handler2) => {
           if (!handler2) {
             return new Promise((resolve3, reject2) => {
-              once2(name, (err, data) => {
+              once3(name, (err, data) => {
                 if (err) return reject2(err);
                 resolve3(data);
               });
@@ -27006,7 +27006,7 @@ var require_async = __commonJS({
         return queue$1(worker, concurrency, payload);
       }
       function reduce(coll, memo, iteratee, callback) {
-        callback = once(callback);
+        callback = once2(callback);
         var _iteratee = wrapAsync(iteratee);
         return eachOfSeries$1(coll, (x, i, iterCb) => {
           _iteratee(memo, x, (err, v) => {
@@ -27064,10 +27064,10 @@ var require_async = __commonJS({
         });
       }
       var concatLimit$1 = awaitify(concatLimit, 4);
-      function concat2(coll, iteratee, callback) {
+      function concat3(coll, iteratee, callback) {
         return concatLimit$1(coll, Infinity, iteratee, callback);
       }
-      var concat$1 = awaitify(concat2, 3);
+      var concat$1 = awaitify(concat3, 3);
       function concatSeries(coll, iteratee, callback) {
         return concatLimit$1(coll, 1, iteratee, callback);
       }
@@ -27286,7 +27286,7 @@ var require_async = __commonJS({
       }
       var log2 = consoleFunc("log");
       function mapValuesLimit(obj, limit, iteratee, callback) {
-        callback = once(callback);
+        callback = once2(callback);
         var newObj = {};
         var _iteratee = wrapAsync(iteratee);
         return eachOfLimit$2(limit)(obj, (val, key, next) => {
@@ -27485,7 +27485,7 @@ var require_async = __commonJS({
         return q;
       }
       function race(tasks, callback) {
-        callback = once(callback);
+        callback = once2(callback);
         if (!Array.isArray(tasks)) return callback(new TypeError("First argument to race must be an array of functions"));
         if (!tasks.length) return callback();
         for (var i = 0, l = tasks.length; i < l; i++) {
@@ -27700,7 +27700,7 @@ var require_async = __commonJS({
           iteratee = accumulator;
           accumulator = Array.isArray(coll) ? [] : {};
         }
-        callback = once(callback || promiseCallback());
+        callback = once2(callback || promiseCallback());
         var _iteratee = wrapAsync(iteratee);
         eachOf$1(coll, (v, k, cb) => {
           _iteratee(accumulator, v, k, cb);
@@ -27754,7 +27754,7 @@ var require_async = __commonJS({
         return whilst$1((cb) => _test((err, truth) => cb(err, !truth)), iteratee, callback);
       }
       function waterfall(tasks, callback) {
-        callback = once(callback);
+        callback = once2(callback);
         if (!Array.isArray(tasks)) return callback(new Error("First argument to waterfall must be an array of functions"));
         if (!tasks.length) return callback();
         var taskIndex = 0;
@@ -28656,7 +28656,7 @@ var require_graceful_fs = __commonJS({
       }
       function ReadStream$open() {
         var that = this;
-        open2(that.path, that.flags, that.mode, function(err, fd) {
+        open3(that.path, that.flags, that.mode, function(err, fd) {
           if (err) {
             if (that.autoClose)
               that.destroy();
@@ -28676,7 +28676,7 @@ var require_graceful_fs = __commonJS({
       }
       function WriteStream$open() {
         var that = this;
-        open2(that.path, that.flags, that.mode, function(err, fd) {
+        open3(that.path, that.flags, that.mode, function(err, fd) {
           if (err) {
             that.destroy();
             that.emit("error", err);
@@ -28693,8 +28693,8 @@ var require_graceful_fs = __commonJS({
         return new fs10.WriteStream(path8, options);
       }
       var fs$open = fs10.open;
-      fs10.open = open2;
-      function open2(path8, flags, mode, cb) {
+      fs10.open = open3;
+      function open3(path8, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
         return go$open(path8, flags, mode, cb);
@@ -28938,10 +28938,10 @@ var require_util9 = __commonJS({
       return objectToString(re) === "[object RegExp]";
     }
     exports2.isRegExp = isRegExp;
-    function isObject2(arg) {
+    function isObject3(arg) {
       return typeof arg === "object" && arg !== null;
     }
-    exports2.isObject = isObject2;
+    exports2.isObject = isObject3;
     function isDate(d) {
       return objectToString(d) === "[object Date]";
     }
@@ -29058,7 +29058,7 @@ var require_BufferList = __commonJS({
         this.head = this.tail = null;
         this.length = 0;
       };
-      BufferList.prototype.join = function join8(s) {
+      BufferList.prototype.join = function join9(s) {
         if (this.length === 0) return "";
         var p = this.head;
         var ret = "" + p.data;
@@ -29067,7 +29067,7 @@ var require_BufferList = __commonJS({
         }
         return ret;
       };
-      BufferList.prototype.concat = function concat2(n) {
+      BufferList.prototype.concat = function concat3(n) {
         if (this.length === 0) return Buffer3.alloc(0);
         var ret = Buffer3.allocUnsafe(n >>> 0);
         var p = this.head;
@@ -30933,7 +30933,7 @@ var require_getRawTag = __commonJS({
     var nativeObjectToString = objectProto.toString;
     var symToStringTag = Symbol2 ? Symbol2.toStringTag : void 0;
     function getRawTag(value) {
-      var isOwn = hasOwnProperty.call(value, symToStringTag), tag = value[symToStringTag];
+      var isOwn = hasOwnProperty.call(value, symToStringTag), tag2 = value[symToStringTag];
       try {
         value[symToStringTag] = void 0;
         var unmasked = true;
@@ -30942,7 +30942,7 @@ var require_getRawTag = __commonJS({
       var result = nativeObjectToString.call(value);
       if (unmasked) {
         if (isOwn) {
-          value[symToStringTag] = tag;
+          value[symToStringTag] = tag2;
         } else {
           delete value[symToStringTag];
         }
@@ -30987,11 +30987,11 @@ var require_baseGetTag = __commonJS({
 // node_modules/lodash/isObject.js
 var require_isObject = __commonJS({
   "node_modules/lodash/isObject.js"(exports2, module) {
-    function isObject2(value) {
+    function isObject3(value) {
       var type = typeof value;
       return value != null && (type == "object" || type == "function");
     }
-    module.exports = isObject2;
+    module.exports = isObject3;
   }
 });
 
@@ -30999,17 +30999,17 @@ var require_isObject = __commonJS({
 var require_isFunction = __commonJS({
   "node_modules/lodash/isFunction.js"(exports2, module) {
     var baseGetTag = require_baseGetTag();
-    var isObject2 = require_isObject();
+    var isObject3 = require_isObject();
     var asyncTag = "[object AsyncFunction]";
     var funcTag = "[object Function]";
     var genTag = "[object GeneratorFunction]";
     var proxyTag = "[object Proxy]";
     function isFunction(value) {
-      if (!isObject2(value)) {
+      if (!isObject3(value)) {
         return false;
       }
-      var tag = baseGetTag(value);
-      return tag == funcTag || tag == genTag || tag == asyncTag || tag == proxyTag;
+      var tag2 = baseGetTag(value);
+      return tag2 == funcTag || tag2 == genTag || tag2 == asyncTag || tag2 == proxyTag;
     }
     module.exports = isFunction;
   }
@@ -31066,7 +31066,7 @@ var require_baseIsNative = __commonJS({
   "node_modules/lodash/_baseIsNative.js"(exports2, module) {
     var isFunction = require_isFunction();
     var isMasked = require_isMasked();
-    var isObject2 = require_isObject();
+    var isObject3 = require_isObject();
     var toSource = require_toSource();
     var reRegExpChar = /[\\^$.*+?()[\]{}|]/g;
     var reIsHostCtor = /^\[object .+?Constructor\]$/;
@@ -31078,7 +31078,7 @@ var require_baseIsNative = __commonJS({
       "^" + funcToString.call(hasOwnProperty).replace(reRegExpChar, "\\$&").replace(/hasOwnProperty|(function).*?(?=\\\()| for .+?(?=\\\])/g, "$1.*?") + "$"
     );
     function baseIsNative(value) {
-      if (!isObject2(value) || isMasked(value)) {
+      if (!isObject3(value) || isMasked(value)) {
         return false;
       }
       var pattern = isFunction(value) ? reIsNative : reIsHostCtor;
@@ -31246,9 +31246,9 @@ var require_isIterateeCall = __commonJS({
     var eq = require_eq();
     var isArrayLike = require_isArrayLike();
     var isIndex = require_isIndex();
-    var isObject2 = require_isObject();
+    var isObject3 = require_isObject();
     function isIterateeCall(value, index, object) {
-      if (!isObject2(object)) {
+      if (!isObject3(object)) {
         return false;
       }
       var type = typeof index;
@@ -31493,13 +31493,13 @@ var require_nativeKeysIn = __commonJS({
 // node_modules/lodash/_baseKeysIn.js
 var require_baseKeysIn = __commonJS({
   "node_modules/lodash/_baseKeysIn.js"(exports2, module) {
-    var isObject2 = require_isObject();
+    var isObject3 = require_isObject();
     var isPrototype = require_isPrototype();
     var nativeKeysIn = require_nativeKeysIn();
     var objectProto = Object.prototype;
     var hasOwnProperty = objectProto.hasOwnProperty;
     function baseKeysIn(object) {
-      if (!isObject2(object)) {
+      if (!isObject3(object)) {
         return nativeKeysIn(object);
       }
       var isProto = isPrototype(object), result = [];
@@ -31572,12 +31572,12 @@ var require_primordials = __commonJS({
         if (!Array.isArray(errors)) {
           throw new TypeError(`Expected input to be an Array, got ${typeof errors}`);
         }
-        let message2 = "";
+        let message3 = "";
         for (let i = 0; i < errors.length; i++) {
-          message2 += `    ${errors[i].stack}
+          message3 += `    ${errors[i].stack}
 `;
         }
-        super(message2);
+        super(message3);
         this.name = "AggregateError";
         this.errors = errors;
       }
@@ -31758,9 +31758,9 @@ var require_errors2 = __commonJS({
     var classRegExp = /^([A-Z][a-z0-9]*)+$/;
     var nodeInternalPrefix = "__node_internal_";
     var codes = {};
-    function assert(value, message2) {
+    function assert(value, message3) {
       if (!value) {
-        throw new codes.ERR_INTERNAL_ASSERTION(message2);
+        throw new codes.ERR_INTERNAL_ASSERTION(message3);
       }
     }
     function addNumericalSeparator(val) {
@@ -31791,13 +31791,13 @@ var require_errors2 = __commonJS({
       }
       return format(msg, ...args);
     }
-    function E(code2, message2, Base) {
+    function E(code2, message3, Base) {
       if (!Base) {
         Base = Error;
       }
       class NodeError extends Base {
         constructor(...args) {
-          super(getMessage(code2, message2, args));
+          super(getMessage(code2, message3, args));
         }
         toString() {
           return `${this.name} [${code2}]: ${this.message}`;
@@ -31843,11 +31843,11 @@ var require_errors2 = __commonJS({
       return innerError || outerError;
     }
     var AbortError3 = class extends Error {
-      constructor(message2 = "The operation was aborted", options = void 0) {
+      constructor(message3 = "The operation was aborted", options = void 0) {
         if (options !== void 0 && typeof options !== "object") {
           throw new codes.ERR_INVALID_ARG_TYPE("options", "Object", options);
         }
-        super(message2, options);
+        super(message3, options);
         this.code = "ABORT_ERR";
         this.name = "AbortError";
       }
@@ -32376,7 +32376,7 @@ var require_event_target_shim = __commonJS({
     var CAPTURE = 1;
     var BUBBLE = 2;
     var ATTRIBUTE = 3;
-    function isObject2(x) {
+    function isObject3(x) {
       return x !== null && typeof x === "object";
     }
     function getListeners(eventTarget) {
@@ -32402,7 +32402,7 @@ var require_event_target_shim = __commonJS({
           return null;
         },
         set(listener) {
-          if (typeof listener !== "function" && !isObject2(listener)) {
+          if (typeof listener !== "function" && !isObject3(listener)) {
             listener = null;
           }
           const listeners = getListeners(this);
@@ -32493,11 +32493,11 @@ var require_event_target_shim = __commonJS({
         if (listener == null) {
           return;
         }
-        if (typeof listener !== "function" && !isObject2(listener)) {
+        if (typeof listener !== "function" && !isObject3(listener)) {
           throw new TypeError("'listener' should be a function or an object.");
         }
         const listeners = getListeners(this);
-        const optionsIsObj = isObject2(options);
+        const optionsIsObj = isObject3(options);
         const capture = optionsIsObj ? Boolean(options.capture) : Boolean(options);
         const listenerType = capture ? CAPTURE : BUBBLE;
         const newNode = {
@@ -32534,7 +32534,7 @@ var require_event_target_shim = __commonJS({
           return;
         }
         const listeners = getListeners(this);
-        const capture = isObject2(options) ? Boolean(options.capture) : Boolean(options);
+        const capture = isObject3(options) ? Boolean(options.capture) : Boolean(options);
         const listenerType = capture ? CAPTURE : BUBBLE;
         let prev = null;
         let node = listeners.get(eventName);
@@ -32802,7 +32802,7 @@ var require_util10 = __commonJS({
         }
       },
       isBlob: isBlob2,
-      deprecate(fn, message2) {
+      deprecate(fn, message3) {
         return fn;
       },
       addAbortListener: __require("events").addAbortListener || function addAbortListener(signal, listener) {
@@ -33370,7 +33370,7 @@ var require_end_of_stream = __commonJS({
     var process5 = require_process2();
     var { AbortError: AbortError3, codes } = require_errors2();
     var { ERR_INVALID_ARG_TYPE, ERR_STREAM_PREMATURE_CLOSE } = codes;
-    var { kEmptyObject, once } = require_util10();
+    var { kEmptyObject, once: once2 } = require_util10();
     var { validateAbortSignal, validateFunction, validateObject, validateBoolean } = require_validators();
     var { Promise: Promise2, PromisePrototypeThen, SymbolDispose } = require_primordials();
     var {
@@ -33407,7 +33407,7 @@ var require_end_of_stream = __commonJS({
       }
       validateFunction(callback, "callback");
       validateAbortSignal(options.signal, "options.signal");
-      callback = once(callback);
+      callback = once2(callback);
       if (isReadableStream3(stream5) || isWritableStream(stream5)) {
         return eosWeb(stream5, options, callback);
       }
@@ -33546,7 +33546,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util10().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once((...args) => {
+          callback = once2((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream5, args);
           });
@@ -33573,7 +33573,7 @@ var require_end_of_stream = __commonJS({
           addAbortListener = addAbortListener || require_util10().addAbortListener;
           const disposable = addAbortListener(options.signal, abort);
           const originalCallback = callback;
-          callback = once((...args) => {
+          callback = once2((...args) => {
             disposable[SymbolDispose]();
             originalCallback.apply(stream5, args);
           });
@@ -34856,13 +34856,13 @@ var require_readable3 = __commonJS({
       return state3[kPaused] === true || state3.flowing === false;
     };
     Readable7.prototype.setEncoding = function(enc) {
-      const decoder = new StringDecoder(enc);
-      this._readableState.decoder = decoder;
+      const decoder2 = new StringDecoder(enc);
+      this._readableState.decoder = decoder2;
       this._readableState.encoding = this._readableState.decoder.encoding;
       const buffer2 = this._readableState.buffer;
       let content = "";
       for (const data of buffer2) {
-        content += decoder.write(data);
+        content += decoder2.write(data);
       }
       buffer2.clear();
       if (content !== "") buffer2.push(content);
@@ -36776,7 +36776,7 @@ var require_pipeline = __commonJS({
     var process5 = require_process2();
     var { ArrayIsArray, Promise: Promise2, SymbolAsyncIterator, SymbolDispose } = require_primordials();
     var eos = require_end_of_stream();
-    var { once } = require_util10();
+    var { once: once2 } = require_util10();
     var destroyImpl = require_destroy2();
     var Duplex = require_duplex();
     var {
@@ -36928,7 +36928,7 @@ var require_pipeline = __commonJS({
       }
     }
     function pipeline2(...streams) {
-      return pipelineImpl(streams, once(popCallback(streams)));
+      return pipelineImpl(streams, once2(popCallback(streams)));
     }
     function pipelineImpl(streams, callback, opts) {
       if (streams.length === 1 && ArrayIsArray(streams[0])) {
@@ -38578,8 +38578,8 @@ var require_arrayMap = __commonJS({
 // node_modules/lodash/_cacheHas.js
 var require_cacheHas = __commonJS({
   "node_modules/lodash/_cacheHas.js"(exports2, module) {
-    function cacheHas(cache, key) {
-      return cache.has(key);
+    function cacheHas(cache2, key) {
+      return cache2.has(key);
     }
     module.exports = cacheHas;
   }
@@ -40340,8 +40340,8 @@ var require_commonjs3 = __commonJS({
           });
           return pp.filter((p) => p !== exports2.GLOBSTAR).join("/");
         }).join("|");
-        const [open2, close] = set.length > 1 ? ["(?:", ")"] : ["", ""];
-        re = "^" + open2 + re + close + "$";
+        const [open3, close] = set.length > 1 ? ["(?:", ")"] : ["", ""];
+        re = "^" + open3 + re + close + "$";
         if (this.negate)
           re = "^(?!" + re + ").+$";
         try {
@@ -47060,7 +47060,7 @@ var require_crc32 = __commonJS({
     })(function(CRC322) {
       CRC322.version = "1.2.2";
       function signed_crc_table() {
-        var c = 0, table = new Array(256);
+        var c = 0, table2 = new Array(256);
         for (var n = 0; n != 256; ++n) {
           c = n;
           c = c & 1 ? -306674912 ^ c >>> 1 : c >>> 1;
@@ -47071,20 +47071,20 @@ var require_crc32 = __commonJS({
           c = c & 1 ? -306674912 ^ c >>> 1 : c >>> 1;
           c = c & 1 ? -306674912 ^ c >>> 1 : c >>> 1;
           c = c & 1 ? -306674912 ^ c >>> 1 : c >>> 1;
-          table[n] = c;
+          table2[n] = c;
         }
-        return typeof Int32Array !== "undefined" ? new Int32Array(table) : table;
+        return typeof Int32Array !== "undefined" ? new Int32Array(table2) : table2;
       }
       var T0 = signed_crc_table();
       function slice_by_16_tables(T) {
-        var c = 0, v = 0, n = 0, table = typeof Int32Array !== "undefined" ? new Int32Array(4096) : new Array(4096);
-        for (n = 0; n != 256; ++n) table[n] = T[n];
+        var c = 0, v = 0, n = 0, table2 = typeof Int32Array !== "undefined" ? new Int32Array(4096) : new Array(4096);
+        for (n = 0; n != 256; ++n) table2[n] = T[n];
         for (n = 0; n != 256; ++n) {
           v = T[n];
-          for (c = 256 + n; c < 4096; c += 256) v = table[c] = v >>> 8 ^ T[v & 255];
+          for (c = 256 + n; c < 4096; c += 256) v = table2[c] = v >>> 8 ^ T[v & 255];
         }
         var out = [];
-        for (n = 1; n != 16; ++n) out[n - 1] = typeof Int32Array !== "undefined" ? table.subarray(n * 256, n * 256 + 256) : table.slice(n * 256, n * 256 + 256);
+        for (n = 1; n != 16; ++n) out[n - 1] = typeof Int32Array !== "undefined" ? table2.subarray(n * 256, n * 256 + 256) : table2.slice(n * 256, n * 256 + 256);
         return out;
       }
       var TT = slice_by_16_tables(T0);
@@ -47787,7 +47787,7 @@ var require_b4a = __commonJS({
     function compare(a, b) {
       return Buffer.compare(a, b);
     }
-    function concat2(buffers, totalLength) {
+    function concat3(buffers, totalLength) {
       return Buffer.concat(buffers, totalLength);
     }
     function copy(source, target, targetStart, start, end) {
@@ -47889,7 +47889,7 @@ var require_b4a = __commonJS({
       allocUnsafeSlow,
       byteLength,
       compare,
-      concat: concat2,
+      concat: concat3,
       copy,
       equals,
       fill,
@@ -49271,7 +49271,7 @@ var require_headers2 = __commonJS({
       }
       return result;
     };
-    exports2.encode = function encode(opts) {
+    exports2.encode = function encode2(opts) {
       const buf = b4a.alloc(512);
       let name = opts.name;
       let prefix2 = "";
@@ -49303,7 +49303,7 @@ var require_headers2 = __commonJS({
       b4a.write(buf, encodeOct(cksum(buf), 6), 148);
       return buf;
     };
-    exports2.decode = function decode(buf, filenameEncoding, allowUnknownFormat) {
+    exports2.decode = function decode2(buf, filenameEncoding, allowUnknownFormat) {
       let typeflag = buf[156] === 0 ? 0 : buf[156] - ZERO_OFFSET;
       let name = decodeStr(buf, 0, 100, filenameEncoding);
       const mode = decodeOct(buf, 100, 8);
@@ -50716,7 +50716,7 @@ var require_lib2 = __commonJS({
         return result;
       };
     })();
-    var __awaiter21 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
+    var __awaiter23 = exports2 && exports2.__awaiter || function(thisArg, _arguments, P, generator) {
       function adopt(value) {
         return value instanceof P ? value : new P(function(resolve3) {
           resolve3(value);
@@ -50782,11 +50782,11 @@ var require_lib2 = __commonJS({
       HttpCodes3[HttpCodes3["ServiceUnavailable"] = 503] = "ServiceUnavailable";
       HttpCodes3[HttpCodes3["GatewayTimeout"] = 504] = "GatewayTimeout";
     })(HttpCodes2 || (exports2.HttpCodes = HttpCodes2 = {}));
-    var Headers2;
-    (function(Headers3) {
-      Headers3["Accept"] = "accept";
-      Headers3["ContentType"] = "content-type";
-    })(Headers2 || (exports2.Headers = Headers2 = {}));
+    var Headers3;
+    (function(Headers4) {
+      Headers4["Accept"] = "accept";
+      Headers4["ContentType"] = "content-type";
+    })(Headers3 || (exports2.Headers = Headers3 = {}));
     var MediaTypes2;
     (function(MediaTypes3) {
       MediaTypes3["ApplicationJson"] = "application/json";
@@ -50811,8 +50811,8 @@ var require_lib2 = __commonJS({
     var ExponentialBackoffCeiling2 = 10;
     var ExponentialBackoffTimeSlice2 = 5;
     var HttpClientError2 = class _HttpClientError extends Error {
-      constructor(message2, statusCode) {
-        super(message2);
+      constructor(message3, statusCode) {
+        super(message3);
         this.name = "HttpClientError";
         this.statusCode = statusCode;
         Object.setPrototypeOf(this, _HttpClientError.prototype);
@@ -50820,12 +50820,12 @@ var require_lib2 = __commonJS({
     };
     exports2.HttpClientError = HttpClientError2;
     var HttpClientResponse2 = class {
-      constructor(message2) {
-        this.message = message2;
+      constructor(message3) {
+        this.message = message3;
       }
       readBody() {
-        return __awaiter21(this, void 0, void 0, function* () {
-          return new Promise((resolve3) => __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
+          return new Promise((resolve3) => __awaiter23(this, void 0, void 0, function* () {
             let output = Buffer.alloc(0);
             this.message.on("data", (chunk) => {
               output = Buffer.concat([output, chunk]);
@@ -50837,8 +50837,8 @@ var require_lib2 = __commonJS({
         });
       }
       readBodyBuffer() {
-        return __awaiter21(this, void 0, void 0, function* () {
-          return new Promise((resolve3) => __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
+          return new Promise((resolve3) => __awaiter23(this, void 0, void 0, function* () {
             const chunks = [];
             this.message.on("data", (chunk) => {
               chunks.push(chunk);
@@ -50894,42 +50894,42 @@ var require_lib2 = __commonJS({
         }
       }
       options(requestUrl, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("OPTIONS", requestUrl, null, additionalHeaders || {});
         });
       }
       get(requestUrl, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("GET", requestUrl, null, additionalHeaders || {});
         });
       }
       del(requestUrl, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("DELETE", requestUrl, null, additionalHeaders || {});
         });
       }
       post(requestUrl, data, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("POST", requestUrl, data, additionalHeaders || {});
         });
       }
       patch(requestUrl, data, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("PATCH", requestUrl, data, additionalHeaders || {});
         });
       }
       put(requestUrl, data, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("PUT", requestUrl, data, additionalHeaders || {});
         });
       }
       head(requestUrl, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request("HEAD", requestUrl, null, additionalHeaders || {});
         });
       }
       sendStream(verb, requestUrl, stream5, additionalHeaders) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return this.request(verb, requestUrl, stream5, additionalHeaders);
         });
       }
@@ -50938,35 +50938,35 @@ var require_lib2 = __commonJS({
        * Be aware that not found returns a null.  Other errors (4xx, 5xx) reject the promise
        */
       getJson(requestUrl_1) {
-        return __awaiter21(this, arguments, void 0, function* (requestUrl, additionalHeaders = {}) {
-          additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes2.ApplicationJson);
+        return __awaiter23(this, arguments, void 0, function* (requestUrl, additionalHeaders = {}) {
+          additionalHeaders[Headers3.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers3.Accept, MediaTypes2.ApplicationJson);
           const res = yield this.get(requestUrl, additionalHeaders);
           return this._processResponse(res, this.requestOptions);
         });
       }
       postJson(requestUrl_1, obj_1) {
-        return __awaiter21(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter23(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
           const data = JSON.stringify(obj, null, 2);
-          additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes2.ApplicationJson);
-          additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers3.Accept, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
           const res = yield this.post(requestUrl, data, additionalHeaders);
           return this._processResponse(res, this.requestOptions);
         });
       }
       putJson(requestUrl_1, obj_1) {
-        return __awaiter21(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter23(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
           const data = JSON.stringify(obj, null, 2);
-          additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes2.ApplicationJson);
-          additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers3.Accept, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
           const res = yield this.put(requestUrl, data, additionalHeaders);
           return this._processResponse(res, this.requestOptions);
         });
       }
       patchJson(requestUrl_1, obj_1) {
-        return __awaiter21(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter23(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
           const data = JSON.stringify(obj, null, 2);
-          additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes2.ApplicationJson);
-          additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers3.Accept, MediaTypes2.ApplicationJson);
+          additionalHeaders[Headers3.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes2.ApplicationJson);
           const res = yield this.patch(requestUrl, data, additionalHeaders);
           return this._processResponse(res, this.requestOptions);
         });
@@ -50977,7 +50977,7 @@ var require_lib2 = __commonJS({
        * Prefer get, del, post and patch
        */
       request(verb, requestUrl, data, headers) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           if (this._disposed) {
             throw new Error("Client has already been disposed.");
           }
@@ -51051,7 +51051,7 @@ var require_lib2 = __commonJS({
        * @param data
        */
       requestRaw(info2, data) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           return new Promise((resolve3, reject) => {
             function callbackForResult(err, res) {
               if (err) {
@@ -51196,7 +51196,7 @@ var require_lib2 = __commonJS({
       _getExistingOrDefaultContentTypeHeader(additionalHeaders, _default) {
         let clientHeader;
         if (this.requestOptions && this.requestOptions.headers) {
-          const headerValue = lowercaseKeys3(this.requestOptions.headers)[Headers2.ContentType];
+          const headerValue = lowercaseKeys3(this.requestOptions.headers)[Headers3.ContentType];
           if (headerValue) {
             if (typeof headerValue === "number") {
               clientHeader = String(headerValue);
@@ -51207,7 +51207,7 @@ var require_lib2 = __commonJS({
             }
           }
         }
-        const additionalValue = additionalHeaders[Headers2.ContentType];
+        const additionalValue = additionalHeaders[Headers3.ContentType];
         if (additionalValue !== void 0) {
           if (typeof additionalValue === "number") {
             return String(additionalValue);
@@ -51300,15 +51300,15 @@ var require_lib2 = __commonJS({
         return baseUserAgent;
       }
       _performExponentialBackoff(retryNumber) {
-        return __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
           retryNumber = Math.min(ExponentialBackoffCeiling2, retryNumber);
           const ms = ExponentialBackoffTimeSlice2 * Math.pow(2, retryNumber);
           return new Promise((resolve3) => setTimeout(() => resolve3(), ms));
         });
       }
       _processResponse(res, options) {
-        return __awaiter21(this, void 0, void 0, function* () {
-          return new Promise((resolve3, reject) => __awaiter21(this, void 0, void 0, function* () {
+        return __awaiter23(this, void 0, void 0, function* () {
+          return new Promise((resolve3, reject) => __awaiter23(this, void 0, void 0, function* () {
             const statusCode = res.message.statusCode || 0;
             const response = {
               statusCode,
@@ -52604,7 +52604,7 @@ var require_which_typed_array = __commonJS({
       }
       return -1;
     };
-    var cache = { __proto__: null };
+    var cache2 = { __proto__: null };
     if (hasToStringTag && gOPD && getProto) {
       forEach(typedArrays, function(typedArray) {
         var arr = new g[typedArray]();
@@ -52617,7 +52617,7 @@ var require_which_typed_array = __commonJS({
           }
           if (descriptor && descriptor.get) {
             var bound = callBind(descriptor.get);
-            cache[
+            cache2[
               /** @type {`$${TypedArrayName}`} */
               "$" + typedArray
             ] = bound;
@@ -52634,7 +52634,7 @@ var require_which_typed_array = __commonJS({
             // @ts-expect-error TODO FIXME
             callBind(fn)
           );
-          cache[
+          cache2[
             /** @type {`$${TypedArrayName}`} */
             "$" + typedArray
           ] = bound;
@@ -52645,7 +52645,7 @@ var require_which_typed_array = __commonJS({
       var found = false;
       forEach(
         /** @type {Record<`$${TypedArrayName}`, Getter>} */
-        cache,
+        cache2,
         /** @param {Getter} getter @param {`$${TypedArrayName}`} typedArray */
         function(getter, typedArray) {
           if (!found) {
@@ -52665,7 +52665,7 @@ var require_which_typed_array = __commonJS({
       var found = false;
       forEach(
         /** @type {Record<`$${TypedArrayName}`, Getter>} */
-        cache,
+        cache2,
         /** @param {Getter} getter @param {`$${TypedArrayName}`} name */
         function(getter, name) {
           if (!found) {
@@ -52680,19 +52680,19 @@ var require_which_typed_array = __commonJS({
       );
       return found;
     }
-    function isTATag(tag) {
-      return $indexOf(typedArrays, tag) > -1;
+    function isTATag(tag2) {
+      return $indexOf(typedArrays, tag2) > -1;
     }
     function whichTypedArray(value) {
       if (!value || typeof value !== "object") {
         return false;
       }
       if (!hasToStringTag) {
-        var tag = $slice($toString(value), 8, -1);
-        if (isTATag(tag)) {
-          return tag;
+        var tag2 = $slice($toString(value), 8, -1);
+        if (isTATag(tag2)) {
+          return tag2;
         }
-        if (tag !== "Object") {
+        if (tag2 !== "Object") {
           return false;
         }
         return trySlices(value);
@@ -52803,12 +52803,12 @@ var require_implementation2 = __commonJS({
         }
       };
       keysShim = function keys(object) {
-        var isObject2 = object !== null && typeof object === "object";
+        var isObject3 = object !== null && typeof object === "object";
         var isFunction = toStr.call(object) === "[object Function]";
         var isArguments = isArgs(object);
-        var isString = isObject2 && toStr.call(object) === "[object String]";
+        var isString = isObject3 && toStr.call(object) === "[object String]";
         var theKeys = [];
-        if (!isObject2 && !isFunction && !isArguments) {
+        if (!isObject3 && !isFunction && !isArguments) {
           throw new TypeError("Object.keys called on a non-object");
         }
         var skipProto = hasProtoEnumBug && isFunction;
@@ -52895,7 +52895,7 @@ var require_define_properties = __commonJS({
     var keys = require_object_keys();
     var hasSymbols = typeof Symbol === "function" && typeof /* @__PURE__ */ Symbol("foo") === "symbol";
     var toStr = Object.prototype.toString;
-    var concat2 = Array.prototype.concat;
+    var concat3 = Array.prototype.concat;
     var defineDataProperty = require_define_data_property();
     var isFunction = function(fn) {
       return typeof fn === "function" && toStr.call(fn) === "[object Function]";
@@ -52921,7 +52921,7 @@ var require_define_properties = __commonJS({
       var predicates = arguments.length > 2 ? arguments[2] : {};
       var props = keys(map);
       if (hasSymbols) {
-        props = concat2.call(props, Object.getOwnPropertySymbols(map));
+        props = concat3.call(props, Object.getOwnPropertySymbols(map));
       }
       for (var i = 0; i < props.length; i += 1) {
         defineProperty(object, props[i], map[props[i]], predicates[props[i]]);
@@ -53407,17 +53407,17 @@ var require_object_inspect = __commonJS({
         var protoTag = (gPO ? gPO(obj) === null : !(obj instanceof Object)) ? "null prototype" : "";
         var stringTag = !isPlainObject3 && toStringTag && Object(obj) === obj && toStringTag in obj ? $slice.call(toStr(obj), 8, -1) : protoTag ? "Object" : "";
         var constructorTag = isPlainObject3 || typeof obj.constructor !== "function" ? "" : obj.constructor.name ? obj.constructor.name + " " : "";
-        var tag = constructorTag + (stringTag || protoTag ? "[" + $join.call($concat.call([], stringTag || [], protoTag || []), ": ") + "] " : "");
+        var tag2 = constructorTag + (stringTag || protoTag ? "[" + $join.call($concat.call([], stringTag || [], protoTag || []), ": ") + "] " : "");
         if (ys.length === 0) {
-          return tag + "{}";
+          return tag2 + "{}";
         }
         if (layout) {
-          return breakLines(ys, bracesOf(tag + "{", "}", "", " "), layout);
+          return breakLines(ys, bracesOf(tag2 + "{", "}", "", " "), layout);
         }
         if (indent) {
-          return tag + "{" + indentedJoin(ys, indent) + "}";
+          return tag2 + "{" + indentedJoin(ys, indent) + "}";
         }
-        return tag + "{ " + $join.call(ys, ", ") + " }";
+        return tag2 + "{ " + $join.call(ys, ", ") + " }";
       }
       return String(obj);
     };
@@ -53859,7 +53859,7 @@ var require_isPropertyKey = __commonJS({
 var require_isObject2 = __commonJS({
   "node_modules/es-object-atoms/isObject.js"(exports2, module) {
     "use strict";
-    module.exports = function isObject2(x) {
+    module.exports = function isObject3(x) {
       return !!x && (typeof x === "function" || typeof x === "object");
     };
   }
@@ -53872,9 +53872,9 @@ var require_Get = __commonJS({
     var $TypeError = require_type();
     var inspect2 = require_object_inspect();
     var isPropertyKey = require_isPropertyKey();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     module.exports = function Get(O, P) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: Type(O) is not Object");
       }
       if (!isPropertyKey(P)) {
@@ -54020,10 +54020,10 @@ var require_HasOwnProperty = __commonJS({
     "use strict";
     var $TypeError = require_type();
     var hasOwn = require_hasown();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var isPropertyKey = require_isPropertyKey();
     module.exports = function HasOwnProperty(O, P) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: `O` must be an Object");
       }
       if (!isPropertyKey(P)) {
@@ -54476,7 +54476,7 @@ var require_Set2 = __commonJS({
   "node_modules/es-abstract/2025/Set.js"(exports2, module) {
     "use strict";
     var $TypeError = require_type();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var isPropertyKey = require_isPropertyKey();
     var SameValue = require_SameValue();
     var noThrowOnStrictViolation = (function() {
@@ -54488,7 +54488,7 @@ var require_Set2 = __commonJS({
       }
     })();
     module.exports = function Set2(O, P, V, Throw) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: `O` must be an Object");
       }
       if (!isPropertyKey(P)) {
@@ -56031,11 +56031,11 @@ var require_ToPropertyDescriptor = __commonJS({
     "use strict";
     var hasOwn = require_hasown();
     var $TypeError = require_type();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var IsCallable = require_IsCallable();
     var ToBoolean = require_ToBoolean();
     module.exports = function ToPropertyDescriptor(Obj) {
-      if (!isObject2(Obj)) {
+      if (!isObject3(Obj)) {
         throw new $TypeError("ToPropertyDescriptor requires an object");
       }
       var desc = {};
@@ -56078,7 +56078,7 @@ var require_DefinePropertyOrThrow = __commonJS({
   "node_modules/es-abstract/2025/DefinePropertyOrThrow.js"(exports2, module) {
     "use strict";
     var $TypeError = require_type();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var isPropertyDescriptor = require_property_descriptor();
     var DefineOwnProperty = require_DefineOwnProperty();
     var FromPropertyDescriptor = require_FromPropertyDescriptor();
@@ -56087,7 +56087,7 @@ var require_DefinePropertyOrThrow = __commonJS({
     var SameValue = require_SameValue();
     var ToPropertyDescriptor = require_ToPropertyDescriptor();
     module.exports = function DefinePropertyOrThrow(O, P, desc) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: Type(O) is not Object");
       }
       if (!isPropertyKey(P)) {
@@ -56155,17 +56155,17 @@ var require_SpeciesConstructor = __commonJS({
     var GetIntrinsic = require_get_intrinsic();
     var $species = GetIntrinsic("%Symbol.species%", true);
     var $TypeError = require_type();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var IsConstructor = require_IsConstructor();
     module.exports = function SpeciesConstructor(O, defaultConstructor) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: Type(O) is not Object");
       }
       var C = O.constructor;
       if (typeof C === "undefined") {
         return defaultConstructor;
       }
-      if (!isObject2(C)) {
+      if (!isObject3(C)) {
         throw new $TypeError("O.constructor is not an Object");
       }
       var S = $species ? C[$species] : void 0;
@@ -56987,9 +56987,9 @@ var require_which_builtin_type = __commonJS({
         return "Promise";
       }
       if (toStringTag && toStringTag in value) {
-        var tag = value[toStringTag];
-        if (isKnownBuiltin(tag)) {
-          return tag;
+        var tag2 = value[toStringTag];
+        if (isKnownBuiltin(tag2)) {
+          return tag2;
         }
       }
       if (typeof value.constructor === "function") {
@@ -57012,13 +57012,13 @@ var require_implementation5 = __commonJS({
     "use strict";
     var GetIntrinsic = require_get_intrinsic();
     var IsCallable = require_IsCallable2();
-    var isObject2 = require_isObject3();
+    var isObject3 = require_isObject3();
     var whichBuiltinType = require_which_builtin_type();
     var $TypeError = require_type();
     var gPO = require_get_proto();
     var $Object = require_es_object_atoms();
     module.exports = function getPrototypeOf(O) {
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Reflect.getPrototypeOf called on non-object");
       }
       if (gPO) {
@@ -57346,7 +57346,7 @@ var require_ValidateTypedArray = __commonJS({
   "node_modules/es-abstract/2025/ValidateTypedArray.js"(exports2, module) {
     "use strict";
     var $TypeError = require_type();
-    var isObject2 = require_isObject2();
+    var isObject3 = require_isObject2();
     var IsTypedArrayOutOfBounds = require_IsTypedArrayOutOfBounds();
     var MakeTypedArrayWithBufferWitnessRecord = require_MakeTypedArrayWithBufferWitnessRecord();
     var isTypedArray = require_is_typed_array();
@@ -57354,7 +57354,7 @@ var require_ValidateTypedArray = __commonJS({
       if (order !== "SEQ-CST" && order !== "UNORDERED") {
         throw new $TypeError("Assertion failed: `order` must be ~SEQ-CST~ or ~UNORDERED~");
       }
-      if (!isObject2(O)) {
+      if (!isObject3(O)) {
         throw new $TypeError("Assertion failed: `O` must be an Object");
       }
       if (!isTypedArray(O)) {
@@ -58838,14 +58838,14 @@ var require_binary = __commonJS({
       }
       return val;
     }
-    function words(decode) {
+    function words(decode2) {
       var self2 = {};
       [1, 2, 4, 8].forEach(function(bytes) {
         var bits = bytes * 8;
-        self2["word" + bits + "le"] = self2["word" + bits + "lu"] = decode(bytes, decodeLEu);
-        self2["word" + bits + "ls"] = decode(bytes, decodeLEs);
-        self2["word" + bits + "be"] = self2["word" + bits + "bu"] = decode(bytes, decodeBEu);
-        self2["word" + bits + "bs"] = decode(bytes, decodeBEs);
+        self2["word" + bits + "le"] = self2["word" + bits + "lu"] = decode2(bytes, decodeLEu);
+        self2["word" + bits + "ls"] = decode2(bytes, decodeLEs);
+        self2["word" + bits + "be"] = self2["word" + bits + "bu"] = decode2(bytes, decodeBEu);
+        self2["word" + bits + "bs"] = decode2(bytes, decodeBEs);
       });
       self2.word8 = self2.word8u = self2.word8be;
       self2.word8s = self2.word8bs;
@@ -59097,13 +59097,13 @@ var require_unzip_stream = __commonJS({
               this.state = states.ERROR;
               var errMsg = isStreamStart ? "Not a valid zip file" : "Invalid signature in zip file";
               if (this.options.debug) {
-                var sig = chunk.readUInt32LE(0);
+                var sig2 = chunk.readUInt32LE(0);
                 var asString;
                 try {
                   asString = chunk.slice(0, 4).toString();
                 } catch (e) {
                 }
-                console.log("Unexpected signature in zip file: 0x" + sig.toString(16), '"' + asString + '", skipped', this.skippedBytes, "bytes");
+                console.log("Unexpected signature in zip file: 0x" + sig2.toString(16), '"' + asString + '", skipped', this.skippedBytes, "bytes");
               }
               this.emit("error", new Error(errMsg));
               return chunk.length;
@@ -59264,10 +59264,10 @@ var require_unzip_stream = __commonJS({
       }
       var isEncrypted = vars.flags & 1 || vars.flags & 64;
       if (isEncrypted || !isVersionSupported) {
-        var message2 = isEncrypted ? "Encrypted files are not supported!" : "Zip version " + Math.floor(vars.versionsNeededToExtract / 10) + "." + vars.versionsNeededToExtract % 10 + " is not supported";
+        var message3 = isEncrypted ? "Encrypted files are not supported!" : "Zip version " + Math.floor(vars.versionsNeededToExtract / 10) + "." + vars.versionsNeededToExtract % 10 + " is not supported";
         entry.skip = true;
         setImmediate(() => {
-          self2.emit("error", new Error(message2));
+          self2.emit("error", new Error(message3));
         });
         this.outStreamInfo.stream.pipe(new Entry().autodrain());
         return;
@@ -60085,10 +60085,10 @@ var require_light = __commonJS({
         _randomIndex() {
           return Math.random().toString(36).slice(2);
         }
-        doDrop({ error: error2, message: message2 = "This job has been dropped by Bottleneck" } = {}) {
+        doDrop({ error: error2, message: message3 = "This job has been dropped by Bottleneck" } = {}) {
           if (this._states.remove(this.options.id)) {
             if (this.rejectOnDrop) {
-              this._reject(error2 != null ? error2 : new BottleneckError$1(message2));
+              this._reject(error2 != null ? error2 : new BottleneckError$1(message3));
             }
             this.Events.trigger("dropped", { args: this.args, options: this.options, task: this.task, promise: this.promise });
             return true;
@@ -60224,9 +60224,9 @@ var require_light = __commonJS({
             return clearInterval(this.heartbeat);
           }
         }
-        async __publish__(message2) {
+        async __publish__(message3) {
           await this.yieldLoop();
-          return this.instance.Events.trigger("message", message2.toString());
+          return this.instance.Events.trigger("message", message3.toString());
         }
         async __disconnect__(flush) {
           await this.yieldLoop();
@@ -60687,10 +60687,10 @@ var require_light = __commonJS({
       Sync$1 = Sync_1;
       Bottleneck2 = (function() {
         class Bottleneck3 {
-          constructor(options = {}, ...invalid) {
+          constructor(options = {}, ...invalid2) {
             var storeInstanceOptions, storeOptions;
             this._addToQueue = this._addToQueue.bind(this);
-            this._validateOptions(options, invalid);
+            this._validateOptions(options, invalid2);
             parser$5.load(options, this.instanceDefaults, this);
             this._queues = new Queues$1(NUM_PRIORITIES$1);
             this._scheduled = {};
@@ -60720,8 +60720,8 @@ var require_light = __commonJS({
               return (ref = this._store.heartbeat) != null ? typeof ref.unref === "function" ? ref.unref() : void 0 : void 0;
             });
           }
-          _validateOptions(options, invalid) {
-            if (!(options != null && typeof options === "object" && invalid.length === 0)) {
+          _validateOptions(options, invalid2) {
+            if (!(options != null && typeof options === "object" && invalid2.length === 0)) {
               throw new Bottleneck3.prototype.BottleneckError("Bottleneck v2 takes a single object argument. Refer to https://github.com/SGrondin/bottleneck#upgrading-to-v2 if you're upgrading from Bottleneck v1.");
             }
           }
@@ -60737,8 +60737,8 @@ var require_light = __commonJS({
           channel_client() {
             return `b_${this.id}_${this._store.clientId}`;
           }
-          publish(message2) {
-            return this._store.__publish__(message2);
+          publish(message3) {
+            return this._store.__publish__(message3);
           }
           disconnect(flush = true) {
             return this._store.__disconnect__(flush);
@@ -60861,9 +60861,9 @@ var require_light = __commonJS({
               return this.Events.trigger("error", e);
             });
           }
-          _dropAllQueued(message2) {
+          _dropAllQueued(message3) {
             return this._queues.shiftAll(function(job) {
-              return job.doDrop({ message: message2 });
+              return job.doDrop({ message: message3 });
             });
           }
           stop(options = {}) {
@@ -63815,9 +63815,9 @@ var require_old = __commonJS({
     "use strict";
     var assert = __require("assert");
     var util4 = __require("util");
-    function RedisError(message2) {
+    function RedisError(message3) {
       Object.defineProperty(this, "message", {
-        value: message2 || "",
+        value: message3 || "",
         configurable: true,
         writable: true
       });
@@ -63829,11 +63829,11 @@ var require_old = __commonJS({
       configurable: true,
       writable: true
     });
-    function ParserError(message2, buffer2, offset) {
+    function ParserError(message3, buffer2, offset) {
       assert(buffer2);
       assert.strictEqual(typeof offset, "number");
       Object.defineProperty(this, "message", {
-        value: message2 || "",
+        value: message3 || "",
         configurable: true,
         writable: true
       });
@@ -63850,9 +63850,9 @@ var require_old = __commonJS({
       configurable: true,
       writable: true
     });
-    function ReplyError(message2) {
+    function ReplyError(message3) {
       Object.defineProperty(this, "message", {
-        value: message2 || "",
+        value: message3 || "",
         configurable: true,
         writable: true
       });
@@ -63867,9 +63867,9 @@ var require_old = __commonJS({
       configurable: true,
       writable: true
     });
-    function AbortError3(message2) {
+    function AbortError3(message3) {
       Object.defineProperty(this, "message", {
-        value: message2 || "",
+        value: message3 || "",
         configurable: true,
         writable: true
       });
@@ -63881,9 +63881,9 @@ var require_old = __commonJS({
       configurable: true,
       writable: true
     });
-    function InterruptError(message2) {
+    function InterruptError(message3) {
       Object.defineProperty(this, "message", {
-        value: message2 || "",
+        value: message3 || "",
         configurable: true,
         writable: true
       });
@@ -63916,12 +63916,12 @@ var require_modern = __commonJS({
       }
     };
     var ParserError = class extends RedisError {
-      constructor(message2, buffer2, offset) {
+      constructor(message3, buffer2, offset) {
         assert(buffer2);
         assert.strictEqual(typeof offset, "number");
         const tmp = Error.stackTraceLimit;
         Error.stackTraceLimit = 2;
-        super(message2);
+        super(message3);
         Error.stackTraceLimit = tmp;
         this.offset = offset;
         this.buffer = buffer2;
@@ -63931,10 +63931,10 @@ var require_modern = __commonJS({
       }
     };
     var ReplyError = class extends RedisError {
-      constructor(message2) {
+      constructor(message3) {
         const tmp = Error.stackTraceLimit;
         Error.stackTraceLimit = 2;
-        super(message2);
+        super(message3);
         Error.stackTraceLimit = tmp;
       }
       get name() {
@@ -64349,7 +64349,7 @@ var require_lodash = __commonJS({
       }
     }
     function baseKeysIn(object) {
-      if (!isObject2(object)) {
+      if (!isObject3(object)) {
         return nativeKeysIn(object);
       }
       var isProto = isPrototype(object), result = [];
@@ -64409,7 +64409,7 @@ var require_lodash = __commonJS({
       return !!length && (typeof value == "number" || reIsUint.test(value)) && (value > -1 && value % 1 == 0 && value < length);
     }
     function isIterateeCall(value, index, object) {
-      if (!isObject2(object)) {
+      if (!isObject3(object)) {
         return false;
       }
       var type = typeof index;
@@ -64445,13 +64445,13 @@ var require_lodash = __commonJS({
       return isObjectLike(value) && isArrayLike(value);
     }
     function isFunction(value) {
-      var tag = isObject2(value) ? objectToString.call(value) : "";
-      return tag == funcTag || tag == genTag;
+      var tag2 = isObject3(value) ? objectToString.call(value) : "";
+      return tag2 == funcTag || tag2 == genTag;
     }
     function isLength(value) {
       return typeof value == "number" && value > -1 && value % 1 == 0 && value <= MAX_SAFE_INTEGER;
     }
-    function isObject2(value) {
+    function isObject3(value) {
       var type = typeof value;
       return !!value && (type == "object" || type == "function");
     }
@@ -64493,13 +64493,13 @@ var require_lodash2 = __commonJS({
       return isObjectLike(value) && isArrayLike(value);
     }
     function isFunction(value) {
-      var tag = isObject2(value) ? objectToString.call(value) : "";
-      return tag == funcTag || tag == genTag;
+      var tag2 = isObject3(value) ? objectToString.call(value) : "";
+      return tag2 == funcTag || tag2 == genTag;
     }
     function isLength(value) {
       return typeof value == "number" && value > -1 && value % 1 == 0 && value <= MAX_SAFE_INTEGER;
     }
-    function isObject2(value) {
+    function isObject3(value) {
       var type = typeof value;
       return !!value && (type == "object" || type == "function");
     }
@@ -65132,8 +65132,8 @@ var require_ClusterAllFailedError = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     var redis_errors_1 = require_redis_errors();
     var ClusterAllFailedError = class extends redis_errors_1.RedisError {
-      constructor(message2, lastNodeError) {
-        super(message2);
+      constructor(message3, lastNodeError) {
+        super(message3);
         this.lastNodeError = lastNodeError;
         Error.captureStackTrace(this, this.constructor);
       }
@@ -66808,11 +66808,11 @@ var require_cluster = __commonJS({
             reject(new Error("Redis is already connecting/connected"));
             return;
           }
-          const epoch = ++this.connectionEpoch;
+          const epoch2 = ++this.connectionEpoch;
           this.setStatus("connecting");
           this.resolveStartupNodeHostnames().then((nodes) => {
-            if (this.connectionEpoch !== epoch) {
-              debug2("discard connecting after resolving startup nodes because epoch not match: %d != %d", epoch, this.connectionEpoch);
+            if (this.connectionEpoch !== epoch2) {
+              debug2("discard connecting after resolving startup nodes because epoch not match: %d != %d", epoch2, this.connectionEpoch);
               reject(new redis_errors_1.RedisError("Connection is discarded because a new connection is made"));
               return;
             }
@@ -67975,8 +67975,8 @@ var require_MaxRetriesPerRequestError = __commonJS({
     var redis_errors_1 = require_redis_errors();
     var MaxRetriesPerRequestError = class extends redis_errors_1.AbortError {
       constructor(maxRetriesPerRequest) {
-        const message2 = `Reached the max retries per request limit (which is ${maxRetriesPerRequest}). Refer to "maxRetriesPerRequest" option for details.`;
-        super(message2);
+        const message3 = `Reached the max retries per request limit (which is ${maxRetriesPerRequest}). Refer to "maxRetriesPerRequest" option for details.`;
+        super(message3);
         Error.captureStackTrace(this, this.constructor);
       }
       get name() {
@@ -68004,7 +68004,7 @@ var require_parser = __commonJS({
     "use strict";
     var Buffer3 = __require("buffer").Buffer;
     var StringDecoder = __require("string_decoder").StringDecoder;
-    var decoder = new StringDecoder();
+    var decoder2 = new StringDecoder();
     var errors = require_redis_errors();
     var ReplyError = errors.ReplyError;
     var ParserError = errors.ParserError;
@@ -68242,11 +68242,11 @@ var require_parser = __commonJS({
         chunks--;
         offset = list[list.length - 2].length + offset;
       }
-      var res = decoder.write(list[0].slice(oldOffset));
+      var res = decoder2.write(list[0].slice(oldOffset));
       for (var i = 1; i < chunks - 1; i++) {
-        res += decoder.write(list[i]);
+        res += decoder2.write(list[i]);
       }
-      res += decoder.end(list[i].slice(0, offset - 2));
+      res += decoder2.end(list[i].slice(0, offset - 2));
       return res;
     }
     function concatBulkBuffer(parser) {
@@ -68611,8 +68611,8 @@ var require_DataHandler = __commonJS({
       shiftCommand(reply) {
         const item = this.redis.commandQueue.shift();
         if (!item) {
-          const message2 = "Command queue state error. If you can reproduce this, please report it.";
-          const error2 = new Error(message2 + (reply instanceof Error ? ` Last error: ${reply.message}` : ` Last reply: ${reply.toString()}`));
+          const message3 = "Command queue state error. If you can reproduce this, please report it.";
+          const error2 = new Error(message3 + (reply instanceof Error ? ` Last error: ${reply.message}` : ` Last reply: ${reply.toString()}`));
           this.redis.emit("error", error2);
           return null;
         }
@@ -70938,7 +70938,7 @@ var require_range2 = __commonJS({
         range2 = range2.replace(BUILDSTRIPRE, "");
         const memoOpts = (this.options.includePrerelease && FLAG_INCLUDE_PRERELEASE) | (this.options.loose && FLAG_LOOSE);
         const memoKey = memoOpts + ":" + range2;
-        const cached = cache.get(memoKey);
+        const cached = cache2.get(memoKey);
         if (cached) {
           return cached;
         }
@@ -70972,7 +70972,7 @@ var require_range2 = __commonJS({
           rangeMap.delete("");
         }
         const result = [...rangeMap.values()];
-        cache.set(memoKey, result);
+        cache2.set(memoKey, result);
         return result;
       }
       intersects(range2, options) {
@@ -71011,7 +71011,7 @@ var require_range2 = __commonJS({
     };
     module.exports = Range;
     var LRU = require_lrucache();
-    var cache = new LRU();
+    var cache2 = new LRU();
     var parseOptions = require_parse_options();
     var Comparator = require_comparator();
     var debug2 = require_debug2();
@@ -71962,19 +71962,19 @@ function toCommandProperties(annotationProperties) {
 }
 
 // node_modules/@actions/core/lib/command.js
-function issueCommand(command, properties, message2) {
-  const cmd = new Command(command, properties, message2);
+function issueCommand(command, properties, message3) {
+  const cmd = new Command(command, properties, message3);
   process.stdout.write(cmd.toString() + os.EOL);
 }
 var CMD_STRING = "::";
 var Command = class {
-  constructor(command, properties, message2) {
+  constructor(command, properties, message3) {
     if (!command) {
       command = "missing.command";
     }
     this.command = command;
     this.properties = properties;
-    this.message = message2;
+    this.message = message3;
   }
   toString() {
     let cmdStr = CMD_STRING + this.command;
@@ -72007,10 +72007,10 @@ function escapeProperty(s) {
 }
 
 // node_modules/@actions/core/lib/file-command.js
-import * as crypto from "crypto";
+import * as crypto2 from "crypto";
 import * as fs from "fs";
 import * as os2 from "os";
-function issueFileCommand(command, message2) {
+function issueFileCommand(command, message3) {
   const filePath = process.env[`GITHUB_${command}`];
   if (!filePath) {
     throw new Error(`Unable to find environment variable for file command ${command}`);
@@ -72018,12 +72018,12 @@ function issueFileCommand(command, message2) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Missing file at path: ${filePath}`);
   }
-  fs.appendFileSync(filePath, `${toCommandValue(message2)}${os2.EOL}`, {
+  fs.appendFileSync(filePath, `${toCommandValue(message3)}${os2.EOL}`, {
     encoding: "utf8"
   });
 }
 function prepareKeyValueMessage(key, value) {
-  const delimiter3 = `ghadelimiter_${crypto.randomUUID()}`;
+  const delimiter3 = `ghadelimiter_${crypto2.randomUUID()}`;
   const convertedValue = toCommandValue(value);
   if (key.includes(delimiter3)) {
     throw new Error(`Unexpected input: name should not contain the delimiter "${delimiter3}"`);
@@ -72174,11 +72174,11 @@ var HttpCodes;
   HttpCodes2[HttpCodes2["ServiceUnavailable"] = 503] = "ServiceUnavailable";
   HttpCodes2[HttpCodes2["GatewayTimeout"] = 504] = "GatewayTimeout";
 })(HttpCodes || (HttpCodes = {}));
-var Headers;
-(function(Headers2) {
-  Headers2["Accept"] = "accept";
-  Headers2["ContentType"] = "content-type";
-})(Headers || (Headers = {}));
+var Headers2;
+(function(Headers3) {
+  Headers3["Accept"] = "accept";
+  Headers3["ContentType"] = "content-type";
+})(Headers2 || (Headers2 = {}));
 var MediaTypes;
 (function(MediaTypes2) {
   MediaTypes2["ApplicationJson"] = "application/json";
@@ -72199,16 +72199,16 @@ var RetryableHttpVerbs = ["OPTIONS", "GET", "DELETE", "HEAD"];
 var ExponentialBackoffCeiling = 10;
 var ExponentialBackoffTimeSlice = 5;
 var HttpClientError = class _HttpClientError extends Error {
-  constructor(message2, statusCode) {
-    super(message2);
+  constructor(message3, statusCode) {
+    super(message3);
     this.name = "HttpClientError";
     this.statusCode = statusCode;
     Object.setPrototypeOf(this, _HttpClientError.prototype);
   }
 };
 var HttpClientResponse = class {
-  constructor(message2) {
-    this.message = message2;
+  constructor(message3) {
+    this.message = message3;
   }
   readBody() {
     return __awaiter(this, void 0, void 0, function* () {
@@ -72321,7 +72321,7 @@ var HttpClient = class {
    */
   getJson(requestUrl_1) {
     return __awaiter(this, arguments, void 0, function* (requestUrl, additionalHeaders = {}) {
-      additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes.ApplicationJson);
       const res = yield this.get(requestUrl, additionalHeaders);
       return this._processResponse(res, this.requestOptions);
     });
@@ -72329,8 +72329,8 @@ var HttpClient = class {
   postJson(requestUrl_1, obj_1) {
     return __awaiter(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
       const data = JSON.stringify(obj, null, 2);
-      additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
-      additionalHeaders[Headers.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
       const res = yield this.post(requestUrl, data, additionalHeaders);
       return this._processResponse(res, this.requestOptions);
     });
@@ -72338,8 +72338,8 @@ var HttpClient = class {
   putJson(requestUrl_1, obj_1) {
     return __awaiter(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
       const data = JSON.stringify(obj, null, 2);
-      additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
-      additionalHeaders[Headers.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
       const res = yield this.put(requestUrl, data, additionalHeaders);
       return this._processResponse(res, this.requestOptions);
     });
@@ -72347,8 +72347,8 @@ var HttpClient = class {
   patchJson(requestUrl_1, obj_1) {
     return __awaiter(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
       const data = JSON.stringify(obj, null, 2);
-      additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
-      additionalHeaders[Headers.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers2.Accept, MediaTypes.ApplicationJson);
+      additionalHeaders[Headers2.ContentType] = this._getExistingOrDefaultContentTypeHeader(additionalHeaders, MediaTypes.ApplicationJson);
       const res = yield this.patch(requestUrl, data, additionalHeaders);
       return this._processResponse(res, this.requestOptions);
     });
@@ -72578,7 +72578,7 @@ var HttpClient = class {
   _getExistingOrDefaultContentTypeHeader(additionalHeaders, _default) {
     let clientHeader;
     if (this.requestOptions && this.requestOptions.headers) {
-      const headerValue = lowercaseKeys(this.requestOptions.headers)[Headers.ContentType];
+      const headerValue = lowercaseKeys(this.requestOptions.headers)[Headers2.ContentType];
       if (headerValue) {
         if (typeof headerValue === "number") {
           clientHeader = String(headerValue);
@@ -72589,7 +72589,7 @@ var HttpClient = class {
         }
       }
     }
-    const additionalValue = additionalHeaders[Headers.ContentType];
+    const additionalValue = additionalHeaders[Headers2.ContentType];
     if (additionalValue !== void 0) {
       if (typeof additionalValue === "number") {
         return String(additionalValue);
@@ -72796,10 +72796,97 @@ var BearerCredentialHandler = class {
   }
 };
 
+// node_modules/@actions/core/lib/oidc-utils.js
+var __awaiter3 = function(thisArg, _arguments, P, generator) {
+  function adopt(value) {
+    return value instanceof P ? value : new P(function(resolve3) {
+      resolve3(value);
+    });
+  }
+  return new (P || (P = Promise))(function(resolve3, reject) {
+    function fulfilled(value) {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    }
+    function rejected(value) {
+      try {
+        step(generator["throw"](value));
+      } catch (e) {
+        reject(e);
+      }
+    }
+    function step(result) {
+      result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+    }
+    step((generator = generator.apply(thisArg, _arguments || [])).next());
+  });
+};
+var OidcClient = class _OidcClient {
+  static createHttpClient(allowRetry = true, maxRetry = 10) {
+    const requestOptions = {
+      allowRetries: allowRetry,
+      maxRetries: maxRetry
+    };
+    return new HttpClient("actions/oidc-client", [new BearerCredentialHandler(_OidcClient.getRequestToken())], requestOptions);
+  }
+  static getRequestToken() {
+    const token = process.env["ACTIONS_ID_TOKEN_REQUEST_TOKEN"];
+    if (!token) {
+      throw new Error("Unable to get ACTIONS_ID_TOKEN_REQUEST_TOKEN env variable");
+    }
+    return token;
+  }
+  static getIDTokenUrl() {
+    const runtimeUrl = process.env["ACTIONS_ID_TOKEN_REQUEST_URL"];
+    if (!runtimeUrl) {
+      throw new Error("Unable to get ACTIONS_ID_TOKEN_REQUEST_URL env variable");
+    }
+    return runtimeUrl;
+  }
+  static getCall(id_token_url) {
+    return __awaiter3(this, void 0, void 0, function* () {
+      var _a;
+      const httpclient = _OidcClient.createHttpClient();
+      const res = yield httpclient.getJson(id_token_url).catch((error2) => {
+        throw new Error(`Failed to get ID Token. 
+ 
+        Error Code : ${error2.statusCode}
+ 
+        Error Message: ${error2.message}`);
+      });
+      const id_token = (_a = res.result) === null || _a === void 0 ? void 0 : _a.value;
+      if (!id_token) {
+        throw new Error("Response json body do not have ID Token field");
+      }
+      return id_token;
+    });
+  }
+  static getIDToken(audience2) {
+    return __awaiter3(this, void 0, void 0, function* () {
+      try {
+        let id_token_url = _OidcClient.getIDTokenUrl();
+        if (audience2) {
+          const encodedAudience = encodeURIComponent(audience2);
+          id_token_url = `${id_token_url}&audience=${encodedAudience}`;
+        }
+        debug(`ID token url is ${id_token_url}`);
+        const id_token = yield _OidcClient.getCall(id_token_url);
+        setSecret(id_token);
+        return id_token;
+      } catch (error2) {
+        throw new Error(`Error message: ${error2.message}`);
+      }
+    });
+  }
+};
+
 // node_modules/@actions/core/lib/summary.js
 import { EOL as EOL3 } from "os";
 import { constants, promises } from "fs";
-var __awaiter3 = function(thisArg, _arguments, P, generator) {
+var __awaiter4 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -72839,7 +72926,7 @@ var Summary = class {
    * @returns step summary file path
    */
   filePath() {
-    return __awaiter3(this, void 0, void 0, function* () {
+    return __awaiter4(this, void 0, void 0, function* () {
       if (this._filePath) {
         return this._filePath;
       }
@@ -72865,12 +72952,12 @@ var Summary = class {
    *
    * @returns {string} content wrapped in HTML element
    */
-  wrap(tag, content, attrs = {}) {
+  wrap(tag2, content, attrs = {}) {
     const htmlAttrs = Object.entries(attrs).map(([key, value]) => ` ${key}="${value}"`).join("");
     if (!content) {
-      return `<${tag}${htmlAttrs}>`;
+      return `<${tag2}${htmlAttrs}>`;
     }
-    return `<${tag}${htmlAttrs}>${content}</${tag}>`;
+    return `<${tag2}${htmlAttrs}>${content}</${tag2}>`;
   }
   /**
    * Writes text in the buffer to the summary buffer file and empties buffer. Will append by default.
@@ -72880,7 +72967,7 @@ var Summary = class {
    * @returns {Promise<Summary>} summary instance
    */
   write(options) {
-    return __awaiter3(this, void 0, void 0, function* () {
+    return __awaiter4(this, void 0, void 0, function* () {
       const overwrite = !!(options === null || options === void 0 ? void 0 : options.overwrite);
       const filePath = yield this.filePath();
       const writeFunc = overwrite ? writeFile : appendFile;
@@ -72894,7 +72981,7 @@ var Summary = class {
    * @returns {Summary} summary instance
    */
   clear() {
-    return __awaiter3(this, void 0, void 0, function* () {
+    return __awaiter4(this, void 0, void 0, function* () {
       return this.emptyBuffer().write({ overwrite: true });
     });
   }
@@ -72965,9 +73052,9 @@ var Summary = class {
    * @returns {Summary} summary instance
    */
   addList(items, ordered = false) {
-    const tag = ordered ? "ol" : "ul";
+    const tag2 = ordered ? "ol" : "ul";
     const listItems = items.map((item) => this.wrap("li", item)).join("");
-    const element = this.wrap(tag, listItems);
+    const element = this.wrap(tag2, listItems);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -72984,9 +73071,9 @@ var Summary = class {
           return this.wrap("td", cell);
         }
         const { header, data, colspan, rowspan } = cell;
-        const tag = header ? "th" : "td";
+        const tag2 = header ? "th" : "td";
         const attrs = Object.assign(Object.assign({}, colspan && { colspan }), rowspan && { rowspan });
-        return this.wrap(tag, data, attrs);
+        return this.wrap(tag2, data, attrs);
       }).join("");
       return this.wrap("tr", cells);
     }).join("");
@@ -73029,8 +73116,8 @@ var Summary = class {
    * @returns {Summary} summary instance
    */
   addHeading(text, level) {
-    const tag = `h${level}`;
-    const allowedTag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(tag) ? tag : "h1";
+    const tag2 = `h${level}`;
+    const allowedTag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(tag2) ? tag2 : "h1";
     const element = this.wrap(allowedTag, text);
     return this.addRaw(element).addEOL();
   }
@@ -73097,7 +73184,7 @@ import * as path2 from "path";
 // node_modules/@actions/io/lib/io-util.js
 import * as fs2 from "fs";
 import * as path from "path";
-var __awaiter4 = function(thisArg, _arguments, P, generator) {
+var __awaiter5 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -73127,7 +73214,7 @@ var __awaiter4 = function(thisArg, _arguments, P, generator) {
 var { chmod, copyFile, lstat, mkdir, open, readdir, rename, rm, rmdir, stat, symlink, unlink } = fs2.promises;
 var IS_WINDOWS = process.platform === "win32";
 function readlink(fsPath) {
-  return __awaiter4(this, void 0, void 0, function* () {
+  return __awaiter5(this, void 0, void 0, function* () {
     const result = yield fs2.promises.readlink(fsPath);
     if (IS_WINDOWS && !result.endsWith("\\")) {
       return `${result}\\`;
@@ -73137,7 +73224,7 @@ function readlink(fsPath) {
 }
 var READONLY = fs2.constants.O_RDONLY;
 function exists(fsPath) {
-  return __awaiter4(this, void 0, void 0, function* () {
+  return __awaiter5(this, void 0, void 0, function* () {
     try {
       yield stat(fsPath);
     } catch (err) {
@@ -73160,7 +73247,7 @@ function isRooted(p) {
   return p.startsWith("/");
 }
 function tryGetExecutablePath(filePath, extensions) {
-  return __awaiter4(this, void 0, void 0, function* () {
+  return __awaiter5(this, void 0, void 0, function* () {
     let stats = void 0;
     try {
       stats = yield stat(filePath);
@@ -73230,7 +73317,7 @@ function isUnixExecutable(stats) {
 }
 
 // node_modules/@actions/io/lib/io.js
-var __awaiter5 = function(thisArg, _arguments, P, generator) {
+var __awaiter6 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -73258,7 +73345,7 @@ var __awaiter5 = function(thisArg, _arguments, P, generator) {
   });
 };
 function cp(source_1, dest_1) {
-  return __awaiter5(this, arguments, void 0, function* (source, dest, options = {}) {
+  return __awaiter6(this, arguments, void 0, function* (source, dest, options = {}) {
     const { force, recursive, copySourceDirectory } = readCopyOptions(options);
     const destStat = (yield exists(dest)) ? yield stat(dest) : null;
     if (destStat && destStat.isFile() && !force) {
@@ -73284,7 +73371,7 @@ function cp(source_1, dest_1) {
   });
 }
 function rmRF(inputPath) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     if (IS_WINDOWS) {
       if (/[*"<>|]/.test(inputPath)) {
         throw new Error('File path must not contain `*`, `"`, `<`, `>` or `|` on Windows');
@@ -73303,13 +73390,13 @@ function rmRF(inputPath) {
   });
 }
 function mkdirP(fsPath) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     ok(fsPath, "a path argument must be provided");
     yield mkdir(fsPath, { recursive: true });
   });
 }
 function which(tool, check) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     if (!tool) {
       throw new Error("parameter 'tool' is required");
     }
@@ -73332,7 +73419,7 @@ function which(tool, check) {
   });
 }
 function findInPath(tool) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     if (!tool) {
       throw new Error("parameter 'tool' is required");
     }
@@ -73379,7 +73466,7 @@ function readCopyOptions(options) {
   return { force, recursive, copySourceDirectory };
 }
 function cpDirRecursive(sourceDir, destDir, currentDepth, force) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     if (currentDepth >= 255)
       return;
     currentDepth++;
@@ -73399,7 +73486,7 @@ function cpDirRecursive(sourceDir, destDir, currentDepth, force) {
   });
 }
 function copyFile2(srcFile, destFile, force) {
-  return __awaiter5(this, void 0, void 0, function* () {
+  return __awaiter6(this, void 0, void 0, function* () {
     if ((yield lstat(srcFile)).isSymbolicLink()) {
       try {
         yield lstat(destFile);
@@ -73420,7 +73507,7 @@ function copyFile2(srcFile, destFile, force) {
 
 // node_modules/@actions/exec/lib/toolrunner.js
 import { setTimeout as setTimeout2 } from "timers";
-var __awaiter6 = function(thisArg, _arguments, P, generator) {
+var __awaiter7 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -73458,9 +73545,9 @@ var ToolRunner = class extends events.EventEmitter {
     this.args = args || [];
     this.options = options || {};
   }
-  _debug(message2) {
+  _debug(message3) {
     if (this.options.listeners && this.options.listeners.debug) {
-      this.options.listeners.debug(message2);
+      this.options.listeners.debug(message3);
     }
   }
   _getCommandString(options, noPrefix) {
@@ -73656,12 +73743,12 @@ var ToolRunner = class extends events.EventEmitter {
    * @returns   number
    */
   exec() {
-    return __awaiter6(this, void 0, void 0, function* () {
+    return __awaiter7(this, void 0, void 0, function* () {
       if (!isRooted(this.toolPath) && (this.toolPath.includes("/") || IS_WINDOWS2 && this.toolPath.includes("\\"))) {
         this.toolPath = path3.resolve(process.cwd(), this.options.cwd || process.cwd(), this.toolPath);
       }
       this.toolPath = yield which(this.toolPath, true);
-      return new Promise((resolve3, reject) => __awaiter6(this, void 0, void 0, function* () {
+      return new Promise((resolve3, reject) => __awaiter7(this, void 0, void 0, function* () {
         this._debug(`exec tool: ${this.toolPath}`);
         this._debug("arguments:");
         for (const arg of this.args) {
@@ -73672,8 +73759,8 @@ var ToolRunner = class extends events.EventEmitter {
           optionsNonNull.outStream.write(this._getCommandString(optionsNonNull) + os3.EOL);
         }
         const state3 = new ExecState(optionsNonNull, this.toolPath);
-        state3.on("debug", (message2) => {
-          this._debug(message2);
+        state3.on("debug", (message3) => {
+          this._debug(message3);
         });
         if (this.options.cwd && !(yield exists(this.options.cwd))) {
           return reject(new Error(`The cwd: ${this.options.cwd} does not exist!`));
@@ -73831,8 +73918,8 @@ var ExecState = class _ExecState extends events.EventEmitter {
       this.timeout = setTimeout2(_ExecState.HandleTimeout, this.delay, this);
     }
   }
-  _debug(message2) {
-    this.emit("debug", message2);
+  _debug(message3) {
+    this.emit("debug", message3);
   }
   _setResult() {
     let error2;
@@ -73857,15 +73944,15 @@ var ExecState = class _ExecState extends events.EventEmitter {
       return;
     }
     if (!state3.processClosed && state3.processExited) {
-      const message2 = `The STDIO streams did not close within ${state3.delay / 1e3} seconds of the exit event from process '${state3.toolPath}'. This may indicate a child process inherited the STDIO streams and has not yet exited.`;
-      state3._debug(message2);
+      const message3 = `The STDIO streams did not close within ${state3.delay / 1e3} seconds of the exit event from process '${state3.toolPath}'. This may indicate a child process inherited the STDIO streams and has not yet exited.`;
+      state3._debug(message3);
     }
     state3._setResult();
   }
 };
 
 // node_modules/@actions/exec/lib/exec.js
-var __awaiter7 = function(thisArg, _arguments, P, generator) {
+var __awaiter8 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -73893,7 +73980,7 @@ var __awaiter7 = function(thisArg, _arguments, P, generator) {
   });
 };
 function exec(commandLine, args, options) {
-  return __awaiter7(this, void 0, void 0, function* () {
+  return __awaiter8(this, void 0, void 0, function* () {
     const commandArgs = argStringToArray(commandLine);
     if (commandArgs.length === 0) {
       throw new Error(`Parameter 'commandLine' cannot be null or empty.`);
@@ -73910,6 +73997,33 @@ var platform = os4.platform();
 var arch = os4.arch();
 
 // node_modules/@actions/core/lib/core.js
+var __awaiter9 = function(thisArg, _arguments, P, generator) {
+  function adopt(value) {
+    return value instanceof P ? value : new P(function(resolve3) {
+      resolve3(value);
+    });
+  }
+  return new (P || (P = Promise))(function(resolve3, reject) {
+    function fulfilled(value) {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    }
+    function rejected(value) {
+      try {
+        step(generator["throw"](value));
+      } catch (e) {
+        reject(e);
+      }
+    }
+    function step(result) {
+      result.done ? resolve3(result.value) : adopt(result.value).then(fulfilled, rejected);
+    }
+    step((generator = generator.apply(thisArg, _arguments || [])).next());
+  });
+};
 var ExitCode;
 (function(ExitCode2) {
   ExitCode2[ExitCode2["Success"] = 0] = "Success";
@@ -73936,24 +74050,29 @@ function setOutput(name, value) {
   process.stdout.write(os5.EOL);
   issueCommand("set-output", { name }, toCommandValue(value));
 }
-function setFailed(message2) {
+function setFailed(message3) {
   process.exitCode = ExitCode.Failure;
-  error(message2);
+  error(message3);
 }
 function isDebug() {
   return process.env["RUNNER_DEBUG"] === "1";
 }
-function debug(message2) {
-  issueCommand("debug", {}, message2);
+function debug(message3) {
+  issueCommand("debug", {}, message3);
 }
-function error(message2, properties = {}) {
-  issueCommand("error", toCommandProperties(properties), message2 instanceof Error ? message2.toString() : message2);
+function error(message3, properties = {}) {
+  issueCommand("error", toCommandProperties(properties), message3 instanceof Error ? message3.toString() : message3);
 }
-function warning(message2, properties = {}) {
-  issueCommand("warning", toCommandProperties(properties), message2 instanceof Error ? message2.toString() : message2);
+function warning(message3, properties = {}) {
+  issueCommand("warning", toCommandProperties(properties), message3 instanceof Error ? message3.toString() : message3);
 }
-function info(message2) {
-  process.stdout.write(message2 + os5.EOL);
+function info(message3) {
+  process.stdout.write(message3 + os5.EOL);
+}
+function getIDToken(aud) {
+  return __awaiter9(this, void 0, void 0, function* () {
+    return yield OidcClient.getIDToken(aud);
+  });
 }
 
 // src/client.ts
@@ -74136,8 +74255,8 @@ var Timestamp$Type = class extends import_runtime7.MessageType {
   /**
    * Converts a `Timestamp` to a JavaScript Date.
    */
-  toDate(message2) {
-    return new Date(import_runtime6.PbLong.from(message2.seconds).toNumber() * 1e3 + Math.ceil(message2.nanos / 1e6));
+  toDate(message3) {
+    return new Date(import_runtime6.PbLong.from(message3.seconds).toNumber() * 1e3 + Math.ceil(message3.nanos / 1e6));
   }
   /**
    * Converts a JavaScript Date to a `Timestamp`.
@@ -74153,15 +74272,15 @@ var Timestamp$Type = class extends import_runtime7.MessageType {
    * In JSON format, the `Timestamp` type is encoded as a string
    * in the RFC 3339 format.
    */
-  internalJsonWrite(message2, options) {
-    let ms = import_runtime6.PbLong.from(message2.seconds).toNumber() * 1e3;
+  internalJsonWrite(message3, options) {
+    let ms = import_runtime6.PbLong.from(message3.seconds).toNumber() * 1e3;
     if (ms < Date.parse("0001-01-01T00:00:00Z") || ms > Date.parse("9999-12-31T23:59:59Z"))
       throw new Error("Unable to encode Timestamp to JSON. Must be from 0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z inclusive.");
-    if (message2.nanos < 0)
+    if (message3.nanos < 0)
       throw new Error("Unable to encode invalid Timestamp to JSON. Nanos must not be negative.");
     let z = "Z";
-    if (message2.nanos > 0) {
-      let nanosStr = (message2.nanos + 1e9).toString().substring(1);
+    if (message3.nanos > 0) {
+      let nanosStr = (message3.nanos + 1e9).toString().substring(1);
       if (nanosStr.substring(3) === "000000")
         z = "." + nanosStr.substring(0, 3) + "Z";
       else if (nanosStr.substring(6) === "000")
@@ -74195,24 +74314,24 @@ var Timestamp$Type = class extends import_runtime7.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { seconds: "0", nanos: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime4.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { seconds: "0", nanos: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime4.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime3.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime3.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* int64 seconds */
         1:
-          message2.seconds = reader.int64().toString();
+          message3.seconds = reader.int64().toString();
           break;
         case /* int32 nanos */
         2:
-          message2.nanos = reader.int32();
+          message3.nanos = reader.int32();
           break;
         default:
           let u = options.readUnknownField;
@@ -74220,19 +74339,19 @@ var Timestamp$Type = class extends import_runtime7.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime2.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime2.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.seconds !== "0")
-      writer.tag(1, import_runtime.WireType.Varint).int64(message2.seconds);
-    if (message2.nanos !== 0)
-      writer.tag(2, import_runtime.WireType.Varint).int32(message2.nanos);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.seconds !== "0")
+      writer.tag(1, import_runtime.WireType.Varint).int64(message3.seconds);
+    if (message3.nanos !== 0)
+      writer.tag(2, import_runtime.WireType.Varint).int32(message3.nanos);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime2.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime2.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74261,8 +74380,8 @@ var DoubleValue$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `DoubleValue` to JSON number.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(2, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(2, message3.value, "value", false, true);
   }
   /**
    * Decode `DoubleValue` from JSON number.
@@ -74274,20 +74393,20 @@ var DoubleValue$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* double value */
         1:
-          message2.value = reader.double();
+          message3.value = reader.double();
           break;
         default:
           let u = options.readUnknownField;
@@ -74295,17 +74414,17 @@ var DoubleValue$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== 0)
-      writer.tag(1, import_runtime10.WireType.Bit64).double(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== 0)
+      writer.tag(1, import_runtime10.WireType.Bit64).double(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74325,8 +74444,8 @@ var FloatValue$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `FloatValue` to JSON number.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(1, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(1, message3.value, "value", false, true);
   }
   /**
    * Decode `FloatValue` from JSON number.
@@ -74338,20 +74457,20 @@ var FloatValue$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* float value */
         1:
-          message2.value = reader.float();
+          message3.value = reader.float();
           break;
         default:
           let u = options.readUnknownField;
@@ -74359,17 +74478,17 @@ var FloatValue$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== 0)
-      writer.tag(1, import_runtime10.WireType.Bit32).float(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== 0)
+      writer.tag(1, import_runtime10.WireType.Bit32).float(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74389,8 +74508,8 @@ var Int64Value$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `Int64Value` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(import_runtime8.ScalarType.INT64, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(import_runtime8.ScalarType.INT64, message3.value, "value", false, true);
   }
   /**
    * Decode `Int64Value` from JSON string.
@@ -74402,20 +74521,20 @@ var Int64Value$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* int64 value */
         1:
-          message2.value = reader.int64().toString();
+          message3.value = reader.int64().toString();
           break;
         default:
           let u = options.readUnknownField;
@@ -74423,17 +74542,17 @@ var Int64Value$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== "0")
-      writer.tag(1, import_runtime10.WireType.Varint).int64(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== "0")
+      writer.tag(1, import_runtime10.WireType.Varint).int64(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74453,8 +74572,8 @@ var UInt64Value$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `UInt64Value` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(import_runtime8.ScalarType.UINT64, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(import_runtime8.ScalarType.UINT64, message3.value, "value", false, true);
   }
   /**
    * Decode `UInt64Value` from JSON string.
@@ -74466,20 +74585,20 @@ var UInt64Value$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* uint64 value */
         1:
-          message2.value = reader.uint64().toString();
+          message3.value = reader.uint64().toString();
           break;
         default:
           let u = options.readUnknownField;
@@ -74487,17 +74606,17 @@ var UInt64Value$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== "0")
-      writer.tag(1, import_runtime10.WireType.Varint).uint64(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== "0")
+      writer.tag(1, import_runtime10.WireType.Varint).uint64(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74517,8 +74636,8 @@ var Int32Value$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `Int32Value` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(5, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(5, message3.value, "value", false, true);
   }
   /**
    * Decode `Int32Value` from JSON string.
@@ -74530,20 +74649,20 @@ var Int32Value$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* int32 value */
         1:
-          message2.value = reader.int32();
+          message3.value = reader.int32();
           break;
         default:
           let u = options.readUnknownField;
@@ -74551,17 +74670,17 @@ var Int32Value$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== 0)
-      writer.tag(1, import_runtime10.WireType.Varint).int32(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== 0)
+      writer.tag(1, import_runtime10.WireType.Varint).int32(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74581,8 +74700,8 @@ var UInt32Value$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `UInt32Value` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(13, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(13, message3.value, "value", false, true);
   }
   /**
    * Decode `UInt32Value` from JSON string.
@@ -74594,20 +74713,20 @@ var UInt32Value$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* uint32 value */
         1:
-          message2.value = reader.uint32();
+          message3.value = reader.uint32();
           break;
         default:
           let u = options.readUnknownField;
@@ -74615,17 +74734,17 @@ var UInt32Value$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== 0)
-      writer.tag(1, import_runtime10.WireType.Varint).uint32(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== 0)
+      writer.tag(1, import_runtime10.WireType.Varint).uint32(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74645,8 +74764,8 @@ var BoolValue$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `BoolValue` to JSON bool.
    */
-  internalJsonWrite(message2, options) {
-    return message2.value;
+  internalJsonWrite(message3, options) {
+    return message3.value;
   }
   /**
    * Decode `BoolValue` from JSON bool.
@@ -74658,20 +74777,20 @@ var BoolValue$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: false };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: false };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool value */
         1:
-          message2.value = reader.bool();
+          message3.value = reader.bool();
           break;
         default:
           let u = options.readUnknownField;
@@ -74679,17 +74798,17 @@ var BoolValue$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== false)
-      writer.tag(1, import_runtime10.WireType.Varint).bool(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== false)
+      writer.tag(1, import_runtime10.WireType.Varint).bool(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74709,8 +74828,8 @@ var StringValue$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `StringValue` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return message2.value;
+  internalJsonWrite(message3, options) {
+    return message3.value;
   }
   /**
    * Decode `StringValue` from JSON string.
@@ -74722,20 +74841,20 @@ var StringValue$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: "" };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: "" };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string value */
         1:
-          message2.value = reader.string();
+          message3.value = reader.string();
           break;
         default:
           let u = options.readUnknownField;
@@ -74743,17 +74862,17 @@ var StringValue$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value !== "")
-      writer.tag(1, import_runtime10.WireType.LengthDelimited).string(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value !== "")
+      writer.tag(1, import_runtime10.WireType.LengthDelimited).string(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74773,8 +74892,8 @@ var BytesValue$Type = class extends import_runtime14.MessageType {
   /**
    * Encode `BytesValue` to JSON string.
    */
-  internalJsonWrite(message2, options) {
-    return this.refJsonWriter.scalar(12, message2.value, "value", false, true);
+  internalJsonWrite(message3, options) {
+    return this.refJsonWriter.scalar(12, message3.value, "value", false, true);
   }
   /**
    * Decode `BytesValue` from JSON string.
@@ -74786,20 +74905,20 @@ var BytesValue$Type = class extends import_runtime14.MessageType {
     return target;
   }
   create(value) {
-    const message2 = { value: new Uint8Array(0) };
-    globalThis.Object.defineProperty(message2, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { value: new Uint8Array(0) };
+    globalThis.Object.defineProperty(message3, import_runtime13.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime12.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime12.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bytes value */
         1:
-          message2.value = reader.bytes();
+          message3.value = reader.bytes();
           break;
         default:
           let u = options.readUnknownField;
@@ -74807,17 +74926,17 @@ var BytesValue$Type = class extends import_runtime14.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime11.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.value.length)
-      writer.tag(1, import_runtime10.WireType.LengthDelimited).bytes(message2.value);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.value.length)
+      writer.tag(1, import_runtime10.WireType.LengthDelimited).bytes(message3.value);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime11.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74866,40 +74985,40 @@ var CreateArtifactRequest$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "", version: 0 };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "", version: 0 };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* string name */
         3:
-          message2.name = reader.string();
+          message3.name = reader.string();
           break;
         case /* google.protobuf.Timestamp expires_at */
         4:
-          message2.expiresAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message2.expiresAt);
+          message3.expiresAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message3.expiresAt);
           break;
         case /* int32 version */
         5:
-          message2.version = reader.int32();
+          message3.version = reader.int32();
           break;
         case /* google.protobuf.StringValue mime_type */
         6:
-          message2.mimeType = StringValue.internalBinaryRead(reader, reader.uint32(), options, message2.mimeType);
+          message3.mimeType = StringValue.internalBinaryRead(reader, reader.uint32(), options, message3.mimeType);
           break;
         default:
           let u = options.readUnknownField;
@@ -74907,27 +75026,27 @@ var CreateArtifactRequest$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.name !== "")
-      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message2.name);
-    if (message2.expiresAt)
-      Timestamp.internalBinaryWrite(message2.expiresAt, writer.tag(4, import_runtime15.WireType.LengthDelimited).fork(), options).join();
-    if (message2.version !== 0)
-      writer.tag(5, import_runtime15.WireType.Varint).int32(message2.version);
-    if (message2.mimeType)
-      StringValue.internalBinaryWrite(message2.mimeType, writer.tag(6, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.name !== "")
+      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message3.name);
+    if (message3.expiresAt)
+      Timestamp.internalBinaryWrite(message3.expiresAt, writer.tag(4, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+    if (message3.version !== 0)
+      writer.tag(5, import_runtime15.WireType.Varint).int32(message3.version);
+    if (message3.mimeType)
+      StringValue.internalBinaryWrite(message3.mimeType, writer.tag(6, import_runtime15.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -74952,24 +75071,24 @@ var CreateArtifactResponse$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { ok: false, signedUploadUrl: "" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { ok: false, signedUploadUrl: "" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
         1:
-          message2.ok = reader.bool();
+          message3.ok = reader.bool();
           break;
         case /* string signed_upload_url */
         2:
-          message2.signedUploadUrl = reader.string();
+          message3.signedUploadUrl = reader.string();
           break;
         default:
           let u = options.readUnknownField;
@@ -74977,19 +75096,19 @@ var CreateArtifactResponse$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.ok !== false)
-      writer.tag(1, import_runtime15.WireType.Varint).bool(message2.ok);
-    if (message2.signedUploadUrl !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.signedUploadUrl);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.ok !== false)
+      writer.tag(1, import_runtime15.WireType.Varint).bool(message3.ok);
+    if (message3.signedUploadUrl !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.signedUploadUrl);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75029,36 +75148,36 @@ var FinalizeArtifactRequest$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "", size: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "", size: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* string name */
         3:
-          message2.name = reader.string();
+          message3.name = reader.string();
           break;
         case /* int64 size */
         4:
-          message2.size = reader.int64().toString();
+          message3.size = reader.int64().toString();
           break;
         case /* google.protobuf.StringValue hash */
         5:
-          message2.hash = StringValue.internalBinaryRead(reader, reader.uint32(), options, message2.hash);
+          message3.hash = StringValue.internalBinaryRead(reader, reader.uint32(), options, message3.hash);
           break;
         default:
           let u = options.readUnknownField;
@@ -75066,25 +75185,25 @@ var FinalizeArtifactRequest$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.name !== "")
-      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message2.name);
-    if (message2.size !== "0")
-      writer.tag(4, import_runtime15.WireType.Varint).int64(message2.size);
-    if (message2.hash)
-      StringValue.internalBinaryWrite(message2.hash, writer.tag(5, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.name !== "")
+      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message3.name);
+    if (message3.size !== "0")
+      writer.tag(4, import_runtime15.WireType.Varint).int64(message3.size);
+    if (message3.hash)
+      StringValue.internalBinaryWrite(message3.hash, writer.tag(5, import_runtime15.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75109,24 +75228,24 @@ var FinalizeArtifactResponse$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { ok: false, artifactId: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { ok: false, artifactId: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
         1:
-          message2.ok = reader.bool();
+          message3.ok = reader.bool();
           break;
         case /* int64 artifact_id */
         2:
-          message2.artifactId = reader.int64().toString();
+          message3.artifactId = reader.int64().toString();
           break;
         default:
           let u = options.readUnknownField;
@@ -75134,19 +75253,19 @@ var FinalizeArtifactResponse$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.ok !== false)
-      writer.tag(1, import_runtime15.WireType.Varint).bool(message2.ok);
-    if (message2.artifactId !== "0")
-      writer.tag(2, import_runtime15.WireType.Varint).int64(message2.artifactId);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.ok !== false)
+      writer.tag(1, import_runtime15.WireType.Varint).bool(message3.ok);
+    if (message3.artifactId !== "0")
+      writer.tag(2, import_runtime15.WireType.Varint).int64(message3.artifactId);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75173,32 +75292,32 @@ var ListArtifactsRequest$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* google.protobuf.StringValue name_filter */
         3:
-          message2.nameFilter = StringValue.internalBinaryRead(reader, reader.uint32(), options, message2.nameFilter);
+          message3.nameFilter = StringValue.internalBinaryRead(reader, reader.uint32(), options, message3.nameFilter);
           break;
         case /* google.protobuf.Int64Value id_filter */
         4:
-          message2.idFilter = Int64Value.internalBinaryRead(reader, reader.uint32(), options, message2.idFilter);
+          message3.idFilter = Int64Value.internalBinaryRead(reader, reader.uint32(), options, message3.idFilter);
           break;
         default:
           let u = options.readUnknownField;
@@ -75206,23 +75325,23 @@ var ListArtifactsRequest$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.nameFilter)
-      StringValue.internalBinaryWrite(message2.nameFilter, writer.tag(3, import_runtime15.WireType.LengthDelimited).fork(), options).join();
-    if (message2.idFilter)
-      Int64Value.internalBinaryWrite(message2.idFilter, writer.tag(4, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.nameFilter)
+      StringValue.internalBinaryWrite(message3.nameFilter, writer.tag(3, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+    if (message3.idFilter)
+      Int64Value.internalBinaryWrite(message3.idFilter, writer.tag(4, import_runtime15.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75234,20 +75353,20 @@ var ListArtifactsResponse$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { artifacts: [] };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { artifacts: [] };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* repeated github.actions.results.api.v1.ListArtifactsResponse.MonolithArtifact artifacts */
         1:
-          message2.artifacts.push(ListArtifactsResponse_MonolithArtifact.internalBinaryRead(reader, reader.uint32(), options));
+          message3.artifacts.push(ListArtifactsResponse_MonolithArtifact.internalBinaryRead(reader, reader.uint32(), options));
           break;
         default:
           let u = options.readUnknownField;
@@ -75255,17 +75374,17 @@ var ListArtifactsResponse$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    for (let i = 0; i < message2.artifacts.length; i++)
-      ListArtifactsResponse_MonolithArtifact.internalBinaryWrite(message2.artifacts[i], writer.tag(1, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+  internalBinaryWrite(message3, writer, options) {
+    for (let i = 0; i < message3.artifacts.length; i++)
+      ListArtifactsResponse_MonolithArtifact.internalBinaryWrite(message3.artifacts[i], writer.tag(1, import_runtime15.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75313,44 +75432,44 @@ var ListArtifactsResponse_MonolithArtifact$Type = class extends import_runtime19
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "", databaseId: "0", name: "", size: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "", databaseId: "0", name: "", size: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* int64 database_id */
         3:
-          message2.databaseId = reader.int64().toString();
+          message3.databaseId = reader.int64().toString();
           break;
         case /* string name */
         4:
-          message2.name = reader.string();
+          message3.name = reader.string();
           break;
         case /* int64 size */
         5:
-          message2.size = reader.int64().toString();
+          message3.size = reader.int64().toString();
           break;
         case /* google.protobuf.Timestamp created_at */
         6:
-          message2.createdAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message2.createdAt);
+          message3.createdAt = Timestamp.internalBinaryRead(reader, reader.uint32(), options, message3.createdAt);
           break;
         case /* google.protobuf.StringValue digest */
         7:
-          message2.digest = StringValue.internalBinaryRead(reader, reader.uint32(), options, message2.digest);
+          message3.digest = StringValue.internalBinaryRead(reader, reader.uint32(), options, message3.digest);
           break;
         default:
           let u = options.readUnknownField;
@@ -75358,29 +75477,29 @@ var ListArtifactsResponse_MonolithArtifact$Type = class extends import_runtime19
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.databaseId !== "0")
-      writer.tag(3, import_runtime15.WireType.Varint).int64(message2.databaseId);
-    if (message2.name !== "")
-      writer.tag(4, import_runtime15.WireType.LengthDelimited).string(message2.name);
-    if (message2.size !== "0")
-      writer.tag(5, import_runtime15.WireType.Varint).int64(message2.size);
-    if (message2.createdAt)
-      Timestamp.internalBinaryWrite(message2.createdAt, writer.tag(6, import_runtime15.WireType.LengthDelimited).fork(), options).join();
-    if (message2.digest)
-      StringValue.internalBinaryWrite(message2.digest, writer.tag(7, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.databaseId !== "0")
+      writer.tag(3, import_runtime15.WireType.Varint).int64(message3.databaseId);
+    if (message3.name !== "")
+      writer.tag(4, import_runtime15.WireType.LengthDelimited).string(message3.name);
+    if (message3.size !== "0")
+      writer.tag(5, import_runtime15.WireType.Varint).int64(message3.size);
+    if (message3.createdAt)
+      Timestamp.internalBinaryWrite(message3.createdAt, writer.tag(6, import_runtime15.WireType.LengthDelimited).fork(), options).join();
+    if (message3.digest)
+      StringValue.internalBinaryWrite(message3.digest, writer.tag(7, import_runtime15.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75412,28 +75531,28 @@ var GetSignedArtifactURLRequest$Type = class extends import_runtime19.MessageTyp
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* string name */
         3:
-          message2.name = reader.string();
+          message3.name = reader.string();
           break;
         default:
           let u = options.readUnknownField;
@@ -75441,21 +75560,21 @@ var GetSignedArtifactURLRequest$Type = class extends import_runtime19.MessageTyp
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.name !== "")
-      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message2.name);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.name !== "")
+      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message3.name);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75473,20 +75592,20 @@ var GetSignedArtifactURLResponse$Type = class extends import_runtime19.MessageTy
     ]);
   }
   create(value) {
-    const message2 = { signedUrl: "" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { signedUrl: "" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string signed_url */
         1:
-          message2.signedUrl = reader.string();
+          message3.signedUrl = reader.string();
           break;
         default:
           let u = options.readUnknownField;
@@ -75494,17 +75613,17 @@ var GetSignedArtifactURLResponse$Type = class extends import_runtime19.MessageTy
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.signedUrl !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.signedUrl);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.signedUrl !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.signedUrl);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75536,28 +75655,28 @@ var DeleteArtifactRequest$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { workflowRunBackendId: "", workflowJobRunBackendId: "", name: "" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* string workflow_run_backend_id */
         1:
-          message2.workflowRunBackendId = reader.string();
+          message3.workflowRunBackendId = reader.string();
           break;
         case /* string workflow_job_run_backend_id */
         2:
-          message2.workflowJobRunBackendId = reader.string();
+          message3.workflowJobRunBackendId = reader.string();
           break;
         case /* string name */
         3:
-          message2.name = reader.string();
+          message3.name = reader.string();
           break;
         default:
           let u = options.readUnknownField;
@@ -75565,21 +75684,21 @@ var DeleteArtifactRequest$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.workflowRunBackendId !== "")
-      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message2.workflowRunBackendId);
-    if (message2.workflowJobRunBackendId !== "")
-      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message2.workflowJobRunBackendId);
-    if (message2.name !== "")
-      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message2.name);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.workflowRunBackendId !== "")
+      writer.tag(1, import_runtime15.WireType.LengthDelimited).string(message3.workflowRunBackendId);
+    if (message3.workflowJobRunBackendId !== "")
+      writer.tag(2, import_runtime15.WireType.LengthDelimited).string(message3.workflowJobRunBackendId);
+    if (message3.name !== "")
+      writer.tag(3, import_runtime15.WireType.LengthDelimited).string(message3.name);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75604,24 +75723,24 @@ var DeleteArtifactResponse$Type = class extends import_runtime19.MessageType {
     ]);
   }
   create(value) {
-    const message2 = { ok: false, artifactId: "0" };
-    globalThis.Object.defineProperty(message2, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
+    const message3 = { ok: false, artifactId: "0" };
+    globalThis.Object.defineProperty(message3, import_runtime18.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime17.reflectionMergePartial)(this, message2, value);
-    return message2;
+      (0, import_runtime17.reflectionMergePartial)(this, message3, value);
+    return message3;
   }
   internalBinaryRead(reader, length, options, target) {
-    let message2 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
+    let message3 = target !== null && target !== void 0 ? target : this.create(), end = reader.pos + length;
     while (reader.pos < end) {
       let [fieldNo, wireType] = reader.tag();
       switch (fieldNo) {
         case /* bool ok */
         1:
-          message2.ok = reader.bool();
+          message3.ok = reader.bool();
           break;
         case /* int64 artifact_id */
         2:
-          message2.artifactId = reader.int64().toString();
+          message3.artifactId = reader.int64().toString();
           break;
         default:
           let u = options.readUnknownField;
@@ -75629,19 +75748,19 @@ var DeleteArtifactResponse$Type = class extends import_runtime19.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message2, fieldNo, wireType, d);
+            (u === true ? import_runtime16.UnknownFieldHandler.onRead : u)(this.typeName, message3, fieldNo, wireType, d);
       }
     }
-    return message2;
+    return message3;
   }
-  internalBinaryWrite(message2, writer, options) {
-    if (message2.ok !== false)
-      writer.tag(1, import_runtime15.WireType.Varint).bool(message2.ok);
-    if (message2.artifactId !== "0")
-      writer.tag(2, import_runtime15.WireType.Varint).int64(message2.artifactId);
+  internalBinaryWrite(message3, writer, options) {
+    if (message3.ok !== false)
+      writer.tag(1, import_runtime15.WireType.Varint).bool(message3.ok);
+    if (message3.artifactId !== "0")
+      writer.tag(2, import_runtime15.WireType.Varint).int64(message3.artifactId);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message2, writer);
+      (u == true ? import_runtime16.UnknownFieldHandler.onWrite : u)(this.typeName, message3, writer);
     return writer;
   }
 };
@@ -75797,38 +75916,38 @@ function getUserAgentString() {
 // node_modules/@actions/artifact/lib/internal/shared/errors.js
 var FilesNotFoundError = class extends Error {
   constructor(files = []) {
-    let message2 = "No files were found to upload";
+    let message3 = "No files were found to upload";
     if (files.length > 0) {
-      message2 += `: ${files.join(", ")}`;
+      message3 += `: ${files.join(", ")}`;
     }
-    super(message2);
+    super(message3);
     this.files = files;
     this.name = "FilesNotFoundError";
   }
 };
 var InvalidResponseError = class extends Error {
-  constructor(message2) {
-    super(message2);
+  constructor(message3) {
+    super(message3);
     this.name = "InvalidResponseError";
   }
 };
 var ArtifactNotFoundError = class extends Error {
-  constructor(message2 = "Artifact not found") {
-    super(message2);
+  constructor(message3 = "Artifact not found") {
+    super(message3);
     this.name = "ArtifactNotFoundError";
   }
 };
 var GHESNotSupportedError = class extends Error {
-  constructor(message2 = "@actions/artifact v2.0.0+, upload-artifact@v4+ and download-artifact@v4+ are not currently supported on GHES.") {
-    super(message2);
+  constructor(message3 = "@actions/artifact v2.0.0+, upload-artifact@v4+ and download-artifact@v4+ are not currently supported on GHES.") {
+    super(message3);
     this.name = "GHESNotSupportedError";
   }
 };
 var NetworkError = class extends Error {
   constructor(code2) {
-    const message2 = `Unable to make request: ${code2}
+    const message3 = `Unable to make request: ${code2}
 If you are using self-hosted runners, please make sure your runner has access to all GitHub endpoints: https://docs.github.com/en/actions/hosting-your-own-runners/managing-self-hosted-runners/about-self-hosted-runners#communication-between-self-hosted-runners-and-github`;
-    super(message2);
+    super(message3);
     this.code = code2;
     this.name = "NetworkError";
   }
@@ -75846,9 +75965,9 @@ NetworkError.isNetworkErrorCode = (code2) => {
 };
 var UsageError = class extends Error {
   constructor() {
-    const message2 = `Artifact storage quota has been hit. Unable to upload any new artifacts.
+    const message3 = `Artifact storage quota has been hit. Unable to upload any new artifacts.
 More info on storage limits: https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions#calculating-minute-and-storage-spending`;
-    super(message2);
+    super(message3);
     this.name = "UsageError";
   }
 };
@@ -75972,7 +76091,7 @@ function maskSecretUrls(body2) {
 }
 
 // node_modules/@actions/artifact/lib/internal/shared/artifact-twirp-client.js
-var __awaiter8 = function(thisArg, _arguments, P, generator) {
+var __awaiter10 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -76023,14 +76142,14 @@ var ArtifactHttpClient = class {
   // This function satisfies the Rpc interface. It is compatible with the JSON
   // JSON generated client.
   request(service, method, contentType2, data) {
-    return __awaiter8(this, void 0, void 0, function* () {
+    return __awaiter10(this, void 0, void 0, function* () {
       const url2 = new URL(`/twirp/${service}/${method}`, this.baseUrl).href;
       debug(`[Request] ${method} ${url2}`);
       const headers = {
         "Content-Type": contentType2
       };
       try {
-        const { body: body2 } = yield this.retryableRequest(() => __awaiter8(this, void 0, void 0, function* () {
+        const { body: body2 } = yield this.retryableRequest(() => __awaiter10(this, void 0, void 0, function* () {
           return this.httpClient.post(url2, JSON.stringify(data), headers);
         }));
         return body2;
@@ -76040,7 +76159,7 @@ var ArtifactHttpClient = class {
     });
   }
   retryableRequest(operation) {
-    return __awaiter8(this, void 0, void 0, function* () {
+    return __awaiter10(this, void 0, void 0, function* () {
       let attempt = 0;
       let errorMessage = "";
       let rawBody = "";
@@ -76131,7 +76250,7 @@ var ArtifactHttpClient = class {
     return !isNaN(parsed) && parsed > 0 ? parsed : void 0;
   }
   sleep(milliseconds) {
-    return __awaiter8(this, void 0, void 0, function* () {
+    return __awaiter10(this, void 0, void 0, function* () {
       return new Promise((resolve3) => setTimeout(resolve3, milliseconds));
     });
   }
@@ -76201,8 +76320,8 @@ function getUploadZipSpecification(filesToZip, rootDirectory) {
 
 // node_modules/@typespec/ts-http-runtime/dist/esm/abort-controller/AbortError.js
 var AbortError = class extends Error {
-  constructor(message2) {
-    super(message2);
+  constructor(message3) {
+    super(message3);
     this.name = "AbortError";
   }
 };
@@ -76211,8 +76330,8 @@ var AbortError = class extends Error {
 import { EOL as EOL6 } from "node:os";
 import util from "node:util";
 import process2 from "node:process";
-function log(message2, ...args) {
-  process2.stderr.write(`${util.format(message2, ...args)}${EOL6}`);
+function log(message3, ...args) {
+  process2.stderr.write(`${util.format(message3, ...args)}${EOL6}`);
 }
 
 // node_modules/@typespec/ts-http-runtime/dist/esm/env.js
@@ -76981,8 +77100,8 @@ var RestError = class _RestError extends Error {
    * Bonus property set by the throw site.
    */
   details;
-  constructor(message2, options = {}) {
-    super(message2);
+  constructor(message3, options = {}) {
+    super(message3);
     this.name = "RestError";
     this.code = options.code;
     this.statusCode = options.statusCode;
@@ -78736,8 +78855,8 @@ function formDataPolicy2() {
 
 // node_modules/@azure/abort-controller/dist/esm/AbortError.js
 var AbortError2 = class extends Error {
-  constructor(message2) {
-    super(message2);
+  constructor(message3) {
+    super(message3);
     this.name = "AbortError";
   }
 };
@@ -82028,11 +82147,11 @@ function validateAmpersand(xmlData, i) {
   }
   return i;
 }
-function getErrorObject(code2, message2, lineNumber) {
+function getErrorObject(code2, message3, lineNumber) {
   return {
     err: {
       code: code2,
-      msg: message2,
+      msg: message3,
       line: lineNumber.line || lineNumber,
       col: lineNumber.col
     }
@@ -82763,17 +82882,17 @@ var createValidator = (production, { xmlVersion = "1.0", asciiOnly = false, maxC
     );
   }
   const regex = getRegexes(xmlVersion, asciiOnly)[production];
-  let cache = /* @__PURE__ */ new Map();
+  let cache2 = /* @__PURE__ */ new Map();
   const validator = (str) => {
     if (typeof str !== "string") return false;
-    const cached = cache.get(str);
+    const cached = cache2.get(str);
     if (cached !== void 0) return cached;
     const result = regex.test(str);
-    if (cache.size < maxCacheSize && str.length <= MAX_CACHED_LENGTH) cache.set(str, result);
+    if (cache2.size < maxCacheSize && str.length <= MAX_CACHED_LENGTH) cache2.set(str, result);
     return result;
   };
   validator.reset = () => {
-    cache = /* @__PURE__ */ new Map();
+    cache2 = /* @__PURE__ */ new Map();
   };
   return validator;
 };
@@ -83539,7 +83658,7 @@ var Expression = class {
         throw new Error(`Invalid namespace in pattern: ${part}`);
       }
     }
-    let tag = void 0;
+    let tag2 = void 0;
     let positionMatch = null;
     if (tagAndPosition.includes(":")) {
       const colonIndex = tagAndPosition.lastIndexOf(":");
@@ -83547,18 +83666,18 @@ var Expression = class {
       const posPart = tagAndPosition.substring(colonIndex + 1).trim();
       const isPositionKeyword = ["first", "last", "odd", "even"].includes(posPart) || /^nth\(\d+\)$/.test(posPart);
       if (isPositionKeyword) {
-        tag = tagPart;
+        tag2 = tagPart;
         positionMatch = posPart;
       } else {
-        tag = tagAndPosition;
+        tag2 = tagAndPosition;
       }
     } else {
-      tag = tagAndPosition;
+      tag2 = tagAndPosition;
     }
-    if (!tag) {
+    if (!tag2) {
       throw new Error(`Invalid segment pattern: ${part}`);
     }
-    segment.tag = tag;
+    segment.tag = tag2;
     if (namespace) {
       segment.namespace = namespace;
     }
@@ -83652,9 +83771,9 @@ var ExpressionSet = class {
     if (expression.hasDeepWildcard()) {
       const lastSeg2 = expression.segments[expression.segments.length - 1];
       if (lastSeg2 && lastSeg2.type !== "deep-wildcard" && lastSeg2.tag !== "*") {
-        const tag2 = lastSeg2.tag;
-        if (!this._deepByTerminalTag.has(tag2)) this._deepByTerminalTag.set(tag2, []);
-        this._deepByTerminalTag.get(tag2).push(expression);
+        const tag3 = lastSeg2.tag;
+        if (!this._deepByTerminalTag.has(tag3)) this._deepByTerminalTag.set(tag3, []);
+        this._deepByTerminalTag.get(tag3).push(expression);
       } else {
         this._deepWildcards.push(expression);
       }
@@ -83662,12 +83781,12 @@ var ExpressionSet = class {
     }
     const depth = expression.length;
     const lastSeg = expression.segments[expression.segments.length - 1];
-    const tag = lastSeg?.tag;
-    if (!tag || tag === "*") {
+    const tag2 = lastSeg?.tag;
+    if (!tag2 || tag2 === "*") {
       if (!this._wildcardByDepth.has(depth)) this._wildcardByDepth.set(depth, []);
       this._wildcardByDepth.get(depth).push(expression);
     } else {
-      const key = `${depth}:${tag}`;
+      const key = `${depth}:${tag2}`;
       if (!this._byDepthAndTag.has(key)) this._byDepthAndTag.set(key, []);
       this._byDepthAndTag.get(key).push(expression);
     }
@@ -83761,8 +83880,8 @@ var ExpressionSet = class {
   */
   findMatch(matcher) {
     const depth = matcher.getDepth();
-    const tag = matcher.getCurrentTag();
-    const exactKey = `${depth}:${tag}`;
+    const tag2 = matcher.getCurrentTag();
+    const exactKey = `${depth}:${tag2}`;
     const exactBucket = this._byDepthAndTag.get(exactKey);
     if (exactBucket) {
       for (let i = 0; i < exactBucket.length; i++) {
@@ -83775,7 +83894,7 @@ var ExpressionSet = class {
         if (matcher.matches(wildcardBucket[i])) return wildcardBucket[i];
       }
     }
-    const deepBucket = this._deepByTerminalTag.get(tag);
+    const deepBucket = this._deepByTerminalTag.get(tag2);
     if (deepBucket) {
       for (let i = 0; i < deepBucket.length; i++) {
         if (matcher.matches(deepBucket[i])) return deepBucket[i];
@@ -89055,12 +89174,12 @@ var NativeCRC64 = (() => {
     }
     Module["getCache"] = getCache;
     function wrapPointer(ptr, __class__) {
-      var cache = getCache(__class__);
-      var ret = cache[ptr];
+      var cache2 = getCache(__class__);
+      var ret = cache2[ptr];
       if (ret) return ret;
       ret = Object.create((__class__ || WrapperObject).prototype);
       ret.ptr = ptr;
-      return cache[ptr] = ret;
+      return cache2[ptr] = ret;
     }
     Module["wrapPointer"] = wrapPointer;
     function castObject(obj, __class__) {
@@ -89870,8 +89989,8 @@ var BaseRequestPolicy = class {
    * @param logLevel - The log level of this log.
    * @param message - The message of this log.
    */
-  log(logLevel, message2) {
-    this._options.log(logLevel, message2);
+  log(logLevel, message3) {
+    this._options.log(logLevel, message3);
   }
 };
 
@@ -109236,15 +109355,15 @@ var logger6 = createClientLogger2("core-lro");
 
 // node_modules/@azure/core-lro/dist/esm/legacy/poller.js
 var PollerStoppedError = class _PollerStoppedError extends Error {
-  constructor(message2) {
-    super(message2);
+  constructor(message3) {
+    super(message3);
     this.name = "PollerStoppedError";
     Object.setPrototypeOf(this, _PollerStoppedError.prototype);
   }
 };
 var PollerCancelledError = class _PollerCancelledError extends Error {
-  constructor(message2) {
-    super(message2);
+  constructor(message3) {
+    super(message3);
     this.name = "PollerCancelledError";
     Object.setPrototypeOf(this, _PollerCancelledError.prototype);
   }
@@ -112539,9 +112658,9 @@ var KnownEncryptionAlgorithmType2;
 })(KnownEncryptionAlgorithmType2 || (KnownEncryptionAlgorithmType2 = {}));
 
 // node_modules/@actions/artifact/lib/internal/upload/blob-upload.js
-import * as crypto2 from "crypto";
+import * as crypto3 from "crypto";
 import * as stream from "stream";
-var __awaiter9 = function(thisArg, _arguments, P, generator) {
+var __awaiter11 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -112569,11 +112688,11 @@ var __awaiter9 = function(thisArg, _arguments, P, generator) {
   });
 };
 function uploadToBlobStorage(authenticatedUploadURL, uploadStream, contentType2) {
-  return __awaiter9(this, void 0, void 0, function* () {
+  return __awaiter11(this, void 0, void 0, function* () {
     let uploadByteCount = 0;
     let lastProgressTime = Date.now();
     const abortController = new AbortController();
-    const chunkTimer = (interval) => __awaiter9(this, void 0, void 0, function* () {
+    const chunkTimer = (interval) => __awaiter11(this, void 0, void 0, function* () {
       return new Promise((resolve3, reject) => {
         const timer = setInterval(() => {
           if (Date.now() - lastProgressTime > interval) {
@@ -112603,7 +112722,7 @@ function uploadToBlobStorage(authenticatedUploadURL, uploadStream, contentType2)
     };
     let sha256Hash = void 0;
     const blobUploadStream = new stream.PassThrough();
-    const hashStream = crypto2.createHash("sha256");
+    const hashStream = crypto3.createHash("sha256");
     uploadStream.pipe(blobUploadStream);
     uploadStream.pipe(hashStream).setEncoding("hex");
     info("Beginning upload of artifact content to blob storage");
@@ -112642,7 +112761,7 @@ import { realpath as realpath2 } from "fs/promises";
 import * as stream2 from "stream";
 import * as fs5 from "fs";
 import { realpath } from "fs/promises";
-var __awaiter10 = function(thisArg, _arguments, P, generator) {
+var __awaiter12 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -112681,7 +112800,7 @@ var WaterMarkedUploadStream = class extends stream2.Transform {
   }
 };
 function createRawFileUploadStream(filePath) {
-  return __awaiter10(this, void 0, void 0, function* () {
+  return __awaiter12(this, void 0, void 0, function* () {
     debug(`Creating raw file upload stream for: ${filePath}`);
     const bufferSize = getUploadChunkSize();
     const uploadStream = new WaterMarkedUploadStream(bufferSize);
@@ -112704,7 +112823,7 @@ function createRawFileUploadStream(filePath) {
 }
 
 // node_modules/@actions/artifact/lib/internal/upload/zip.js
-var __awaiter11 = function(thisArg, _arguments, P, generator) {
+var __awaiter13 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -112733,7 +112852,7 @@ var __awaiter11 = function(thisArg, _arguments, P, generator) {
 };
 var DEFAULT_COMPRESSION_LEVEL = 6;
 function createZipUploadStream(uploadSpecification_1) {
-  return __awaiter11(this, arguments, void 0, function* (uploadSpecification, compressionLevel = DEFAULT_COMPRESSION_LEVEL) {
+  return __awaiter13(this, arguments, void 0, function* (uploadSpecification, compressionLevel = DEFAULT_COMPRESSION_LEVEL) {
     debug(`Creating Artifact archive with compressionLevel: ${compressionLevel}`);
     const zip = import_archiver.default.create("zip", {
       highWaterMark: getUploadChunkSize(),
@@ -112853,7 +112972,7 @@ function getMimeType(filePath) {
 }
 
 // node_modules/@actions/artifact/lib/internal/upload/upload-artifact.js
-var __awaiter12 = function(thisArg, _arguments, P, generator) {
+var __awaiter14 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -112881,7 +113000,7 @@ var __awaiter12 = function(thisArg, _arguments, P, generator) {
   });
 };
 function uploadArtifact(name, files, rootDirectory, options) {
-  return __awaiter12(this, void 0, void 0, function* () {
+  return __awaiter14(this, void 0, void 0, function* () {
     let artifactFileName = `${name}.zip`;
     if (options === null || options === void 0 ? void 0 : options.skipArchive) {
       if (files.length === 0) {
@@ -112960,7 +113079,7 @@ function uploadArtifact(name, files, rootDirectory, options) {
 // node_modules/@actions/artifact/lib/internal/download/download-artifact.js
 import fs7 from "fs/promises";
 import * as fsSync from "fs";
-import * as crypto3 from "crypto";
+import * as crypto4 from "crypto";
 import * as stream3 from "stream";
 import * as path6 from "path";
 
@@ -113018,7 +113137,7 @@ var Context = class {
 // node_modules/@actions/github/lib/internal/utils.js
 var httpClient = __toESM(require_lib2(), 1);
 var import_undici2 = __toESM(require_undici(), 1);
-var __awaiter13 = function(thisArg, _arguments, P, generator) {
+var __awaiter15 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -113063,7 +113182,7 @@ function getProxyAgentDispatcher(destinationUrl) {
 }
 function getProxyFetch(destinationUrl) {
   const httpDispatcher = getProxyAgentDispatcher(destinationUrl);
-  const proxyFetch = (url2, opts) => __awaiter13(this, void 0, void 0, function* () {
+  const proxyFetch = (url2, opts) => __awaiter15(this, void 0, void 0, function* () {
     return (0, import_undici2.fetch)(url2, Object.assign(Object.assign({}, opts), { dispatcher: httpDispatcher }));
   });
   return proxyFetch;
@@ -113076,11 +113195,11 @@ function getUserAgentWithOrchestrationId(baseUserAgent) {
   const orchId = (_a = process.env["ACTIONS_ORCHESTRATION_ID"]) === null || _a === void 0 ? void 0 : _a.trim();
   if (orchId) {
     const sanitizedId = orchId.replace(/[^a-z0-9_.-]/gi, "_");
-    const tag = `actions_orchestration_id/${sanitizedId}`;
-    if (baseUserAgent === null || baseUserAgent === void 0 ? void 0 : baseUserAgent.includes(tag))
+    const tag2 = `actions_orchestration_id/${sanitizedId}`;
+    if (baseUserAgent === null || baseUserAgent === void 0 ? void 0 : baseUserAgent.includes(tag2))
       return baseUserAgent;
     const ua = baseUserAgent ? `${baseUserAgent} ` : "";
-    return `${ua}${tag}`;
+    return `${ua}${tag2}`;
   }
   return baseUserAgent;
 }
@@ -113732,8 +113851,8 @@ var stringifyIteratively = (rootValue, replacer, spaceParam) => {
   const propertyList = Array.isArray(replacer) ? new Set(replacer.map(String)) : null;
   const supportsRawJSON = "rawJSON" in JSON;
   const prepareVal = (parent, key, val) => {
-    const isObject2 = val !== null && typeof val === "object";
-    const hasToJSON = isObject2 && typeof val.toJSON === "function";
+    const isObject3 = val !== null && typeof val === "object";
+    const hasToJSON = isObject3 && typeof val.toJSON === "function";
     if (hasToJSON) {
       val = val.toJSON(key);
     }
@@ -114056,8 +114175,8 @@ var RequestError = class extends Error {
    * Response object if a response was received
    */
   response;
-  constructor(message2, statusCode, options) {
-    super(message2, { cause: options.cause });
+  constructor(message3, statusCode, options) {
+    super(message3, { cause: options.cause });
     this.name = "HttpError";
     this.status = Number.parseInt(statusCode);
     if (Number.isNaN(this.status)) {
@@ -114097,8 +114216,8 @@ function isPlainObject2(value) {
 }
 var noop = () => "";
 async function fetchWrapper(requestOptions) {
-  const fetch2 = requestOptions.request?.fetch || globalThis.fetch;
-  if (!fetch2) {
+  const fetch3 = requestOptions.request?.fetch || globalThis.fetch;
+  if (!fetch3) {
     throw new Error(
       "fetch is not set. Please pass a fetch implementation as new Octokit({ request: { fetch }}). Learn more at https://github.com/octokit/octokit.js/#fetch-missing"
     );
@@ -114114,7 +114233,7 @@ async function fetchWrapper(requestOptions) {
   );
   let fetchResponse;
   try {
-    fetchResponse = await fetch2(requestOptions.url, {
+    fetchResponse = await fetch3(requestOptions.url, {
       method: requestOptions.method,
       body: body2,
       redirect: requestOptions.request?.redirect,
@@ -114125,22 +114244,22 @@ async function fetchWrapper(requestOptions) {
       ...requestOptions.body && { duplex: "half" }
     });
   } catch (error2) {
-    let message2 = "Unknown Error";
+    let message3 = "Unknown Error";
     if (error2 instanceof Error) {
       if (error2.name === "AbortError") {
         error2.status = 500;
         throw error2;
       }
-      message2 = error2.message;
+      message3 = error2.message;
       if (error2.name === "TypeError" && "cause" in error2) {
         if (error2.cause instanceof Error) {
-          message2 = error2.cause.message;
+          message3 = error2.cause.message;
         } else if (typeof error2.cause === "string") {
-          message2 = error2.cause;
+          message3 = error2.cause;
         }
       }
     }
-    const requestError = new RequestError(message2, 500, {
+    const requestError = new RequestError(message3, 500, {
       request: requestOptions
     });
     requestError.cause = error2;
@@ -116897,9 +117016,9 @@ var handler = {
   set(target, methodName, value) {
     return target.cache[methodName] = value;
   },
-  get({ octokit, scope, cache }, methodName) {
-    if (cache[methodName]) {
-      return cache[methodName];
+  get({ octokit, scope, cache: cache2 }, methodName) {
+    if (cache2[methodName]) {
+      return cache2[methodName];
     }
     const method = endpointMethodsMap.get(scope).get(methodName);
     if (!method) {
@@ -116907,7 +117026,7 @@ var handler = {
     }
     const { endpointDefaults, decorations } = method;
     if (decorations) {
-      cache[methodName] = decorate(
+      cache2[methodName] = decorate(
         octokit,
         scope,
         methodName,
@@ -116915,9 +117034,9 @@ var handler = {
         decorations
       );
     } else {
-      cache[methodName] = octokit.request.defaults(endpointDefaults);
+      cache2[methodName] = octokit.request.defaults(endpointDefaults);
     }
-    return cache[methodName];
+    return cache2[methodName];
   }
 };
 function endpointsToMethods(octokit) {
@@ -117135,7 +117254,7 @@ function getOctokit(token, options, ...additionalPlugins) {
 
 // node_modules/@actions/artifact/lib/internal/download/download-artifact.js
 var import_unzip_stream = __toESM(require_unzip(), 1);
-var __awaiter14 = function(thisArg, _arguments, P, generator) {
+var __awaiter16 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -117168,7 +117287,7 @@ var scrubQueryParameters = (url2) => {
   return parsed.toString();
 };
 function exists2(path8) {
-  return __awaiter14(this, void 0, void 0, function* () {
+  return __awaiter16(this, void 0, void 0, function* () {
     try {
       yield fs7.access(path8);
       return true;
@@ -117182,7 +117301,7 @@ function exists2(path8) {
   });
 }
 function streamExtract(url2, directory, skipDecompress) {
-  return __awaiter14(this, void 0, void 0, function* () {
+  return __awaiter16(this, void 0, void 0, function* () {
     let retryCount = 0;
     while (retryCount < 5) {
       try {
@@ -117197,7 +117316,7 @@ function streamExtract(url2, directory, skipDecompress) {
   });
 }
 function streamExtractExternal(url_1, directory_1) {
-  return __awaiter14(this, arguments, void 0, function* (url2, directory, opts = {}) {
+  return __awaiter16(this, arguments, void 0, function* (url2, directory, opts = {}) {
     const { timeout = 30 * 1e3, skipDecompress = false } = opts;
     const client2 = new HttpClient(getUserAgentString());
     const response = yield client2.get(url2);
@@ -117232,7 +117351,7 @@ function streamExtractExternal(url_1, directory_1) {
         clearTimeout(timer);
         reject(error2);
       };
-      const hashStream = crypto3.createHash("sha256").setEncoding("hex");
+      const hashStream = crypto4.createHash("sha256").setEncoding("hex");
       const passThrough = new stream3.PassThrough().on("data", () => {
         timer.refresh();
       }).on("error", onError);
@@ -117259,7 +117378,7 @@ function streamExtractExternal(url_1, directory_1) {
   });
 }
 function downloadArtifactPublic(artifactId, repositoryOwner, repositoryName, token, options) {
-  return __awaiter14(this, void 0, void 0, function* () {
+  return __awaiter16(this, void 0, void 0, function* () {
     const downloadPath = yield resolveOrCreateDirectory(options === null || options === void 0 ? void 0 : options.path);
     const api = getOctokit(token);
     let digestMismatch = false;
@@ -117299,7 +117418,7 @@ function downloadArtifactPublic(artifactId, repositoryOwner, repositoryName, tok
   });
 }
 function downloadArtifactInternal(artifactId, options) {
-  return __awaiter14(this, void 0, void 0, function* () {
+  return __awaiter16(this, void 0, void 0, function* () {
     const downloadPath = yield resolveOrCreateDirectory(options === null || options === void 0 ? void 0 : options.path);
     const artifactClient = internalArtifactTwirpClient();
     let digestMismatch = false;
@@ -117342,7 +117461,7 @@ Are you trying to download from a different run? Try specifying a github-token w
   });
 }
 function resolveOrCreateDirectory() {
-  return __awaiter14(this, arguments, void 0, function* (downloadPath = getGitHubWorkspaceDir()) {
+  return __awaiter16(this, arguments, void 0, function* (downloadPath = getGitHubWorkspaceDir()) {
     if (!(yield exists2(downloadPath))) {
       debug(`Artifact destination folder does not exist, creating: ${downloadPath}`);
       yield fs7.mkdir(downloadPath, { recursive: true });
@@ -117474,7 +117593,7 @@ function retry(octokit, octokitOptions) {
 retry.VERSION = VERSION8;
 
 // node_modules/@actions/artifact/lib/internal/find/get-artifact.js
-var __awaiter15 = function(thisArg, _arguments, P, generator) {
+var __awaiter17 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -117502,7 +117621,7 @@ var __awaiter15 = function(thisArg, _arguments, P, generator) {
   });
 };
 function getArtifactPublic(artifactName2, workflowRunId, repositoryOwner, repositoryName, token) {
-  return __awaiter15(this, void 0, void 0, function* () {
+  return __awaiter17(this, void 0, void 0, function* () {
     var _a;
     const [retryOpts, requestOpts] = getRetryOptions(defaults);
     const opts = {
@@ -117544,7 +117663,7 @@ function getArtifactPublic(artifactName2, workflowRunId, repositoryOwner, reposi
   });
 }
 function getArtifactInternal(artifactName2) {
-  return __awaiter15(this, void 0, void 0, function* () {
+  return __awaiter17(this, void 0, void 0, function* () {
     var _a;
     const artifactClient = internalArtifactTwirpClient();
     const { workflowRunBackendId, workflowJobRunBackendId } = getBackendIdsFromToken();
@@ -117577,7 +117696,7 @@ function getArtifactInternal(artifactName2) {
 }
 
 // node_modules/@actions/artifact/lib/internal/delete/delete-artifact.js
-var __awaiter16 = function(thisArg, _arguments, P, generator) {
+var __awaiter18 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -117605,7 +117724,7 @@ var __awaiter16 = function(thisArg, _arguments, P, generator) {
   });
 };
 function deleteArtifactPublic(artifactName2, workflowRunId, repositoryOwner, repositoryName, token) {
-  return __awaiter16(this, void 0, void 0, function* () {
+  return __awaiter18(this, void 0, void 0, function* () {
     var _a;
     const [retryOpts, requestOpts] = getRetryOptions(defaults);
     const opts = {
@@ -117631,7 +117750,7 @@ function deleteArtifactPublic(artifactName2, workflowRunId, repositoryOwner, rep
   });
 }
 function deleteArtifactInternal(artifactName2) {
-  return __awaiter16(this, void 0, void 0, function* () {
+  return __awaiter18(this, void 0, void 0, function* () {
     const artifactClient = internalArtifactTwirpClient();
     const { workflowRunBackendId, workflowJobRunBackendId } = getBackendIdsFromToken();
     const listReq = {
@@ -117662,7 +117781,7 @@ function deleteArtifactInternal(artifactName2) {
 }
 
 // node_modules/@actions/artifact/lib/internal/find/list-artifacts.js
-var __awaiter17 = function(thisArg, _arguments, P, generator) {
+var __awaiter19 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -117693,7 +117812,7 @@ var maximumArtifactCount = getMaxArtifactListCount();
 var paginationCount = 100;
 var maxNumberOfPages = Math.ceil(maximumArtifactCount / paginationCount);
 function listArtifactsPublic(workflowRunId_1, repositoryOwner_1, repositoryName_1, token_1) {
-  return __awaiter17(this, arguments, void 0, function* (workflowRunId, repositoryOwner, repositoryName, token, latest = false) {
+  return __awaiter19(this, arguments, void 0, function* (workflowRunId, repositoryOwner, repositoryName, token, latest = false) {
     info(`Fetching artifact list for workflow run ${workflowRunId} in repository ${repositoryOwner}/${repositoryName}`);
     let artifacts = [];
     const [retryOpts, requestOpts] = getRetryOptions(defaults);
@@ -117758,7 +117877,7 @@ function listArtifactsPublic(workflowRunId_1, repositoryOwner_1, repositoryName_
   });
 }
 function listArtifactsInternal() {
-  return __awaiter17(this, arguments, void 0, function* (latest = false) {
+  return __awaiter19(this, arguments, void 0, function* (latest = false) {
     const artifactClient = internalArtifactTwirpClient();
     const { workflowRunBackendId, workflowJobRunBackendId } = getBackendIdsFromToken();
     const req = {
@@ -117799,7 +117918,7 @@ function filterLatest(artifacts) {
 }
 
 // node_modules/@actions/artifact/lib/internal/client.js
-var __awaiter18 = function(thisArg, _arguments, P, generator) {
+var __awaiter20 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -117839,7 +117958,7 @@ var __rest = function(s, e) {
 };
 var DefaultArtifactClient = class {
   uploadArtifact(name, files, rootDirectory, options) {
-    return __awaiter18(this, void 0, void 0, function* () {
+    return __awaiter20(this, void 0, void 0, function* () {
       try {
         if (isGhes()) {
           throw new GHESNotSupportedError();
@@ -117856,7 +117975,7 @@ If the error persists, please check whether Actions is operating normally at [ht
     });
   }
   downloadArtifact(artifactId, options) {
-    return __awaiter18(this, void 0, void 0, function* () {
+    return __awaiter20(this, void 0, void 0, function* () {
       try {
         if (isGhes()) {
           throw new GHESNotSupportedError();
@@ -117877,7 +117996,7 @@ If the error persists, please check whether Actions and API requests are operati
     });
   }
   listArtifacts(options) {
-    return __awaiter18(this, void 0, void 0, function* () {
+    return __awaiter20(this, void 0, void 0, function* () {
       try {
         if (isGhes()) {
           throw new GHESNotSupportedError();
@@ -117898,7 +118017,7 @@ If the error persists, please check whether Actions and API requests are operati
     });
   }
   getArtifact(artifactName2, options) {
-    return __awaiter18(this, void 0, void 0, function* () {
+    return __awaiter20(this, void 0, void 0, function* () {
       try {
         if (isGhes()) {
           throw new GHESNotSupportedError();
@@ -117919,7 +118038,7 @@ If the error persists, please check whether Actions and API requests are operati
     });
   }
   deleteArtifact(artifactName2, options) {
-    return __awaiter18(this, void 0, void 0, function* () {
+    return __awaiter20(this, void 0, void 0, function* () {
       try {
         if (isGhes()) {
           throw new GHESNotSupportedError();
@@ -117957,14 +118076,147 @@ async function upload(artifact, content, artifacts) {
   await writeFile2(join4(dir, FILE), JSON.stringify(content));
   await artifacts.uploadArtifact(artifact, [join4(dir, FILE)], dir, { retentionDays: 1 });
 }
-async function publishEndpoint(name, store, endpoint2, artifacts = new DefaultArtifactClient()) {
-  await upload(artifactName(name), { store, host: endpoint2.host, port: endpoint2.port }, artifacts);
+async function publishEndpoint(name, store, endpoint2, auth2, artifacts = new DefaultArtifactClient()) {
+  await upload(artifactName(name), { store, host: endpoint2.host, port: endpoint2.port, auth: auth2 }, artifacts);
 }
 async function publishFailure(name, error2, artifacts = new DefaultArtifactClient()) {
   await upload(artifactName(name), { error: error2 }, artifacts);
 }
 async function publishDone(name, artifacts = new DefaultArtifactClient()) {
   await upload(doneArtifactName(name), { done: true }, artifacts);
+}
+
+// src/gate.ts
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { connect, createServer } from "node:net";
+var GREETING = "bored-ci-gate 1";
+var MAX_LINE = 16 * 1024;
+function readLine(socket, timeoutMs, read = Buffer.alloc(0)) {
+  return new Promise((resolve3, reject) => {
+    let buffer2 = Buffer.alloc(0);
+    let settled = false;
+    const finish = (outcome) => {
+      settled = true;
+      clearTimeout(timer);
+      socket.off("data", onData);
+      socket.off("close", onClose);
+      socket.pause();
+      if (outcome instanceof Error) reject(outcome);
+      else resolve3(outcome);
+    };
+    const onData = (chunk) => {
+      buffer2 = Buffer.concat([buffer2, chunk]);
+      const end = buffer2.indexOf(10);
+      if (end >= 0) {
+        finish({ line: buffer2.subarray(0, end).toString().replace(/\r$/, ""), rest: buffer2.subarray(end + 1) });
+      } else if (buffer2.length > MAX_LINE) finish(new Error("The handshake line is too long."));
+    };
+    const onClose = () => finish(new Error("The connection closed during the handshake."));
+    const timer = setTimeout(
+      () => finish(new Error(`The handshake took longer than ${timeoutMs / 1e3} second(s).`)),
+      timeoutMs
+    );
+    socket.on("data", onData);
+    socket.once("close", onClose);
+    onData(read);
+    if (settled) return;
+    if (socket.destroyed || socket.readableEnded) onClose();
+    else socket.resume();
+  });
+}
+function join5(first, second, rest) {
+  if (rest.length > 0) second.write(rest);
+  first.on("close", () => second.destroy());
+  second.on("close", () => first.destroy());
+  first.pipe(second);
+  second.pipe(first);
+}
+async function open2(endpoint2, sockets) {
+  const socket = track(connect(endpoint2.port, endpoint2.host), sockets);
+  await once(socket, "connect");
+  return socket;
+}
+function track(socket, sockets) {
+  sockets.add(socket);
+  socket.on("error", () => socket.destroy());
+  socket.on("close", () => sockets.delete(socket));
+  return socket;
+}
+async function listen(handle, sockets) {
+  const server = createServer((socket) => handle(track(socket, sockets)));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return {
+    port: server.address().port,
+    close: () => {
+      server.close();
+      sockets.forEach((socket) => socket.destroy());
+    }
+  };
+}
+async function openGate(target, verify, options = {}) {
+  const { timeoutMs = 1e4, log: log2 = () => void 0 } = options;
+  const sockets = /* @__PURE__ */ new Set();
+  return listen((client2) => {
+    const challenge = randomBytes(16).toString("hex");
+    client2.write(`${GREETING} ${challenge}
+`);
+    readLine(client2, timeoutMs).then(async ({ line, rest }) => {
+      await verify(line, challenge);
+      const store = await open2(target, sockets).catch((error2) => {
+        throw new Error(`Could not reach the store: ${message(error2)}.`);
+      });
+      client2.write("ok\n");
+      join5(client2, store, rest);
+    }).catch((error2) => {
+      log2(`Refused a connection: ${message(error2)}`);
+      client2.end(`refused ${message(error2)}
+`);
+    });
+  }, sockets);
+}
+async function pass(remote, answer, timeoutMs, sockets) {
+  const socket = await open2(remote, sockets);
+  try {
+    const greeting = await readLine(socket, timeoutMs);
+    if (!greeting.line.startsWith(`${GREETING} `)) {
+      throw new Error("The queue did not greet this worker as a bored-ci gate does.");
+    }
+    socket.write(`${await answer(greeting.line.slice(GREETING.length + 1))}
+`);
+    const reply = await readLine(socket, timeoutMs, greeting.rest);
+    if (reply.line.startsWith("refused "))
+      throw new Error(`The coordinator refused the connection: ${reply.line.slice(8)}`);
+    if (reply.line !== "ok") throw new Error(`The coordinator replied with "${reply.line}" to the handshake.`);
+    return { ...reply, socket };
+  } catch (error2) {
+    socket.destroy();
+    throw error2;
+  }
+}
+async function openPassage(remote, answer, options = {}) {
+  const { timeoutMs = 1e4, log: log2 = () => void 0 } = options;
+  const sockets = /* @__PURE__ */ new Set();
+  const server = await listen((local) => {
+    local.pause();
+    pass(remote, answer, timeoutMs, sockets).then(({ socket, rest }) => {
+      if (rest.length > 0) local.write(rest);
+      join5(socket, local, Buffer.alloc(0));
+      local.resume();
+    }).catch((error2) => {
+      log2(message(error2));
+      local.destroy();
+    });
+  }, sockets);
+  return {
+    host: "127.0.0.1",
+    port: server.port,
+    check: async () => {
+      (await pass(remote, answer, timeoutMs, sockets)).socket.destroy();
+    },
+    close: server.close
+  };
 }
 
 // src/queue.ts
@@ -117994,6 +118246,11 @@ function parseBatch(value) {
     `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`
   );
 }
+function parseAuth(value) {
+  const trimmed = value.trim();
+  if (trimmed !== "oidc" && trimmed !== "none") throw new Error(`Input auth must be oidc or none, not "${value}".`);
+  return trimmed;
+}
 function parseName(value) {
   const trimmed = value.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(trimmed)) {
@@ -118004,9 +118261,813 @@ function parseName(value) {
   return trimmed;
 }
 
+// node_modules/jose/dist/webapi/lib/buffer_utils.js
+var encoder = new TextEncoder();
+var decoder = new TextDecoder();
+var strictDecoder = new TextDecoder("utf-8", { fatal: true });
+var UINT32_RANGE = 2 ** 32;
+function concat2(...buffers) {
+  const size = buffers.reduce((acc, { length }) => acc + length, 0), buf = new Uint8Array(size);
+  let i = 0;
+  for (const buffer2 of buffers)
+    buf.set(buffer2, i), i += buffer2.length;
+  return buf;
+}
+var NON_ASCII2 = /[^\x00-\x7f]/;
+function encode(string) {
+  if (typeof string == "string" && string.length >= 128) {
+    if (NON_ASCII2.test(string))
+      throw new TypeError("non-ASCII string encountered in encode()");
+    return encoder.encode(string);
+  }
+  const bytes = new Uint8Array(string.length);
+  for (let i = 0; i < string.length; i++) {
+    const code2 = string.charCodeAt(i);
+    if (code2 > 127)
+      throw new TypeError("non-ASCII string encountered in encode()");
+    bytes[i] = code2;
+  }
+  return bytes;
+}
+function decodeBase64(encoded, url2 = false) {
+  if (Uint8Array.fromBase64)
+    return Uint8Array.fromBase64(encoded, { alphabet: url2 ? "base64url" : "base64" });
+  if (url2) {
+    if (encoded.includes("+") || encoded.includes("/"))
+      throw new TypeError("Invalid base64url");
+    encoded = encoded.replace(/-/g, "+").replace(/_/g, "/");
+  }
+  const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++)
+    bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// node_modules/jose/dist/webapi/util/errors.js
+var JOSEError = class extends Error {
+  static code = "ERR_JOSE_GENERIC";
+  code = "ERR_JOSE_GENERIC";
+  constructor(message3, options) {
+    super(message3, options), this.name = this.constructor.name, Error.captureStackTrace?.(this, this.constructor);
+  }
+};
+var JWTClaimValidationFailed = class extends JOSEError {
+  static code = "ERR_JWT_CLAIM_VALIDATION_FAILED";
+  code = "ERR_JWT_CLAIM_VALIDATION_FAILED";
+  claim;
+  reason;
+  payload;
+  constructor(message3, payload, claim = "unspecified", reason = "unspecified") {
+    super(message3, { cause: { claim, reason, payload } }), this.claim = claim, this.reason = reason, this.payload = payload;
+  }
+};
+var JWTExpired = class extends JOSEError {
+  static code = "ERR_JWT_EXPIRED";
+  code = "ERR_JWT_EXPIRED";
+  claim;
+  reason;
+  payload;
+  constructor(message3, payload, claim = "unspecified", reason = "unspecified") {
+    super(message3, { cause: { claim, reason, payload } }), this.claim = claim, this.reason = reason, this.payload = payload;
+  }
+};
+var JOSEAlgNotAllowed = class extends JOSEError {
+  static code = "ERR_JOSE_ALG_NOT_ALLOWED";
+  code = "ERR_JOSE_ALG_NOT_ALLOWED";
+};
+var JOSENotSupported = class extends JOSEError {
+  static code = "ERR_JOSE_NOT_SUPPORTED";
+  code = "ERR_JOSE_NOT_SUPPORTED";
+};
+var JWSInvalid = class extends JOSEError {
+  static code = "ERR_JWS_INVALID";
+  code = "ERR_JWS_INVALID";
+};
+var JWTInvalid = class extends JOSEError {
+  static code = "ERR_JWT_INVALID";
+  code = "ERR_JWT_INVALID";
+};
+var JWKSInvalid = class extends JOSEError {
+  static code = "ERR_JWKS_INVALID";
+  code = "ERR_JWKS_INVALID";
+};
+var JWKSNoMatchingKey = class extends JOSEError {
+  static code = "ERR_JWKS_NO_MATCHING_KEY";
+  code = "ERR_JWKS_NO_MATCHING_KEY";
+  constructor(message3 = "no applicable key found in the JSON Web Key Set", options) {
+    super(message3, options);
+  }
+};
+var JWKSMultipleMatchingKeys = class extends JOSEError {
+  [Symbol.asyncIterator] = async function* () {
+  };
+  static code = "ERR_JWKS_MULTIPLE_MATCHING_KEYS";
+  code = "ERR_JWKS_MULTIPLE_MATCHING_KEYS";
+  constructor(message3 = "multiple matching keys found in the JSON Web Key Set", options) {
+    super(message3, options);
+  }
+};
+var JWKSTimeout = class extends JOSEError {
+  static code = "ERR_JWKS_TIMEOUT";
+  code = "ERR_JWKS_TIMEOUT";
+  constructor(message3 = "request timed out", options) {
+    super(message3, options);
+  }
+};
+var JWSSignatureVerificationFailed = class extends JOSEError {
+  static code = "ERR_JWS_SIGNATURE_VERIFICATION_FAILED";
+  code = "ERR_JWS_SIGNATURE_VERIFICATION_FAILED";
+  constructor(message3 = "signature verification failed", options) {
+    super(message3, options);
+  }
+};
+
+// node_modules/jose/dist/webapi/util/base64url.js
+var invalid = "The input to be decoded is not correctly encoded.";
+function decode(input) {
+  try {
+    return decodeBase64(typeof input == "string" ? input : decoder.decode(input), true);
+  } catch (cause) {
+    throw new TypeError(invalid, { cause });
+  }
+}
+
+// node_modules/jose/dist/webapi/lib/validate.js
+function isObject2(input) {
+  if (typeof input != "object" || input === null || Object.prototype.toString.call(input) !== "[object Object]")
+    return false;
+  const prototype = Object.getPrototypeOf(input);
+  return prototype === null || Object.getPrototypeOf(prototype) === null;
+}
+function isJwkSet(input) {
+  return isObject2(input) && Array.isArray(input.keys) && Array.from(input.keys).every(isObject2);
+}
+function isDisjoint(...headers) {
+  const parameters = /* @__PURE__ */ new Set();
+  for (const header of headers)
+    if (header)
+      for (const parameter of Object.keys(header)) {
+        if (parameters.has(parameter))
+          return false;
+        parameters.add(parameter);
+      }
+  return true;
+}
+function decodeBase64url(value, label, ErrorClass) {
+  try {
+    return decode(value);
+  } catch (cause) {
+    throw new ErrorClass(`Failed to base64url decode the ${label}`, { cause });
+  }
+}
+function encodeAsciiMember(value, label, ErrorClass) {
+  try {
+    return encode(value);
+  } catch (cause) {
+    throw new ErrorClass(`The ${label} is not a valid base64url string`, { cause });
+  }
+}
+function parseJoseHeader(encodedProtectedHeader, ErrorClass, message3) {
+  let parsed;
+  try {
+    parsed = JSON.parse(strictDecoder.decode(decode(encodedProtectedHeader)));
+  } catch (cause) {
+    throw new ErrorClass(message3, { cause });
+  }
+  if (!isObject2(parsed))
+    throw new ErrorClass(message3);
+  return parsed;
+}
+var JWS_RECOGNIZED = { __proto__: null, b64: true };
+function validateAlgorithms(option, algorithms) {
+  if (algorithms !== void 0 && (!Array.isArray(algorithms) || algorithms.some((s) => typeof s != "string")))
+    throw new TypeError(`"${option}" option must be an array of strings`);
+  return algorithms === void 0 ? void 0 : new Set(algorithms);
+}
+function validateCrit(Err, recognizedDefault, recognizedOption, protectedHeader, joseHeader) {
+  if (joseHeader.crit !== void 0 && protectedHeader?.crit === void 0)
+    throw new Err('"crit" (Critical) Header Parameter MUST be integrity protected');
+  if (!protectedHeader || protectedHeader.crit === void 0)
+    return [];
+  if (!Array.isArray(protectedHeader.crit) || protectedHeader.crit.length === 0 || protectedHeader.crit.some((input) => typeof input != "string" || input.length === 0))
+    throw new Err('"crit" (Critical) Header Parameter MUST be an array of non-empty strings when present');
+  const recognized = recognizedOption === void 0 ? recognizedDefault : { __proto__: null, ...recognizedOption, ...recognizedDefault };
+  for (const parameter of protectedHeader.crit) {
+    if (!(parameter in recognized))
+      throw new JOSENotSupported(`Extension Header Parameter "${parameter}" is not recognized`);
+    if (!Object.hasOwn(joseHeader, parameter) || joseHeader[parameter] === void 0)
+      throw new Err(`Extension Header Parameter "${parameter}" is missing`);
+    if (recognized[parameter] && (!Object.hasOwn(protectedHeader, parameter) || protectedHeader[parameter] === void 0))
+      throw new Err(`Extension Header Parameter "${parameter}" MUST be integrity protected`);
+  }
+  return protectedHeader.crit;
+}
+function validateB64(protectedHeader, extensions) {
+  if (extensions.includes("b64")) {
+    const b64 = protectedHeader.b64;
+    if (typeof b64 != "boolean")
+      throw new JWSInvalid('The "b64" (base64url-encode payload) Header Parameter must be a boolean');
+    return b64;
+  }
+  return true;
+}
+
+// node_modules/jose/dist/webapi/lib/key.js
+var tag = (key) => key[Symbol.toStringTag];
+var jwkMatchesOp = (entry, key, usage) => {
+  const { alg } = entry;
+  if (key.use !== void 0) {
+    const expected = usage === "sign" || usage === "verify" ? "sig" : "enc";
+    if (key.use !== expected)
+      throw new TypeError(`Invalid key for this operation, its "use" must be "${expected}" when present`);
+  }
+  if (key.kty === "AKP" && key.alg === void 0)
+    throw new TypeError('missing "alg" (Algorithm) Parameter value');
+  if (key.alg !== void 0 && key.alg !== alg)
+    throw new TypeError(`Invalid key for this operation, its "alg" must be "${alg}" when present`);
+  if (Array.isArray(key.key_ops)) {
+    const expectedKeyOp = usage === "encrypt" || usage === "decrypt" ? entry.ops?.[usage === "encrypt" ? 0 : 1] : usage;
+    if (expectedKeyOp && !key.key_ops.includes(expectedKeyOp))
+      throw new TypeError(`Invalid key for this operation, its "key_ops" must include "${expectedKeyOp}" when present`);
+  }
+};
+async function prepareKey(entry, key, usage) {
+  const { alg, secret } = entry, requiresPrivateKey = usage === "decrypt" || usage === "sign";
+  if (secret && key instanceof Uint8Array)
+    return key;
+  let normalized, keyObject;
+  if (isObject2(key)) {
+    if (normalized = normalizeJwk(key), typeof normalized.kty != "string")
+      throw invalidKeyType(alg, key, secret);
+    if (!(secret ? normalized.kty === "oct" && typeof normalized.k == "string" : normalized.kty !== "oct" && (requiresPrivateKey ? normalized.kty === "AKP" && typeof normalized.priv == "string" || typeof normalized.d == "string" : normalized.d === void 0 && normalized.priv === void 0)))
+      throw new TypeError(secret ? 'JSON Web Key for symmetric algorithms must have JWK "kty" (Key Type) equal to "oct" and the JWK "k" (Key Value) present' : `JSON Web Key for this operation must be a ${requiresPrivateKey ? "private" : "public"} JWK`);
+    if (jwkMatchesOp(entry, normalized, usage), normalized.kty === "oct")
+      return decode(normalized.k);
+    if (!Object.isFrozen(key)) {
+      const { key_ops } = key;
+      Array.isArray(key_ops) && Object.freeze(key_ops), Object.freeze(key);
+    }
+  } else {
+    if (!isKeyLike(key))
+      throw invalidKeyType(alg, key, secret);
+    const expectedType = secret ? "secret" : requiresPrivateKey ? "private" : "public";
+    if (key.type !== expectedType && (secret || ["secret", "public", "private"].includes(key.type)))
+      throw new TypeError(`${tag(key)} instances must be of type "${expectedType}" for the ${alg} algorithm`);
+    if (isCryptoKey(key))
+      return key;
+    if (keyObject = key, keyObject.type === "secret")
+      return keyObject.export();
+  }
+  cache ||= /* @__PURE__ */ new WeakMap();
+  const cacheKey = key;
+  let cached = cache.get(cacheKey);
+  if (cached?.[alg])
+    return cached[alg];
+  if (cached || cache.set(cacheKey, cached = {}), keyObject && typeof keyObject.toCryptoKey == "function") {
+    const isPublic = keyObject.type === "public", crv = nist[keyObject.asymmetricKeyDetails?.namedCurve], params = entry.resolve?.({ crv, asymmetricKeyType: keyObject.asymmetricKeyType }) ?? entry.subtle;
+    return cached[alg] = keyObject.toCryptoKey(params, isPublic, entry.usages[isPublic ? 0 : 1]);
+  }
+  return normalized ??= keyObject.export({ format: "jwk" }), normalized.alg = alg, cached[alg] = await jwkToKey(entry, normalized);
+}
+var cache;
+var nist = {
+  __proto__: null,
+  prime256v1: "P-256",
+  secp384r1: "P-384",
+  secp521r1: "P-521"
+};
+var isCryptoKey = (key) => {
+  if (key?.[Symbol.toStringTag] === "CryptoKey")
+    return true;
+  try {
+    return key instanceof CryptoKey;
+  } catch {
+    return false;
+  }
+};
+var isKeyObject = (key) => key?.[Symbol.toStringTag] === "KeyObject";
+var isKeyLike = (key) => isCryptoKey(key) || isKeyObject(key);
+function message2(msg, actual, ...types2) {
+  if (types2.length > 2) {
+    const last = types2.pop();
+    msg += `one of type ${types2.join(", ")}, or ${last}.`;
+  } else types2.length === 2 ? msg += `one of type ${types2[0]} or ${types2[1]}.` : msg += `of type ${types2[0]}.`;
+  return actual == null ? msg += ` Received ${actual}` : typeof actual == "function" && actual.name ? msg += ` Received function ${actual.name}` : typeof actual == "object" && actual != null && actual.constructor?.name && (msg += ` Received an instance of ${actual.constructor.name}`), msg;
+}
+function invalidKeyType(alg, actual, secret) {
+  const types2 = ["CryptoKey", "KeyObject", "JSON Web Key"];
+  return secret && types2.push("Uint8Array"), new TypeError(message2(`Key for the ${alg} algorithm must be `, actual, ...types2));
+}
+var unusable = (name, prop = "algorithm.name") => new TypeError(`CryptoKey does not support this operation, its ${prop} must be ${name}`);
+function checkUsage(key, usage) {
+  if (usage && !key.usages.includes(usage))
+    throw new TypeError(`CryptoKey does not support this operation, its usages must include ${usage}.`);
+}
+function checkModulusLength(alg, key) {
+  const { modulusLength } = key.algorithm;
+  if (typeof modulusLength != "number" || modulusLength < 2048)
+    throw new TypeError(`${alg} requires key modulusLength to be 2048 bits or larger`);
+}
+function checkCryptoKey(key, expected, usage) {
+  const algorithm = key.algorithm;
+  if (algorithm.name !== expected.name)
+    throw unusable(expected.name);
+  if (expected.hash && algorithm.hash?.name !== expected.hash)
+    throw unusable(expected.hash, "algorithm.hash");
+  if (expected.namedCurve && algorithm.namedCurve !== expected.namedCurve)
+    throw unusable(expected.namedCurve, "algorithm.namedCurve");
+  if (expected.length !== void 0 && algorithm.length !== expected.length)
+    throw unusable(expected.length, "algorithm.length");
+  checkUsage(key, usage);
+}
+function snapshotJwk(jwk) {
+  return { __proto__: null, ...jwk };
+}
+function normalizeJwk(jwk) {
+  const normalized = snapshotJwk(jwk);
+  if (normalized.ext !== void 0 && typeof normalized.ext != "boolean")
+    throw new TypeError('"ext" (Extractable) Parameter must be a boolean');
+  if (normalized.key_ops !== void 0) {
+    const value = normalized.key_ops, keyOps = Array.isArray(value) ? [...value] : void 0;
+    if (!keyOps || keyOps.some((operation) => typeof operation != "string") || new Set(keyOps).size !== keyOps.length)
+      throw new TypeError('"key_ops" (Key Operations) Parameter must be an array of unique strings');
+    normalized.key_ops = keyOps;
+  }
+  return normalized;
+}
+async function jwkToKey(entry, jwk, extractable) {
+  if (!entry.kty.includes(jwk.kty))
+    throw new JOSENotSupported('Invalid or unsupported JWK "alg" (Algorithm) Parameter value');
+  const algorithm = entry.resolve?.({ kty: jwk.kty, crv: jwk.crv }) ?? entry.subtle, isPrivate = !!(jwk.d || jwk.priv), keyData = { ...jwk, ext: extractable ?? jwk.ext };
+  return keyData.kty !== "AKP" && delete keyData.alg, delete keyData.use, crypto.subtle.importKey("jwk", keyData, algorithm, keyData.ext ?? !isPrivate, jwk.key_ops ?? entry.usages[isPrivate ? 1 : 0]);
+}
+async function rawKey(key, expected, usage, extractable = false) {
+  return key instanceof Uint8Array && (key = await crypto.subtle.importKey("raw", key, expected, extractable, [usage])), checkCryptoKey(key, expected, usage), key;
+}
+
+// node_modules/jose/dist/webapi/lib/key_descriptor.js
+function table(entries) {
+  const out = { __proto__: null };
+  for (const alg in entries)
+    out[alg] = { ...entries[alg], alg };
+  return out;
+}
+
+// node_modules/jose/dist/webapi/lib/jws_algorithms.js
+var sig = [["verify"], ["sign"]];
+function hmac(bits) {
+  const subtle = { name: "HMAC", hash: `SHA-${bits}` };
+  return { kty: ["oct"], secret: true, subtle, signing: subtle, usages: sig };
+}
+function rsa(bits, saltLength) {
+  const subtle = { name: saltLength ? "RSA-PSS" : "RSASSA-PKCS1-v1_5", hash: `SHA-${bits}` };
+  return {
+    kty: ["RSA"],
+    subtle,
+    signing: saltLength ? { ...subtle, saltLength } : subtle,
+    usages: sig,
+    minRsaBits: 2048
+  };
+}
+function ecdsa(crv, bits) {
+  return {
+    kty: ["EC"],
+    crv,
+    subtle: { name: "ECDSA", namedCurve: crv },
+    signing: { name: "ECDSA", hash: `SHA-${bits}` },
+    usages: sig
+  };
+}
+function eddsa() {
+  const subtle = { name: "Ed25519" };
+  return {
+    kty: ["OKP"],
+    crv: "Ed25519",
+    subtle,
+    signing: subtle,
+    usages: sig
+  };
+}
+function mldsa(parameterSet) {
+  const subtle = { name: `ML-DSA-${parameterSet}` };
+  return {
+    kty: ["AKP"],
+    subtle,
+    signing: subtle,
+    usages: sig
+  };
+}
+var JWS = table({
+  HS256: hmac(256),
+  HS384: hmac(384),
+  HS512: hmac(512),
+  RS256: rsa(256),
+  RS384: rsa(384),
+  RS512: rsa(512),
+  PS256: rsa(256, 32),
+  PS384: rsa(384, 48),
+  PS512: rsa(512, 64),
+  ES256: ecdsa("P-256", 256),
+  ES384: ecdsa("P-384", 384),
+  ES512: ecdsa("P-521", 512),
+  EdDSA: eddsa(),
+  Ed25519: eddsa(),
+  "ML-DSA-44": mldsa(44),
+  "ML-DSA-65": mldsa(65),
+  "ML-DSA-87": mldsa(87)
+});
+function jwsAlgorithm(alg) {
+  const entry = typeof alg == "string" ? JWS[alg] : void 0;
+  if (!entry)
+    throw new JOSENotSupported(`alg ${alg} is not supported either by JOSE or your javascript runtime`);
+  return entry;
+}
+
+// node_modules/jose/dist/webapi/lib/jws_verify.js
+function prepareVerify(options) {
+  return [options && validateAlgorithms("algorithms", options.algorithms), options?.crit];
+}
+function parseProtectedHeader(encodedProtectedHeader) {
+  return encodedProtectedHeader === void 0 ? {} : parseJoseHeader(encodedProtectedHeader, JWSInvalid, "JWS Protected Header is invalid");
+}
+function encodeCompactUnencodedPayload(payload) {
+  try {
+    return encode(payload);
+  } catch (cause) {
+    throw new JWSInvalid("JWS Compact Serialization payload must use only ASCII characters", {
+      cause
+    });
+  }
+}
+async function verifySignature(jws, shared, key, encodeUnencodedPayload, parsedProtected) {
+  const { protected: encodedProtectedHeader, header, payload: inputPayload } = jws, protectedHeader = parsedProtected ?? parseProtectedHeader(encodedProtectedHeader);
+  if (!isDisjoint(protectedHeader, header))
+    throw new JWSInvalid("JWS Protected and JWS Unprotected Header Parameter names must be disjoint");
+  const joseHeader = { ...protectedHeader, ...header }, b64 = validateB64(protectedHeader, validateCrit(JWSInvalid, JWS_RECOGNIZED, shared[1], protectedHeader, joseHeader)), { alg } = joseHeader;
+  if (typeof alg != "string" || !alg)
+    throw new JWSInvalid('JWS "alg" (Algorithm) Header Parameter missing or invalid');
+  if (shared[0] && !shared[0].has(alg))
+    throw new JOSEAlgNotAllowed('"alg" (Algorithm) Header Parameter value not allowed');
+  if (b64) {
+    if (typeof inputPayload != "string")
+      throw new JWSInvalid("JWS Payload must be a string");
+  } else if (typeof inputPayload != "string" && !(inputPayload instanceof Uint8Array))
+    throw new JWSInvalid("JWS Payload must be a string or an Uint8Array instance");
+  const signingPayload = b64 || typeof inputPayload != "string" ? inputPayload : encodeUnencodedPayload(inputPayload);
+  let resolvedKey = false;
+  typeof key == "function" && (key = await key(protectedHeader, jws), resolvedKey = true);
+  const entry = jwsAlgorithm(alg), signingInput = concat2(encodedProtectedHeader !== void 0 ? encode(encodedProtectedHeader) : new Uint8Array(), encode("."), typeof signingPayload == "string" ? shared[2] ??= encodeAsciiMember(signingPayload, "payload", JWSInvalid) : signingPayload), signature = decodeBase64url(jws.signature, "signature", JWSInvalid), verificationKey = await prepareKey(entry, key, "verify"), cryptoKey = await rawKey(verificationKey, entry.subtle, "verify");
+  entry.minRsaBits && checkModulusLength(entry.alg, cryptoKey);
+  let verified = false;
+  try {
+    verified = await crypto.subtle.verify(entry.signing, cryptoKey, signature, signingInput);
+  } catch (cause) {
+    throw new JWSSignatureVerificationFailed(void 0, { cause });
+  }
+  if (!verified)
+    throw new JWSSignatureVerificationFailed();
+  const result = { payload: typeof signingPayload == "string" ? decodeBase64url(signingPayload, "payload", JWSInvalid) : signingPayload };
+  return encodedProtectedHeader !== void 0 && (result.protectedHeader = protectedHeader), header !== void 0 && (result.unprotectedHeader = header), resolvedKey ? [{ ...result, key: verificationKey }, b64] : [result, b64];
+}
+async function verifyCompact(jws, shared, key) {
+  if (jws instanceof Uint8Array && (jws = decoder.decode(jws)), typeof jws != "string")
+    throw new JWSInvalid("Compact JWS must be a string or Uint8Array");
+  const { 0: protectedHeader, 1: payload, 2: signature, length } = jws.split(".");
+  if (length !== 3)
+    throw new JWSInvalid("Invalid Compact JWS");
+  return verifySignature({ payload, protected: protectedHeader, signature }, shared, key, encodeCompactUnencodedPayload);
+}
+
+// node_modules/jose/dist/webapi/lib/jwt_claims_set.js
+var epoch = (date) => Math.floor(date.getTime() / 1e3);
+var multipliers = {
+  s: 1,
+  m: 60,
+  h: 3600,
+  d: 86400,
+  w: 604800,
+  y: 31557600
+};
+var REGEX = /^(\+|\-)? ?(\d+|\d+\.\d+) ?(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w|years?|yrs?|y)(?: (ago|from now))?$/i;
+var checkFailed = "check_failed";
+function invalidDuration() {
+  throw new TypeError("Invalid time period format");
+}
+function secs(str) {
+  typeof str != "string" && invalidDuration();
+  const matched = REGEX.exec(str);
+  (!matched || matched[4] && matched[1]) && invalidDuration();
+  const value = parseFloat(matched[2]), durationSeconds = Math.round(value * multipliers[matched[3][0].toLowerCase()]);
+  return Number.isFinite(durationSeconds) || invalidDuration(), matched[1] === "-" || matched[4]?.toLowerCase() === "ago" ? -durationSeconds : durationSeconds;
+}
+function validateInput(label, input) {
+  if (!Number.isFinite(input))
+    throw new TypeError(`Invalid ${label} input`);
+  return input;
+}
+var normalizeTyp = (value) => {
+  const normalized = value.toLowerCase();
+  return value.includes("/") ? normalized : `application/${normalized}`;
+};
+var checkAudiencePresence = (audPayload, audOption) => {
+  if (typeof audOption == "string")
+    audOption = [audOption];
+  else if (!Array.isArray(audOption))
+    return false;
+  return typeof audPayload == "string" ? audOption.includes(audPayload) : Array.isArray(audPayload) ? audOption.some((aud) => typeof aud == "string" && audPayload.includes(aud)) : false;
+};
+function validateNumericDate(claimsSet, claim, required = false) {
+  const value = claimsSet[claim];
+  if (!(value === void 0 && !required)) {
+    if (typeof value != "number")
+      throw new JWTClaimValidationFailed(`"${claim}" claim must be a number`, claimsSet, claim, "invalid");
+    return value;
+  }
+}
+function unexpectedClaim(claimsSet, claim) {
+  throw new JWTClaimValidationFailed(`unexpected "${claim}" claim value`, claimsSet, claim, checkFailed);
+}
+function validateClaimsSet(protectedHeader, claimsSetBytes, options = {}) {
+  let claimsSet;
+  try {
+    claimsSet = JSON.parse(strictDecoder.decode(claimsSetBytes));
+  } catch (cause) {
+    throw new JWTInvalid("JWT Claims Set must be a top-level JSON object", { cause });
+  }
+  if (!isObject2(claimsSet))
+    throw new JWTInvalid("JWT Claims Set must be a top-level JSON object");
+  const { typ } = options;
+  if (typ !== void 0 && (typeof protectedHeader.typ != "string" || normalizeTyp(protectedHeader.typ) !== normalizeTyp(typ)))
+    throw new JWTClaimValidationFailed('unexpected "typ" JWT header value', claimsSet, "typ", checkFailed);
+  const { requiredClaims = [], issuer, subject, audience: audience2, maxTokenAge } = options, presenceCheck = [...requiredClaims];
+  maxTokenAge !== void 0 && presenceCheck.push("iat"), audience2 !== void 0 && presenceCheck.push("aud"), subject !== void 0 && presenceCheck.push("sub"), issuer !== void 0 && presenceCheck.push("iss");
+  for (const claim of new Set(presenceCheck.reverse()))
+    if (!Object.hasOwn(claimsSet, claim))
+      throw new JWTClaimValidationFailed(`missing required "${claim}" claim`, claimsSet, claim, "missing");
+  issuer !== void 0 && !(Array.isArray(issuer) ? issuer : [issuer]).includes(claimsSet.iss) && unexpectedClaim(claimsSet, "iss"), subject !== void 0 && claimsSet.sub !== subject && unexpectedClaim(claimsSet, "sub"), audience2 !== void 0 && !checkAudiencePresence(claimsSet.aud, audience2) && unexpectedClaim(claimsSet, "aud");
+  const { clockTolerance } = options;
+  let tolerance = 0;
+  if (typeof clockTolerance == "string")
+    tolerance = secs(clockTolerance);
+  else if (clockTolerance !== void 0) {
+    if (typeof clockTolerance != "number")
+      throw new TypeError("Invalid clockTolerance option type");
+    tolerance = clockTolerance;
+  }
+  if (validateInput("clockTolerance option", tolerance), tolerance < 0)
+    throw new TypeError("Invalid clockTolerance option input");
+  const { currentDate } = options, now = validateInput("currentDate option", epoch(currentDate === void 0 ? /* @__PURE__ */ new Date() : currentDate)), iat = validateNumericDate(claimsSet, "iat", maxTokenAge !== void 0), nbf = validateNumericDate(claimsSet, "nbf");
+  if (nbf !== void 0 && nbf > now + tolerance)
+    throw new JWTClaimValidationFailed('"nbf" claim timestamp check failed', claimsSet, "nbf", checkFailed);
+  const exp = validateNumericDate(claimsSet, "exp");
+  if (exp !== void 0 && exp <= now - tolerance)
+    throw new JWTExpired('"exp" claim timestamp check failed', claimsSet, "exp", checkFailed);
+  if (maxTokenAge !== void 0) {
+    const age = now - iat, max = validateInput("maxTokenAge option", typeof maxTokenAge == "number" ? maxTokenAge : secs(maxTokenAge));
+    if (max < 0)
+      throw new TypeError("Invalid maxTokenAge option input");
+    if (age - tolerance > max)
+      throw new JWTExpired('"iat" claim timestamp check failed (too far in the past)', claimsSet, "iat", checkFailed);
+    if (age < -tolerance)
+      throw new JWTClaimValidationFailed('"iat" claim timestamp check failed (it should be in the past)', claimsSet, "iat", checkFailed);
+  }
+  return claimsSet;
+}
+
+// node_modules/jose/dist/webapi/jwt/verify.js
+async function jwtVerify(jwt, key, options) {
+  const [verified, b64] = await verifyCompact(jwt, prepareVerify(options), key);
+  if (!b64)
+    throw new JWTInvalid("JWTs MUST NOT use unencoded payload");
+  const payload = validateClaimsSet(verified.protectedHeader, verified.payload, options);
+  return { ...verified, payload };
+}
+
+// node_modules/jose/dist/webapi/jwks/local.js
+function isUsableJWK(jwk, entry, alg, kid) {
+  const { kty, key_ops: keyOps, ext, kid: jwkKid, alg: jwkAlg, use, crv } = jwk;
+  return (ext === void 0 || typeof ext == "boolean") && (keyOps === void 0 || Array.isArray(keyOps) && keyOps.every((operation, index) => typeof operation == "string" && keyOps.indexOf(operation) === index) && keyOps.includes("verify")) && entry.kty.includes(kty) && (kid === void 0 || typeof kid == "string" && kid === jwkKid) && (jwkAlg === void 0 ? kty !== "AKP" : alg === jwkAlg) && (use === void 0 || use === "sig") && (!entry.crv || crv === entry.crv);
+}
+async function importWithAlgCache(cache2, jwk, entry) {
+  const cached = cache2.get(jwk) || cache2.set(jwk, {}).get(jwk), { alg } = entry;
+  if (cached[alg] === void 0) {
+    const pending = jwkToKey(entry, jwk, true).then((key) => {
+      if (key.type !== "public")
+        throw new JWKSInvalid("JSON Web Key Set members must be public keys");
+      return cached[alg] = key, key;
+    }).catch((error2) => {
+      throw cached[alg] === pending && delete cached[alg], error2;
+    });
+    cached[alg] = pending;
+  }
+  return cached[alg];
+}
+function createLocalJWKSet(jwks) {
+  let snapshot2;
+  try {
+    snapshot2 = structuredClone(jwks);
+  } catch (cause) {
+    throw new JWKSInvalid("JSON Web Key Set malformed", { cause });
+  }
+  if (!isJwkSet(snapshot2))
+    throw new JWKSInvalid("JSON Web Key Set malformed");
+  const metadata2 = snapshot2.keys.map((jwk) => {
+    const normalized = snapshotJwk(jwk);
+    return Array.isArray(normalized.key_ops) && (normalized.key_ops = [...normalized.key_ops]), normalized;
+  }), cached = /* @__PURE__ */ new WeakMap();
+  return Object.defineProperty(async (protectedHeader, token) => {
+    const { alg, kid } = { ...protectedHeader, ...token?.header }, entry = typeof alg == "string" ? JWS[alg] : void 0;
+    if (!entry || entry.secret)
+      throw new JOSENotSupported('Unsupported "alg" value for a JSON Web Key Set');
+    const candidates = snapshot2.keys.filter((_2, index) => isUsableJWK(metadata2[index], entry, alg, kid)), { 0: jwk, length } = candidates;
+    if (!length)
+      throw new JWKSNoMatchingKey();
+    if (length !== 1) {
+      const error2 = new JWKSMultipleMatchingKeys();
+      throw error2[Symbol.asyncIterator] = async function* () {
+        for (const jwk2 of candidates)
+          try {
+            yield await importWithAlgCache(cached, jwk2, entry);
+          } catch {
+          }
+      }, error2;
+    }
+    return importWithAlgCache(cached, jwk, entry);
+  }, "jwks", {
+    value: () => structuredClone(snapshot2)
+  });
+}
+
+// node_modules/jose/dist/webapi/jwks/remote.js
+function isCloudflareWorkers() {
+  return typeof WebSocketPair < "u" || typeof navigator < "u" && navigator.userAgent === "Cloudflare-Workers" || typeof EdgeRuntime < "u" && EdgeRuntime === "vercel";
+}
+var USER_AGENT;
+(typeof navigator > "u" || !navigator.userAgent?.startsWith?.("Mozilla/5.0 ")) && (USER_AGENT = "jose/v6.2.19");
+var customFetch = /* @__PURE__ */ Symbol();
+async function fetchJwks(url2, headers, signal, fetchImpl = fetch) {
+  const response = await fetchImpl(url2, {
+    method: "GET",
+    signal,
+    redirect: "manual",
+    headers
+  }).catch((err) => {
+    throw err.name === "TimeoutError" ? new JWKSTimeout(void 0, { cause: err }) : err;
+  });
+  if (response.status !== 200)
+    throw new JOSEError("Expected 200 OK from the JSON Web Key Set HTTP response");
+  try {
+    return await response.json();
+  } catch (cause) {
+    throw signal.aborted ? new JWKSTimeout(void 0, { cause }) : new JOSEError("Failed to parse the JSON Web Key Set HTTP response as JSON", { cause });
+  }
+}
+var jwksCache = /* @__PURE__ */ Symbol();
+function isFreshFor(timestamp, duration3) {
+  return Number.isFinite(timestamp) && Date.now() < timestamp + duration3;
+}
+function validateDuration(value, fallback, option) {
+  if (Number.isNaN(value))
+    throw new TypeError(`"${option}" option must not be NaN`);
+  if (typeof value == "number" && value < 0)
+    throw new TypeError(`"${option}" option must not be negative`);
+  return typeof value == "number" ? value : fallback;
+}
+function createRemoteJWKSet(url2, options) {
+  if (!(url2 instanceof URL))
+    throw new TypeError("url must be an instance of URL");
+  const href = new URL(url2.href).href, opts = options ?? {}, timeoutOption = opts.timeoutDuration;
+  if (typeof timeoutOption == "number" && (!Number.isInteger(timeoutOption) || timeoutOption < 0))
+    throw new TypeError('"timeoutDuration" option must be a non-negative integer');
+  const timeoutDuration = typeof timeoutOption == "number" ? timeoutOption : 5e3, cooldownDuration = validateDuration(opts.cooldownDuration, 3e4, "cooldownDuration"), cacheMaxAge = validateDuration(opts.cacheMaxAge, 6e5, "cacheMaxAge"), headers = new Headers(opts.headers);
+  USER_AGENT && !headers.has("User-Agent") && headers.set("User-Agent", USER_AGENT), headers.has("accept") || headers.set("accept", "application/json, application/jwk-set+json");
+  const fetchImpl = opts[customFetch], cache2 = opts[jwksCache];
+  let jwksTimestamp, pendingFetch, reloadSequence = 0, appliedSequence = 0, local;
+  if (cache2 && typeof cache2 == "object") {
+    const { uat, jwks } = cache2;
+    isFreshFor(uat, cacheMaxAge) && isJwkSet(jwks) && (jwksTimestamp = uat, local = createLocalJWKSet(jwks));
+  }
+  const reload = async () => {
+    if (pendingFetch && isCloudflareWorkers() && (pendingFetch = void 0), !pendingFetch) {
+      const sequence = ++reloadSequence, current = pendingFetch = fetchJwks(href, headers, AbortSignal.timeout(timeoutDuration), fetchImpl).then((json) => {
+        const next = createLocalJWKSet(json);
+        if (sequence <= appliedSequence)
+          return;
+        local = next;
+        const updatedAt = Date.now();
+        cache2 && (cache2.uat = updatedAt, cache2.jwks = json), jwksTimestamp = updatedAt, appliedSequence = sequence;
+      }).finally(() => {
+        pendingFetch === current && (pendingFetch = void 0);
+      });
+    }
+    await pendingFetch;
+  };
+  return Object.defineProperties(async (protectedHeader, token) => {
+    (!local || !isFreshFor(jwksTimestamp, cacheMaxAge)) && await reload();
+    try {
+      return await local(protectedHeader, token);
+    } catch (err) {
+      if (err instanceof JWKSNoMatchingKey && !isFreshFor(jwksTimestamp, cooldownDuration))
+        return await reload(), local(protectedHeader, token);
+      throw err;
+    }
+  }, {
+    coolingDown: {
+      get: () => isFreshFor(jwksTimestamp, cooldownDuration),
+      enumerable: true
+    },
+    fresh: {
+      get: () => isFreshFor(jwksTimestamp, cacheMaxAge),
+      enumerable: true
+    },
+    reload: {
+      value: reload,
+      enumerable: true
+    },
+    reloading: {
+      get: () => !!pendingFetch,
+      enumerable: true
+    },
+    jwks: {
+      value: () => local?.jwks(),
+      enumerable: true
+    }
+  });
+}
+
+// node_modules/jose/dist/webapi/util/decode_jwt.js
+function decodeJwt(jwt) {
+  if (typeof jwt != "string")
+    throw new JWTInvalid("JWTs must use Compact JWS serialization, JWT must be a string");
+  const { 1: encodedPayload, length } = jwt.split(".");
+  if (length === 5)
+    throw new JWTInvalid("Only JWTs using Compact JWS serialization can be decoded");
+  if (length !== 3)
+    throw new JWTInvalid("Invalid JWT");
+  if (!encodedPayload)
+    throw new JWTInvalid("JWTs must contain a payload");
+  let claimsSetBytes;
+  try {
+    claimsSetBytes = decode(encodedPayload);
+  } catch (cause) {
+    throw new JWTInvalid("Failed to base64url decode the payload", { cause });
+  }
+  let claimsSet;
+  try {
+    claimsSet = JSON.parse(strictDecoder.decode(claimsSetBytes));
+  } catch (cause) {
+    throw new JWTInvalid("Failed to parse the decoded payload as JSON", { cause });
+  }
+  if (!isObject2(claimsSet))
+    throw new JWTInvalid("Invalid JWT Claims Set");
+  return claimsSet;
+}
+
+// src/oidc.ts
+function audience(challenge) {
+  return `bored-ci:${challenge}`;
+}
+function canRequestToken(env = process.env) {
+  return Boolean(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+}
+async function requestToken(forAudience) {
+  if (!canRequestToken()) {
+    throw new Error(
+      "This job cannot get an OIDC token to prove that it belongs to the run; give it the id-token: write permission."
+    );
+  }
+  return getIDToken(forAudience);
+}
+var CLAIMS = { repository_id: "repository", run_id: "run", run_attempt: "attempt of the run" };
+function runClaims(token) {
+  const payload = decodeJwt(token);
+  const claims = {
+    iss: payload.iss,
+    ...Object.fromEntries(Object.keys(CLAIMS).map((claim) => [claim, payload[claim]]))
+  };
+  for (const [claim, value] of Object.entries(claims)) {
+    if (typeof value !== "string") throw new Error(`The OIDC token has no ${claim} claim.`);
+  }
+  return claims;
+}
+function verifier(own, keys = createRemoteJWKSet(new URL(`${own.iss}/.well-known/jwks`))) {
+  return async (token, challenge) => {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer: own.iss,
+      audience: audience(challenge),
+      algorithms: ["RS256"]
+    }).catch((error2) => {
+      throw new Error(`The token is not valid: ${message(error2)}.`);
+    });
+    for (const [claim, name] of Object.entries(CLAIMS)) {
+      if (payload[claim] !== own[claim]) throw new Error(`The token is for another ${name}.`);
+    }
+  };
+}
+
 // src/stores/container.ts
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes as randomBytes2 } from "node:crypto";
 import { promisify } from "node:util";
 var exec2 = promisify(execFile);
 async function docker(...args) {
@@ -118023,7 +119084,7 @@ function parsePort(output) {
   return Number(match[1]);
 }
 async function startContainer(image, port) {
-  const container = `bored-ci-${randomBytes(4).toString("hex")}`;
+  const container = `bored-ci-${randomBytes2(4).toString("hex")}`;
   await docker("run", "--detach", "--rm", "--name", container, "--publish", `127.0.0.1::${port}`, image);
   return { container, host: "127.0.0.1", port: parsePort(await docker("port", container, `${port}/tcp`)) };
 }
@@ -118033,7 +119094,7 @@ async function stopContainer(container) {
 
 // src/stores/valkey.ts
 var import_iovalkey = __toESM(require_built2(), 1);
-function connect(endpoint2) {
+function connect2(endpoint2) {
   const client2 = new import_iovalkey.Valkey({
     host: endpoint2.host,
     port: endpoint2.port,
@@ -118067,7 +119128,7 @@ async function waitForPing(client2, timeoutMs, intervalMs = 500) {
   }
 }
 async function connectValkey(endpoint2, name, timeoutMs) {
-  const client2 = connect(endpoint2);
+  const client2 = connect2(endpoint2);
   try {
     await waitForPing(client2, timeoutMs);
   } catch (error2) {
@@ -118293,12 +119354,12 @@ var STORES = {
   valkey: { name: "valkey", image: "valkey/valkey", tag: "9.2", port: 6379, connect: connectValkey }
 };
 function parseStore(value) {
-  const invalid = (reason) => new Error(`Input store must be a kind or kind:tag, not "${value}"; ${reason}.`);
-  const [name = "", tag, ...rest] = value.trim().split(":");
+  const invalid2 = (reason) => new Error(`Input store must be a kind or kind:tag, not "${value}"; ${reason}.`);
+  const [name = "", tag2, ...rest] = value.trim().split(":");
   const kind = Object.hasOwn(STORES, name) ? STORES[name] : void 0;
-  if (!kind) throw invalid(`the kinds are ${Object.keys(STORES).join(", ")}`);
-  if (tag !== void 0 && (rest.length > 0 || !/^\w[\w.-]{0,127}$/.test(tag))) throw invalid("the tag is not valid");
-  return { kind, image: `${kind.image}:${tag ?? kind.tag}` };
+  if (!kind) throw invalid2(`the kinds are ${Object.keys(STORES).join(", ")}`);
+  if (tag2 !== void 0 && (rest.length > 0 || !/^\w[\w.-]{0,127}$/.test(tag2))) throw invalid2("the tag is not valid");
+  return { kind, image: `${kind.image}:${tag2 ?? kind.tag}` };
 }
 
 // src/summary.ts
@@ -118349,10 +119410,10 @@ function renderSummary(summary2, total) {
 }
 
 // src/tunnels/bore.ts
-import { join as join6 } from "node:path";
+import { join as join7 } from "node:path";
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
-import * as crypto4 from "crypto";
+import * as crypto5 from "crypto";
 import * as fs8 from "fs";
 
 // node_modules/@actions/tool-cache/lib/manifest.js
@@ -118367,7 +119428,7 @@ import * as util3 from "util";
 import { ok as ok2 } from "assert";
 
 // node_modules/@actions/tool-cache/lib/retry-helper.js
-var __awaiter19 = function(thisArg, _arguments, P, generator) {
+var __awaiter21 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -118407,7 +119468,7 @@ var RetryHelper = class {
     }
   }
   execute(action5, isRetryable) {
-    return __awaiter19(this, void 0, void 0, function* () {
+    return __awaiter21(this, void 0, void 0, function* () {
       let attempt = 1;
       while (attempt < this.maxAttempts) {
         try {
@@ -118430,14 +119491,14 @@ var RetryHelper = class {
     return Math.floor(Math.random() * (this.maxSeconds - this.minSeconds + 1)) + this.minSeconds;
   }
   sleep(seconds) {
-    return __awaiter19(this, void 0, void 0, function* () {
+    return __awaiter21(this, void 0, void 0, function* () {
       return new Promise((resolve3) => setTimeout(resolve3, seconds * 1e3));
     });
   }
 };
 
 // node_modules/@actions/tool-cache/lib/tool-cache.js
-var __awaiter20 = function(thisArg, _arguments, P, generator) {
+var __awaiter22 = function(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve3) {
       resolve3(value);
@@ -118475,8 +119536,8 @@ var IS_WINDOWS3 = process.platform === "win32";
 var IS_MAC = process.platform === "darwin";
 var userAgent2 = "actions/tool-cache";
 function downloadTool(url2, dest, auth2, headers) {
-  return __awaiter20(this, void 0, void 0, function* () {
-    dest = dest || path7.join(_getTempDirectory(), crypto4.randomUUID());
+  return __awaiter22(this, void 0, void 0, function* () {
+    dest = dest || path7.join(_getTempDirectory(), crypto5.randomUUID());
     yield mkdirP(path7.dirname(dest));
     debug(`Downloading ${url2}`);
     debug(`Destination ${dest}`);
@@ -118484,7 +119545,7 @@ function downloadTool(url2, dest, auth2, headers) {
     const minSeconds = _getGlobal("TEST_DOWNLOAD_TOOL_RETRY_MIN_SECONDS", 10);
     const maxSeconds = _getGlobal("TEST_DOWNLOAD_TOOL_RETRY_MAX_SECONDS", 20);
     const retryHelper = new RetryHelper(maxAttempts, minSeconds, maxSeconds);
-    return yield retryHelper.execute(() => __awaiter20(this, void 0, void 0, function* () {
+    return yield retryHelper.execute(() => __awaiter22(this, void 0, void 0, function* () {
       return yield downloadToolAttempt(url2, dest || "", auth2, headers);
     }), (err) => {
       if (err instanceof HTTPError && err.httpStatusCode) {
@@ -118497,7 +119558,7 @@ function downloadTool(url2, dest, auth2, headers) {
   });
 }
 function downloadToolAttempt(url2, dest, auth2, headers) {
-  return __awaiter20(this, void 0, void 0, function* () {
+  return __awaiter22(this, void 0, void 0, function* () {
     if (fs8.existsSync(dest)) {
       throw new Error(`Destination file path ${dest} already exists`);
     }
@@ -118539,7 +119600,7 @@ function downloadToolAttempt(url2, dest, auth2, headers) {
   });
 }
 function extractTar(file_1, dest_1) {
-  return __awaiter20(this, arguments, void 0, function* (file, dest, flags = "xz") {
+  return __awaiter22(this, arguments, void 0, function* (file, dest, flags = "xz") {
     if (!file) {
       throw new Error("parameter 'file' is required");
     }
@@ -118582,7 +119643,7 @@ function extractTar(file_1, dest_1) {
   });
 }
 function cacheDir(sourceDir, tool, version3, arch3) {
-  return __awaiter20(this, void 0, void 0, function* () {
+  return __awaiter22(this, void 0, void 0, function* () {
     version3 = semver2.clean(version3) || version3;
     arch3 = arch3 || os8.arch();
     debug(`Caching tool ${tool} ${version3} ${arch3}`);
@@ -118644,16 +119705,16 @@ function findAllVersions(toolName, arch3) {
   return versions;
 }
 function _createExtractFolder(dest) {
-  return __awaiter20(this, void 0, void 0, function* () {
+  return __awaiter22(this, void 0, void 0, function* () {
     if (!dest) {
-      dest = path7.join(_getTempDirectory(), crypto4.randomUUID());
+      dest = path7.join(_getTempDirectory(), crypto5.randomUUID());
     }
     yield mkdirP(dest);
     return dest;
   });
 }
 function _createToolPath(tool, version3, arch3) {
-  return __awaiter20(this, void 0, void 0, function* () {
+  return __awaiter22(this, void 0, void 0, function* () {
     const folderPath = path7.join(_getCacheDirectory(), tool, semver2.clean(version3) || version3, arch3 || "");
     debug(`destination ${folderPath}`);
     const markerPath = `${folderPath}.complete`;
@@ -118774,10 +119835,10 @@ function boreUrl(version3, platform2, arch3) {
 }
 async function installBore() {
   const cached = find("bore", BORE_VERSION);
-  if (cached) return join6(cached, "bore");
+  if (cached) return join7(cached, "bore");
   const archive = await downloadTool(boreUrl(BORE_VERSION, process.platform, process.arch));
   const dir = await cacheDir(await extractTar(archive), "bore", BORE_VERSION);
-  return join6(dir, "bore");
+  return join7(dir, "bore");
 }
 function parseBoreAddress(line) {
   const match = /listening at ([^\s:]+):(\d+)/.exec(line);
@@ -118792,7 +119853,7 @@ async function openBore(localPort, server, timeoutMs) {
 import { execFile as execFile2 } from "node:child_process";
 import { mkdtemp as mkdtemp2 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join7 } from "node:path";
+import { join as join8 } from "node:path";
 import { promisify as promisify3 } from "node:util";
 function parsePinggyAddress(line) {
   const match = /tcp:\/\/([^\s:/]+):(\d+)/.exec(line);
@@ -118823,7 +119884,7 @@ function pinggyArgs(localPort, server, identity) {
   ];
 }
 async function createIdentity() {
-  const identity = join7(await mkdtemp2(join7(tmpdir2(), "bored-ci-ssh-")), "key");
+  const identity = join8(await mkdtemp2(join8(tmpdir2(), "bored-ci-ssh-")), "key");
   await promisify3(execFile2)("ssh-keygen", ["-t", "ed25519", "-N", "", "-q", "-C", "bored-ci", "-f", identity]);
   return identity;
 }
@@ -118839,12 +119900,12 @@ var TUNNELS = {
 };
 function parseTunnel(value) {
   const text = value.trim();
-  const invalid = (reason) => new Error(`Input tunnel must be a kind or kind://server, not "${value}"; ${reason}.`);
+  const invalid2 = (reason) => new Error(`Input tunnel must be a kind or kind://server, not "${value}"; ${reason}.`);
   const [name = "", server, ...rest] = text.split("://");
   const kind = Object.hasOwn(TUNNELS, name) ? TUNNELS[name] : void 0;
-  if (!kind) throw invalid(`the kinds are ${Object.keys(TUNNELS).join(", ")}`);
+  if (!kind) throw invalid2(`the kinds are ${Object.keys(TUNNELS).join(", ")}`);
   if (server === void 0) return { kind, server: kind.server };
-  if (rest.length > 0 || !/^[A-Za-z0-9.-]+$/.test(server)) throw invalid("the server must be a host name");
+  if (rest.length > 0 || !/^[A-Za-z0-9.-]+$/.test(server)) throw invalid2("the server must be a host name");
   return { kind, server };
 }
 
@@ -118858,6 +119919,7 @@ async function main(name) {
   const timeoutSeconds = parseInteger("timeout", getInput("timeout"), 1);
   const store = parseStore(getInput("store"));
   const { kind, server } = parseTunnel(getInput("tunnel"));
+  const auth2 = parseAuth(getInput("auth"));
   if (kind.expiresMinutes !== void 0 && timeoutSeconds >= kind.expiresMinutes * 60) {
     warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`
@@ -118867,6 +119929,8 @@ async function main(name) {
   info(`Found ${tasks.length} task(s).`);
   let container;
   let tunnel2;
+  let gate;
+  let passage;
   const queues = [];
   try {
     container = await startContainer(store.image, store.kind.port);
@@ -118874,13 +119938,25 @@ async function main(name) {
     const queue = await store.kind.connect(container, name, 6e4);
     queues.push(queue);
     await queue.fill(tasks, { batching, retries });
-    tunnel2 = await kind.open(container.port, server, 6e4);
-    queues.push(await store.kind.connect(tunnel2, name, 6e4));
+    const oidc = auth2 === "oidc" && canRequestToken();
+    if (oidc) {
+      gate = await openGate(container, verifier(runClaims(await requestToken("bored-ci"))), { log: info });
+    } else if (auth2 === "oidc") {
+      warning(
+        "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none."
+      );
+    }
+    tunnel2 = await kind.open(gate?.port ?? container.port, server, 6e4);
+    if (oidc) {
+      passage = await openPassage(tunnel2, (challenge) => requestToken(audience(challenge)), { log: info });
+      await passage.check();
+    }
+    queues.push(await store.kind.connect(passage ?? tunnel2, name, 6e4));
     const endpoint2 = `${tunnel2.host}:${tunnel2.port}`;
     info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint2}.`);
     setOutput("endpoint", endpoint2);
     setOutput("tasks", tasks.length);
-    await publishEndpoint(name, store.kind.name, tunnel2);
+    await publishEndpoint(name, store.kind.name, tunnel2, oidc ? "oidc" : "none");
     published = true;
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1e3, log: info });
     const summary2 = await queue.summary();
@@ -118891,7 +119967,9 @@ async function main(name) {
     } else setFailed(outcome.message);
   } finally {
     queues.forEach((queue) => queue.close());
+    passage?.close();
     tunnel2?.stop();
+    gate?.close();
     if (container) await stopContainer(container).catch((error2) => warning(message(error2)));
   }
 }

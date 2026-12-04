@@ -1,0 +1,168 @@
+import { once } from 'node:events';
+import { connect, createServer, type AddressInfo, type Server } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Endpoint } from '../src/client.js';
+import { openGate, openPassage, type Gate, type Passage } from '../src/gate.js';
+import { connectValkey } from '../src/stores/valkey.js';
+import { endpoint, fixed, prefix } from './valkey.js';
+
+const closers: (() => void)[] = [];
+afterEach(() => closers.splice(0).forEach((close) => close()));
+
+function track<T extends Gate | Passage>(opened: T): T {
+  closers.push(() => opened.close());
+  return opened;
+}
+
+const local = (port: number): Endpoint => ({ host: '127.0.0.1', port });
+
+// Accepts only the answer derived from its own challenge, as a token issued for that challenge is.
+async function gate(lines: string[] = [], timeoutMs = 2_000, target: Endpoint = endpoint): Promise<Gate> {
+  return track(
+    await openGate(
+      target,
+      async (answer, challenge) => {
+        if (answer !== `answer-${challenge}`) throw new Error('Wrong answer.');
+      },
+      { timeoutMs, log: (line) => lines.push(line) },
+    ),
+  );
+}
+
+async function passage(remote: Endpoint, answer = (challenge: string) => `answer-${challenge}`, lines: string[] = []) {
+  return track(
+    await openPassage(remote, async (challenge) => answer(challenge), {
+      timeoutMs: 2_000,
+      log: (line) => lines.push(line),
+    }),
+  );
+}
+
+// Sends raw bytes to the gate and returns everything it sends back before closing.
+async function raw(port: number, send?: string): Promise<string> {
+  const socket = connect(port, '127.0.0.1');
+  let received = '';
+  socket.on('data', (chunk: Buffer) => (received += chunk.toString()));
+  if (send !== undefined) socket.write(send);
+  await once(socket, 'close');
+  return received;
+}
+
+// A server that greets each connection with the given lines, to stand in for something that is not a gate.
+async function impostor(lines: string): Promise<Server> {
+  const server = createServer((socket) => socket.end(lines));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  closers.push(() => server.close());
+  return server;
+}
+
+describe('openGate and openPassage', () => {
+  it('carry the store protocol once the answer checks out', async () => {
+    const opened = await gate();
+    const through = await passage(local(opened.port));
+    await through.check();
+    const queue = await connectValkey(through, prefix(), 5_000);
+    try {
+      await queue.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
+      const id = await queue.register({ job: 'worker', runner: 'runner-1' }, 30);
+      expect(await queue.take(id, fixed(2))).toEqual(['a', 'b']);
+    } finally {
+      queue.close();
+    }
+  });
+
+  it('refuse a wrong answer and say why', async () => {
+    const gateLines: string[] = [];
+    const passageLines: string[] = [];
+    const opened = await gate(gateLines);
+    const through = await passage(local(opened.port), () => 'guess', passageLines);
+    await expect(through.check()).rejects.toThrow('The coordinator refused the connection: Wrong answer.');
+    expect(gateLines).toEqual(['Refused a connection: Wrong answer.']);
+
+    // A client of the passage is cut off rather than left waiting.
+    await raw(through.port);
+    expect(passageLines).toEqual(['The coordinator refused the connection: Wrong answer.']);
+  });
+
+  it('refuse a client that speaks the store protocol without answering', async () => {
+    const opened = await gate();
+    const received = await raw(opened.port, '*1\r\n$4\r\nPING\r\n');
+    expect(received).toMatch(/^bored-ci-gate 1 [0-9a-f]{32}\nrefused Wrong answer\.\n$/);
+  });
+
+  it('refuse a client that does not answer in time or sends too much', async () => {
+    const opened = await gate([], 50);
+    expect(await raw(opened.port)).toMatch(/refused The handshake took longer than 0.05 second\(s\)\.\n$/);
+    expect(await raw(opened.port, 'x'.repeat(20_000))).toMatch(/refused The handshake line is too long\.\n$/);
+  });
+
+  it('refuse when the store cannot be reached', async () => {
+    const closed = await impostor('');
+    const port = (closed.address() as AddressInfo).port;
+    closed.close();
+    const opened = await gate([], 2_000, local(port));
+    const through = await passage(local(opened.port));
+    await expect(through.check()).rejects.toThrow(
+      /^The coordinator refused the connection: Could not reach the store: .+\.$/,
+    );
+  });
+
+  it('fail against something that is not a gate', async () => {
+    const other = await impostor('hello\n');
+    await expect((await passage(local((other.address() as AddressInfo).port))).check()).rejects.toThrow(
+      'The queue did not greet this worker as a bored-ci gate does.',
+    );
+    const odd = await impostor('bored-ci-gate 1 abc\nmaybe\n');
+    await expect((await passage(local((odd.address() as AddressInfo).port))).check()).rejects.toThrow(
+      'The coordinator replied with "maybe" to the handshake.',
+    );
+    const silent = await impostor('');
+    await expect((await passage(local((silent.address() as AddressInfo).port))).check()).rejects.toThrow(
+      'The connection closed during the handshake.',
+    );
+  });
+
+  it('pass on bytes that arrive together with the handshake', async () => {
+    const opened = await gate();
+    const socket = connect(opened.port, '127.0.0.1');
+    let received = '';
+    socket.on('data', (chunk: Buffer) => (received += chunk.toString()));
+    await once(socket, 'data');
+    const challenge = received.trim().split(' ')[2];
+    socket.write(`answer-${challenge}\n*1\r\n$4\r\nPING\r\n`);
+    await vi.waitFor(() => expect(received).toMatch(/\nok\n\+PONG\r\n$/));
+    socket.destroy();
+
+    const early = await impostor('bored-ci-gate 1 abc\nok\n+early\r\n');
+    const through = await passage(local((early.address() as AddressInfo).port));
+    expect(await raw(through.port)).toBe('+early\r\n');
+  });
+
+  it('fail when the gate closes before replying', async () => {
+    const closing = await impostor('bored-ci-gate 1 abc\n');
+    await expect((await passage(local((closing.address() as AddressInfo).port))).check()).rejects.toThrow(
+      'The connection closed during the handshake.',
+    );
+  });
+
+  it('work without options', async () => {
+    const opened = track(
+      await openGate(endpoint, async (answer) => {
+        if (answer === 'no') throw new Error('No.');
+      }),
+    );
+    await track(await openPassage(local(opened.port), async () => 'yes')).check();
+    expect(await raw(opened.port, 'no\n')).toMatch(/refused No\.\n$/);
+    const refused = track(await openPassage(local(opened.port), async () => 'no'));
+    expect(await raw(refused.port)).toBe('');
+  });
+
+  it('close open connections when closed', async () => {
+    const opened = await gate();
+    const socket = connect(opened.port, '127.0.0.1');
+    await once(socket, 'data');
+    opened.close();
+    await once(socket, 'close');
+  });
+});

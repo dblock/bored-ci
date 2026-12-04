@@ -2,7 +2,9 @@ import * as core from '@actions/core';
 import { message } from '../client.js';
 import { runTasks } from '../commands.js';
 import { coordinatorDone, discoverEndpoint } from '../endpoint.js';
+import { openPassage, type Passage } from '../gate.js';
 import { parseInteger, parseName } from '../inputs.js';
+import { audience, requestToken } from '../oidc.js';
 import { findStore } from '../stores/index.js';
 import { work } from '../worker.js';
 
@@ -15,10 +17,17 @@ async function main(): Promise<void> {
   if (await coordinatorDone(name)) return nothingLeft();
   const store = findStore(endpoint.store);
   core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
+  let passage: Passage | undefined;
   let queue;
   try {
-    queue = await store.connect(endpoint, name, 60_000);
+    if (endpoint.auth === 'oidc') {
+      passage = await openPassage(endpoint, (challenge) => requestToken(audience(challenge)), { log: core.info });
+      // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
+      await passage.check();
+    }
+    queue = await store.connect(passage ?? endpoint, name, 60_000);
   } catch (error) {
+    passage?.close();
     // The coordinator may have finished while this worker was connecting.
     if (await coordinatorDone(name)) return nothingLeft();
     throw error;
@@ -47,6 +56,7 @@ async function main(): Promise<void> {
     throw error;
   } finally {
     queue.close();
+    passage?.close();
   }
 }
 

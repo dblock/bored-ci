@@ -17,7 +17,7 @@ Workers need no input of their own: the coordinator publishes the kind of store 
 
 ## Security
 
-Valkey runs without a password, so anyone who learns the tunnel's address can read and change the queue while the run lasts. Do not run untrusted code or keep secrets in it.
+Valkey runs without a password behind the coordinator's gate, which lets a connection through only when it proves that it comes from a job in the same run; see [Security](../security.md). Without the `id-token: write` permission there is no gate, and anyone who learns the tunnel's address can read and change the queue while the run lasts. Do not run untrusted code or keep secrets in it.
 
 ## Keys
 

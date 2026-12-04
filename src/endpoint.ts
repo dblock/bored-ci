@@ -20,18 +20,27 @@ export function doneArtifactName(name: string, attempt = process.env.GITHUB_RUN_
 // The coordinator failed before workers could connect, so waiting longer will not help.
 export class CoordinatorFailedError extends Error {}
 
-// Where workers find the queue: the kind of store, by name, and its public address.
+// How workers prove that they belong to the run: with OIDC tokens through the coordinator's gate, or not at all.
+export type Auth = 'oidc' | 'none';
+
+// Where workers find the queue: the kind of store, by name, its public address, and how to get through to it.
 export interface Published extends Endpoint {
   store: string;
+  auth: Auth;
 }
 
 export function parseEndpoint(text: string): Published {
   const value = JSON.parse(text) as Partial<Published> & { error?: unknown };
   if (typeof value.error === 'string') throw new CoordinatorFailedError(`The coordinator failed: ${value.error}`);
-  if (typeof value.store !== 'string' || typeof value.host !== 'string' || typeof value.port !== 'number') {
+  if (
+    typeof value.store !== 'string' ||
+    typeof value.host !== 'string' ||
+    typeof value.port !== 'number' ||
+    (value.auth !== 'oidc' && value.auth !== 'none')
+  ) {
     throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   }
-  return { store: value.store, host: value.host, port: value.port };
+  return { store: value.store, host: value.host, port: value.port, auth: value.auth };
 }
 
 async function upload(artifact: string, content: object, artifacts: ArtifactClient): Promise<void> {
@@ -44,9 +53,10 @@ export async function publishEndpoint(
   name: string,
   store: string,
   endpoint: Endpoint,
+  auth: Auth,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(artifactName(name), { store, host: endpoint.host, port: endpoint.port }, artifacts);
+  await upload(artifactName(name), { store, host: endpoint.host, port: endpoint.port, auth }, artifacts);
 }
 
 // Tells waiting workers that the coordinator failed, so that they fail at once with its error.

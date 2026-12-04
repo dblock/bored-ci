@@ -3,6 +3,10 @@
 The coordinator lists test files, and each worker runs a batch of them with `pytest`:
 
 ```yaml
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   coordinator:
     runs-on: ubuntu-latest

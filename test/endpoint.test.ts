@@ -71,13 +71,13 @@ describe('publishDone and coordinatorDone', () => {
 describe('publishEndpoint and discoverEndpoint', () => {
   it('pass the store and address from the coordinator to workers for a day', async () => {
     const artifacts = new MemoryArtifacts();
-    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, artifacts.client());
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
     expect([...artifacts.artifacts.keys()]).toEqual(['queue-endpoint-1']);
     expect(artifacts.retention).toEqual([1]);
 
     const lines: string[] = [];
     const endpoint = await discoverEndpoint('queue', 1_000, 10, (line) => lines.push(line), artifacts.client());
-    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234 });
+    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc' });
     expect(lines).toEqual(['Waiting for the coordinator to publish queue-endpoint-1.']);
   });
 
@@ -87,8 +87,8 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const lines: string[] = [];
     const discovered = discoverEndpoint('queue', 5_000, 10, (line) => lines.push(line), artifacts.client());
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, artifacts.client());
-    await expect(discovered).resolves.toEqual({ store: 'valkey', host: 'bore.pub', port: 41234 });
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
+    await expect(discovered).resolves.toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc' });
     expect(lines).toEqual([
       'Waiting for the coordinator to publish queue-endpoint-1.',
       'Could not read queue-endpoint-1: The artifact service is unavailable.',

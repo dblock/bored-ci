@@ -3,6 +3,10 @@
 The coordinator lists the packages that have tests, and each worker runs a batch of them with `go test`:
 
 ```yaml
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   coordinator:
     runs-on: ubuntu-latest
