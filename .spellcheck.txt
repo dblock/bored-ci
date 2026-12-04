@@ -5,6 +5,7 @@ inflight
 Lifecycle
 Pinggy
 Pinggy's
+pytest
 rubygems
 tinybench
 Valkey
