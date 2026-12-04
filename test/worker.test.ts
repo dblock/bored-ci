@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { work } from '../src/worker.js';
-import { queue } from './valkey.js';
+import { fixed, queue } from './valkey.js';
 
 const options = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
 
@@ -8,7 +8,7 @@ describe('work', () => {
   it('shares the queue between workers until every task is done', async () => {
     const q = queue();
     const tasks = Array.from({ length: 20 }, (_, i) => `spec/${i}_spec.rb`);
-    await q.fill(tasks, { batchSize: 3, retries: 0 });
+    await q.fill(tasks, { batching: fixed(3), retries: 0 });
     const batches: string[][] = [];
     const run = async (batch: string[]) => {
       batches.push(batch);
@@ -26,7 +26,7 @@ describe('work', () => {
 
   it('reports the tasks that failed on this worker', async () => {
     const q = queue();
-    await q.fill(['pass', 'fail'], { batchSize: 1, retries: 0 });
+    await q.fill(['pass', 'fail'], { batching: fixed(1), retries: 0 });
     const result = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'runner' },
@@ -39,7 +39,7 @@ describe('work', () => {
 
   it('does not fail for a task that passes when retried', async () => {
     const q = queue();
-    await q.fill(['flaky'], { batchSize: 1, retries: 1 });
+    await q.fill(['flaky'], { batching: fixed(1), retries: 1 });
     let attempts = 0;
     const result = await work(q, {
       ...options,
@@ -53,9 +53,9 @@ describe('work', () => {
 
   it('waits for tasks that are still running elsewhere, and runs them if they come back', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
-    await q.take(lost, 1);
+    await q.take(lost, fixed(1));
     const running = work(q, { ...options, info: { job: 'worker', runner: 'alive' }, run: async () => true });
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(await q.requeueLost()).toEqual([lost]);
@@ -65,7 +65,7 @@ describe('work', () => {
 
   it('sends heartbeats while running a batch', async () => {
     const q = queue();
-    await q.fill(['slow'], { batchSize: 1, retries: 0 });
+    await q.fill(['slow'], { batching: fixed(1), retries: 0 });
     const result = await work(q, {
       ...options,
       heartbeatSeconds: 1,
@@ -81,7 +81,7 @@ describe('work', () => {
 
   it('logs heartbeats that fail and goes on working', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lines: string[] = [];
     const failing = Object.create(q) as typeof q;
     failing.heartbeat = async () => {

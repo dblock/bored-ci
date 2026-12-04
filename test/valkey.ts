@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll } from 'vitest';
+import type { Batching } from '../src/queue.js';
 import { connect, ValkeyQueue } from '../src/stores/valkey.js';
 
 // Tests share one Valkey server, from VALKEY_PORT (default 6379), and isolate themselves with a unique key prefix.
@@ -20,3 +21,8 @@ export function queue(name = prefix()): ValkeyQueue {
 afterAll(() => {
   queues.forEach((created) => created.close());
 });
+
+// Batches of a fixed size, which most tests use so that each batch is predictable.
+export function fixed(size: number): Batching {
+  return { kind: 'fixed', size };
+}

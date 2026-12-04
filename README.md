@@ -54,16 +54,16 @@ The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The q
 
 ### Coordinator
 
-| Input        | Default    | Description                                                                                                                                                            |
-| ------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`       |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                                            |
-| `workers`    |            | The number of worker jobs to wait for, so that the coordinator fails at once when every worker is lost with tasks left; see [Failures](docs/failures.md#lost-workers). |
-| `batch-size` | `4`        | The most tasks a worker takes and runs at once.                                                                                                                        |
-| `retries`    | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                                                |
-| `timeout`    | `1800`     | How long to wait for every worker to finish, in seconds.                                                                                                               |
-| `name`       | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                                                       |
-| `store`      | `valkey`   | The store that holds the queue, [`valkey`](docs/stores/valkey.md), optionally with a tag of its image, such as `valkey:8.1`.                                           |
-| `tunnel`     | `pinggy`   | How to expose the queue: [`pinggy`](docs/tunnels/pinggy.md) or [`bore`](docs/tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.            |
+| Input     | Default    | Description                                                                                                                                                                                                                                                           |
+| --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`    |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                                                                                                                                           |
+| `workers` |            | The number of worker jobs to wait for, so that the coordinator fails at once when every worker is lost with tasks left; see [Failures](docs/failures.md#lost-workers).                                                                                                |
+| `batch`   | `auto`     | How many tasks a worker takes and runs at once: `auto` for batches that shrink as the queue empties, from at most 10 tasks down to one, so workers finish close together; `auto` with another largest batch, such as `auto:20`; or a number for batches of that size. |
+| `retries` | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                                                                                                                                               |
+| `timeout` | `1800`     | How long to wait for every worker to finish, in seconds.                                                                                                                                                                                                              |
+| `name`    | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                                                                                                                                                      |
+| `store`   | `valkey`   | The store that holds the queue, [`valkey`](docs/stores/valkey.md), optionally with a tag of its image, such as `valkey:8.1`.                                                                                                                                          |
+| `tunnel`  | `pinggy`   | How to expose the queue: [`pinggy`](docs/tunnels/pinggy.md) or [`bore`](docs/tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.                                                                                                           |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 

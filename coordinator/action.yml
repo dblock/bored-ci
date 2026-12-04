@@ -11,9 +11,9 @@ inputs:
   workers:
     description: The number of worker jobs to wait for, so that the coordinator fails at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
     required: false
-  batch-size:
-    description: The most tasks a worker takes and runs at once.
-    default: '4'
+  batch:
+    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, auto with another largest batch, such as auto:20, or a number for batches of that size.
+    default: auto
   retries:
     description: How many times to retry a failed task, possibly on another worker.
     default: '0'

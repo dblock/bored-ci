@@ -4,7 +4,7 @@ bored-ci keeps failed tests apart from an incomplete run. A worker job fails whe
 
 ## Failed Tests
 
-A worker runs each batch with the `run` command and reports the whole batch as passed or failed from the command's exit status, since bored-ci cannot tell which of the tasks in it failed. With `retries` at `0`, every task in a failed batch fails.
+A worker runs each batch with the `run` command and reports the whole batch as passed or failed from the command's exit status, since bored-ci cannot tell which of the tasks in it failed. With `retries` at `0`, every task in a failed batch fails. Larger batches mark more tasks as failed for one failing test; the default `batch: auto` takes at most 10 tasks, and fewer near the end of the run.
 
 With `retries` above `0`, each task of a failed batch is retried on its own, possibly on another worker, before any task not yet run. A task that then passes is flaky, and one that fails every retry fails. So `retries: 1` also finds which task in a failed batch failed, at the cost of marking the others in that batch as flaky.
 

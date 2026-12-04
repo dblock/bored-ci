@@ -28,6 +28,6 @@ jobs:
           run: bundle exec rspec
 ```
 
-The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise `batch-size` when loading takes long compared with running a spec file. `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
+The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a spec file. `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
 
 The [`Test` workflow](../../.github/workflows/test.yml) runs the specs in [`demo`](../../demo) this way.

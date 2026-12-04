@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prefix, queue } from './valkey.js';
+import { fixed, prefix, queue } from './valkey.js';
 
 const info = { job: 'worker', runner: 'runner-1' };
 
@@ -10,55 +10,88 @@ describe('ValkeyQueue', () => {
 
   it('stores options and replaces a previous queue', async () => {
     const q = queue();
-    await q.fill(['a', 'b'], { batchSize: 2, retries: 0 });
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
     const id = await q.register(info, 30);
-    await q.fill(['c'], { batchSize: 3, retries: 1 });
-    expect(await q.options()).toEqual({ batchSize: 3, retries: 1 });
-    expect(await q.take(id, 3)).toEqual(['c']);
+    await q.fill(['c'], { batching: fixed(3), retries: 1 });
+    expect(await q.options()).toEqual({ batching: fixed(3), retries: 1 });
+    expect(await q.take(id, fixed(3))).toEqual(['c']);
     expect((await q.summary()).workers).toEqual([]);
   });
 
   it('hands out tasks in batches, in order, until the queue is empty', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c', 'd', 'e'], { batchSize: 2, retries: 0 });
+    await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 0 });
     const id = await q.register(info, 30);
-    expect(await q.take(id, 2)).toEqual(['a', 'b']);
-    expect(await q.take(id, 2)).toEqual(['c', 'd']);
-    expect(await q.take(id, 2)).toEqual(['e']);
-    expect(await q.take(id, 2)).toEqual([]);
+    expect(await q.take(id, fixed(2))).toEqual(['a', 'b']);
+    expect(await q.take(id, fixed(2))).toEqual(['c', 'd']);
+    expect(await q.take(id, fixed(2))).toEqual(['e']);
+    expect(await q.take(id, fixed(2))).toEqual([]);
   });
 
   it('counts completed tasks and reports progress', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c'], { batchSize: 2, retries: 0 });
+    await q.fill(['a', 'b', 'c'], { batching: fixed(2), retries: 0 });
     const id = await q.register(info, 30);
-    await q.complete(id, await q.take(id, 2), true, 0);
+    await q.complete(id, await q.take(id, fixed(2)), true, 0);
     expect(await q.progress()).toEqual({ total: 3, completed: 2, done: 0, registered: 1 });
     expect(await q.drained()).toBe(false);
-    await q.complete(id, await q.take(id, 2), false, 0);
+    await q.complete(id, await q.take(id, fixed(2)), false, 0);
     expect(await q.drained()).toBe(true);
     expect(await q.finish(id)).toEqual(['c']);
     expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1, registered: 1 });
   });
 
+  it('stores auto batching with its largest batch', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: { kind: 'auto', max: 7 }, retries: 2 });
+    expect(await q.options()).toEqual({ batching: { kind: 'auto', max: 7 }, retries: 2 });
+  });
+
+  it('shrinks auto batches as the queue empties, leaving each active worker about two more', async () => {
+    const q = queue();
+    const tasks = Array.from({ length: 40 }, (_, index) => `t${index}`);
+    const batching = { kind: 'auto', max: 10 } as const;
+    await q.fill(tasks, { batching, retries: 0 });
+    const id = await q.register(info, 30);
+    await q.register({ job: 'worker', runner: 'runner-2' }, 30);
+    const sizes: number[] = [];
+    for (let batch = await q.take(id, batching); batch.length > 0; batch = await q.take(id, batching)) {
+      sizes.push(batch.length);
+    }
+    expect(sizes).toEqual([10, 8, 6, 4, 3, 3, 2, 1, 1, 1, 1]);
+  });
+
+  it('sizes auto batches by the workers still running, and by one worker when none are', async () => {
+    const q = queue();
+    const tasks = Array.from({ length: 20 }, (_, index) => `t${index}`);
+    const batching = { kind: 'auto', max: 50 } as const;
+    await q.fill(tasks, { batching, retries: 0 });
+    expect(await q.take('unregistered', batching)).toHaveLength(10);
+    const first = await q.register(info, 30);
+    const second = await q.register({ job: 'worker', runner: 'runner-2' }, 30);
+    expect(await q.take(first, batching)).toHaveLength(3);
+    await q.finish(second);
+    expect(await q.take(first, batching)).toHaveLength(4);
+  });
+
   it('is drained at once when there are no tasks', async () => {
     const q = queue();
-    await q.fill([], { batchSize: 4, retries: 0 });
+    await q.fill([], { batching: fixed(4), retries: 0 });
     expect(await q.drained()).toBe(true);
   });
 
   it('retries each task of a failed batch on its own, ahead of the queue, and marks tasks that then pass flaky', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c'], { batchSize: 2, retries: 1 });
+    await q.fill(['a', 'b', 'c'], { batching: fixed(2), retries: 1 });
     const first = await q.register(info, 30);
     const second = await q.register({ job: 'worker', runner: 'runner-2' }, 30);
-    await q.complete(first, await q.take(first, 2), false, 1);
+    await q.complete(first, await q.take(first, fixed(2)), false, 1);
     expect(await q.drained()).toBe(false);
-    expect(await q.take(second, 2)).toEqual(['a']);
+    expect(await q.take(second, fixed(2))).toEqual(['a']);
     await q.complete(second, ['a'], true, 1);
-    expect(await q.take(second, 2)).toEqual(['b']);
+    expect(await q.take(second, fixed(2))).toEqual(['b']);
     await q.complete(second, ['b'], false, 1);
-    expect(await q.take(second, 2)).toEqual(['c']);
+    expect(await q.take(second, fixed(2))).toEqual(['c']);
     await q.complete(second, ['c'], true, 1);
     expect(await q.drained()).toBe(true);
     // The first worker's failures were retried: a passed elsewhere, so only b counts against both workers.
@@ -69,11 +102,11 @@ describe('ValkeyQueue', () => {
 
   it('records each worker and its status', async () => {
     const q = queue();
-    await q.fill(['a', 'b'], { batchSize: 1, retries: 0 });
+    await q.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
     const passing = await q.register(info, 30);
     const failing = await q.register({ job: 'worker', runner: 'runner-2' }, 30);
-    await q.complete(passing, await q.take(passing, 1), true, 0);
-    await q.complete(failing, await q.take(failing, 1), false, 0);
+    await q.complete(passing, await q.take(passing, fixed(1)), true, 0);
+    await q.complete(failing, await q.take(failing, fixed(1)), false, 0);
     await q.finish(passing);
     await q.finish(failing);
     const { workers } = await q.summary();
@@ -86,37 +119,37 @@ describe('ValkeyQueue', () => {
 
   it('puts the tasks of a worker whose heartbeat expired back at the front of the queue', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c'], { batchSize: 2, retries: 0 });
+    await q.fill(['a', 'b', 'c'], { batching: fixed(2), retries: 0 });
     const lost = await q.register(info, 1);
     const alive = await q.register(info, 30);
-    expect(await q.take(lost, 2)).toEqual(['a', 'b']);
+    expect(await q.take(lost, fixed(2))).toEqual(['a', 'b']);
     expect(await q.requeueLost()).toEqual([]);
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(await q.requeueLost()).toEqual([lost]);
     expect(await q.requeueLost()).toEqual([]);
-    expect(await q.take(alive, 3)).toEqual(['a', 'b', 'c']);
+    expect(await q.take(alive, fixed(3))).toEqual(['a', 'b', 'c']);
     expect(await q.progress()).toMatchObject({ done: 1 });
     expect((await q.summary()).workers.find((worker) => worker.id === lost)?.status).toBe('lost');
   });
 
   it('ignores a late result from a lost worker whose tasks were put back', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register(info, 1);
     const alive = await q.register(info, 30);
-    await q.take(lost, 1);
+    await q.take(lost, fixed(1));
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     await q.requeueLost();
     await q.complete(lost, ['a'], false, 0);
     expect(await q.progress()).toMatchObject({ completed: 0 });
-    await q.complete(alive, await q.take(alive, 1), true, 0);
+    await q.complete(alive, await q.take(alive, fixed(1)), true, 0);
     expect(await q.progress()).toMatchObject({ completed: 1 });
     expect((await q.summary()).results).toEqual({ a: 'passed' });
   });
 
   it('keeps a worker alive while it sends heartbeats', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const id = await q.register(info, 1);
     await new Promise((resolve) => setTimeout(resolve, 600));
     await q.heartbeat(id, 1);
@@ -127,7 +160,7 @@ describe('ValkeyQueue', () => {
   it('wakes a waiting coordinator when a worker finishes', async () => {
     const name = prefix();
     const q = queue(name);
-    await q.fill([], { batchSize: 1, retries: 0 });
+    await q.fill([], { batching: fixed(1), retries: 0 });
     const id = await q.register(info, 30);
     const waiting = q.waitForSignal(5);
     await q.finish(id);

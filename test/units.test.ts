@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
-import { parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
+import { parseBatch, parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -28,6 +28,22 @@ describe('parseOptionalInteger', () => {
     expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
       'Input workers must be a whole number of at least 1, not "0".',
     );
+  });
+});
+
+describe('parseBatch', () => {
+  it('parses auto, auto with its largest batch, and fixed sizes', () => {
+    expect(parseBatch(' auto ')).toEqual({ kind: 'auto', max: 10 });
+    expect(parseBatch('auto:20')).toEqual({ kind: 'auto', max: 20 });
+    expect(parseBatch('4')).toEqual({ kind: 'fixed', size: 4 });
+  });
+
+  it('rejects anything else', () => {
+    for (const value of ['', '0', 'auto:0', 'auto:', 'time:30', '-1', '2.5']) {
+      expect(() => parseBatch(value)).toThrow(
+        `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+      );
+    }
   });
 });
 

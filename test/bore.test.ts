@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectValkey } from '../src/stores/valkey.js';
 import { installBore, openBore } from '../src/tunnels/bore.js';
-import { endpoint, prefix } from './valkey.js';
+import { endpoint, fixed, prefix } from './valkey.js';
 
 // Downloads the real bore release into a temporary tool cache and runs a bore server on this machine, so the tunnel
 // carries queue traffic end to end without depending on bore.pub.
@@ -56,7 +56,7 @@ describe('openBore', () => {
       expect(tunnel.port).toBeGreaterThanOrEqual(41000);
       const queue = await connectValkey(tunnel, prefix(), 30_000);
       try {
-        await queue.fill(['a', 'b'], { batchSize: 1, retries: 0 });
+        await queue.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
         expect(await queue.progress()).toEqual({ total: 2, completed: 0, done: 0, registered: 0 });
       } finally {
         queue.close();

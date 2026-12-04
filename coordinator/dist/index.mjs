@@ -117967,6 +117967,9 @@ async function publishDone(name, artifacts = new DefaultArtifactClient()) {
   await upload(doneArtifactName(name), { done: true }, artifacts);
 }
 
+// src/queue.ts
+var AUTO_BATCH_MAX = 10;
+
 // src/inputs.ts
 function parseInteger(name, value, min) {
   const trimmed = value.trim();
@@ -117977,6 +117980,19 @@ function parseInteger(name, value, min) {
 }
 function parseOptionalInteger(name, value, min) {
   return value.trim() === "" ? void 0 : parseInteger(name, value, min);
+}
+function parseBatch(value) {
+  const trimmed = value.trim();
+  const auto = /^auto(?::(\d+))?$/.exec(trimmed);
+  if (auto) {
+    const max = auto[1] === void 0 ? AUTO_BATCH_MAX : Number(auto[1]);
+    if (max >= 1) return { kind: "auto", max };
+  } else if (/^\d+$/.test(trimmed) && Number(trimmed) >= 1) {
+    return { kind: "fixed", size: Number(trimmed) };
+  }
+  throw new Error(
+    `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`
+  );
 }
 function parseName(value) {
   const trimmed = value.trim();
@@ -118066,7 +118082,12 @@ if task then
   redis.call('RPUSH', KEYS[3], task)
   return {task}
 end
-local tasks = redis.call('LPOP', KEYS[2], tonumber(ARGV[1]))
+local size = tonumber(ARGV[2])
+if ARGV[1] == 'auto' then
+  local active = math.max(redis.call('SCARD', KEYS[4]) - redis.call('SCARD', KEYS[5]), 1)
+  size = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+end
+local tasks = redis.call('LPOP', KEYS[2], size)
 if not tasks then
   return {}
 end
@@ -118139,13 +118160,16 @@ var ValkeyQueue = class {
     if (tasks.length > 0) multi.rpush(this.key("queue"), ...tasks);
     multi.set(this.key("total"), tasks.length);
     multi.set(this.key("completed"), 0);
-    multi.hset(this.key("options"), "batch-size", options.batchSize, "retries", options.retries);
+    const { batching, retries } = options;
+    const size = batching.kind === "auto" ? batching.max : batching.size;
+    multi.hset(this.key("options"), "batching", batching.kind, "batch", size, "retries", retries);
     await multi.exec();
   }
   async options() {
-    const [batchSize, retries] = await this.client.hmget(this.key("options"), "batch-size", "retries");
-    if (batchSize === null || retries === null) throw new Error("The queue has not been filled.");
-    return { batchSize: Number(batchSize), retries: Number(retries) };
+    const [kind, size, retries] = await this.client.hmget(this.key("options"), "batching", "batch", "retries");
+    if (kind === null || size === null || retries === null) throw new Error("The queue has not been filled.");
+    const batching = kind === "auto" ? { kind: "auto", max: Number(size) } : { kind: "fixed", size: Number(size) };
+    return { batching, retries: Number(retries) };
   }
   // Registers a worker and starts its heartbeat, returning its id.
   async register(info2, heartbeatSeconds) {
@@ -118156,14 +118180,17 @@ var ValkeyQueue = class {
   async heartbeat(id, heartbeatSeconds) {
     await this.client.set(this.key("heartbeat", id), 1, "EX", heartbeatSeconds);
   }
-  async take(id, batchSize) {
+  async take(id, batching) {
     return await this.client.eval(
       TAKE,
-      3,
+      5,
       this.key("retry"),
       this.key("queue"),
       this.key("inflight", id),
-      batchSize
+      this.key("workers"),
+      this.key("done"),
+      batching.kind,
+      batching.kind === "auto" ? batching.max : batching.size
     );
   }
   async complete(id, tasks, passed, retries) {
@@ -118826,7 +118853,7 @@ var published = false;
 async function main(name) {
   const list = getInput("list", { required: true });
   const workers = parseOptionalInteger("workers", getInput("workers"), 1);
-  const batchSize = parseInteger("batch-size", getInput("batch-size"), 1);
+  const batching = parseBatch(getInput("batch"));
   const retries = parseInteger("retries", getInput("retries"), 0);
   const timeoutSeconds = parseInteger("timeout", getInput("timeout"), 1);
   const store = parseStore(getInput("store"));
@@ -118846,7 +118873,7 @@ async function main(name) {
     info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 6e4);
     queues.push(queue);
-    await queue.fill(tasks, { batchSize, retries });
+    await queue.fill(tasks, { batching, retries });
     tunnel2 = await kind.open(container.port, server, 6e4);
     queues.push(await store.kind.connect(tunnel2, name, 6e4));
     const endpoint2 = `${tunnel2.host}:${tunnel2.port}`;
