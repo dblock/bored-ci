@@ -1,0 +1,73 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit Tests (Node ${{ matrix.entry.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { node: '24' }
+          - { node: '26' }
+    services:
+      valkey:
+        image: valkey/valkey:9.2
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.entry.node }}
+          cache: npm
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run Tests
+        run: npm test
+
+  coordinator:
+    name: Coordinator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          list: cd demo && find spec -name '*_spec.rb' | sort
+          workers: 3
+          batch-size: 2
+          retries: 1
+          timeout-minutes: 15
+
+  worker:
+    name: Worker ${{ matrix.entry.worker }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { worker: 1 }
+          - { worker: 2 }
+          - { worker: 3 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: demo
+      - name: Work
+        uses: ./worker
+        with:
+          run: cd demo && bundle exec rspec

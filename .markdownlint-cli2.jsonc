@@ -1,0 +1,8 @@
+{
+  "config": {
+    // Paragraphs stay on one line, and tables are as wide as their content.
+    "MD013": false,
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["node_modules", "coverage", "demo/vendor"],
+}

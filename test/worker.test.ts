@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { work } from '../src/worker.js';
+import { queue } from './valkey.js';
+
+const options = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
+
+describe('work', () => {
+  it('shares the queue between workers until every task is done', async () => {
+    const q = queue();
+    const tasks = Array.from({ length: 20 }, (_, i) => `spec/${i}_spec.rb`);
+    await q.fill(tasks, { batchSize: 3, retries: 0 });
+    const batches: string[][] = [];
+    const run = async (batch: string[]) => {
+      batches.push(batch);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return true;
+    };
+    const results = await Promise.all(
+      [1, 2, 3].map((n) => work(q, { ...options, info: { job: 'worker', runner: `runner-${n}` }, run })),
+    );
+    expect(results.flatMap((result) => result.tasks).sort()).toEqual([...tasks].sort());
+    expect(results.every((result) => result.failed.length === 0)).toBe(true);
+    expect(Math.max(...batches.map((batch) => batch.length))).toBe(3);
+    expect(await q.progress()).toEqual({ total: 20, completed: 20, done: 3 });
+  });
+
+  it('reports the tasks that failed on this worker', async () => {
+    const q = queue();
+    await q.fill(['pass', 'fail'], { batchSize: 1, retries: 0 });
+    const result = await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner' },
+      run: async (batch) => batch[0] === 'pass',
+    });
+    expect(result.tasks).toEqual(['pass', 'fail']);
+    expect(result.failed).toEqual(['fail']);
+    expect((await q.summary()).workers[0]?.status).toBe('failed');
+  });
+
+  it('does not fail for a task that passes when retried', async () => {
+    const q = queue();
+    await q.fill(['flaky'], { batchSize: 1, retries: 1 });
+    let attempts = 0;
+    const result = await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner' },
+      run: async () => ++attempts > 1,
+    });
+    expect(attempts).toBe(2);
+    expect(result.failed).toEqual([]);
+    expect((await q.summary()).results).toEqual({ flaky: 'flaky' });
+  });
+
+  it('waits for tasks that are still running elsewhere, and runs them if they come back', async () => {
+    const q = queue();
+    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
+    await q.take(lost, 1);
+    const running = work(q, { ...options, info: { job: 'worker', runner: 'alive' }, run: async () => true });
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await q.requeueLost()).toEqual([lost]);
+    const result = await running;
+    expect(result.tasks).toEqual(['a']);
+  });
+
+  it('sends heartbeats while running a batch', async () => {
+    const q = queue();
+    await q.fill(['slow'], { batchSize: 1, retries: 0 });
+    const result = await work(q, {
+      ...options,
+      heartbeatSeconds: 1,
+      heartbeatIntervalMs: 200,
+      info: { job: 'worker', runner: 'runner' },
+      run: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        return (await q.requeueLost()).length === 0;
+      },
+    });
+    expect(result.failed).toEqual([]);
+  });
+
+  it('logs heartbeats that fail and goes on working', async () => {
+    const q = queue();
+    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    const lines: string[] = [];
+    const failing = Object.create(q) as typeof q;
+    failing.heartbeat = async () => {
+      throw new Error('Connection lost.');
+    };
+    await work(failing, {
+      ...options,
+      info: { job: 'worker', runner: 'runner' },
+      log: (line) => lines.push(line),
+      run: () => new Promise((resolve) => setTimeout(() => resolve(true), 150)),
+    });
+    expect(lines).toContain('Could not send a heartbeat: Connection lost.');
+  });
+});
