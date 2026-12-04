@@ -1,5 +1,6 @@
 coordinator/dist
 worker/dist
+cli/dist
 coverage
 demo/vendor
 package-lock.json

@@ -26,6 +26,10 @@ Test failures fail only worker jobs, where their output is; the coordinator fail
 
 Taking a batch and reporting it are one round trip each, so a worker pays two round trips per batch through the tunnel, plus a heartbeat every 10 seconds. Against a local Valkey server, the queue's own cost is under half a millisecond per batch (see `npm run bench` in [CONTRIBUTING](CONTRIBUTING.md#benchmarks)), so the tunnel's latency and the tests themselves dominate. Larger batches cut round trips in proportion, but balance work coarsely at the end of the run, when a worker can be left running a large batch while the others have nothing left. So by default, `batch: auto`, each batch takes a share of the queue that leaves each worker still running about two more batches: the remaining tasks divided by twice the workers registered and not yet done, rounded up, at most 10 or the number given as `auto:<n>`, and at least one. Batches start large and shrink to one task as the queue empties. The `TAKE` script computes the size in the same step that takes the batch, from this run's queue alone, without timing history. A number instead of `auto` takes batches of that size. The input's `kind:value` form leaves room for other ways to size batches, such as by how long tasks take.
 
+## Packaging
+
+esbuild bundles each action and the `bored-ci` command with everything they import into one ES module in its `dist` directory, which a release commits on its build commit. Actions run from that commit without installing anything, and the npm package ships only the command's bundle, so every package is a development dependency and the npm package declares none; the `Package` workflow fails if it does.
+
 ## Logo
 
 The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [`scripts/logo.ts`](scripts/logo.ts) draws [`assets/logo.svg`](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ.

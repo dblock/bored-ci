@@ -1,6 +1,7 @@
 actionlint
 ci
 dblock
+esbuild
 inflight
 Lifecycle
 Pinggy

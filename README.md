@@ -12,6 +12,8 @@ One coordinator job lists the tests, puts them in a [Valkey](https://valkey.io) 
 
 There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock/bored-ci/worker` from a workflow, as below. They run on the runner's own Node.
 
+The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a `bored-ci` command, which for now prints its version and usage.
+
 ## Usage
 
 Add a coordinator job and a matrix of worker jobs to a workflow. They start together: workers wait for the coordinator to publish its queue. The `id-token: write` permission lets each job prove to the queue that it belongs to the run; see [Security](docs/security.md).

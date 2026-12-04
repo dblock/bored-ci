@@ -1,7 +1,8 @@
-// Releases the coordinator and worker actions with npm-package-release: each release tags a build commit that adds
-// their bundles on top of the release commit, so main keeps only source. See RELEASING.md.
+// Releases the coordinator and worker actions and the bored-ci npm package with npm-package-release: each release
+// tags a build commit that adds the bundles on top of the release commit, so main keeps only source, and packs the
+// npm package from that build commit. See RELEASING.md.
 import { setTimeout } from 'node:timers/promises';
-import { GitHubAction, HookValidator, IntrideaChangelog, ReleaseWorkflow } from 'npm-package-release';
+import { GitHubAction, HookValidator, IntrideaChangelog, NpmPackage, ReleaseWorkflow } from 'npm-package-release';
 
 // Runs the tests against a Valkey container, as CI does, then lints.
 async function validate({ run }) {
@@ -26,10 +27,22 @@ async function validate({ run }) {
   await run('npm', ['run', 'lint']);
 }
 
+// Runs the bored-ci command from the npm package installed in a consumer; the action zip needs no check here.
+async function validateArtifact({ archive, consumer, version, run }) {
+  if (!archive.endsWith('.tgz')) return;
+  const output = await run('npm', ['exec', '--offline', '--', 'bored-ci', '--version'], { cwd: consumer });
+  if (output.trim() !== version) throw new Error(`bored-ci --version printed ${output.trim()}, not ${version}.`);
+}
+
 export default new ReleaseWorkflow({
   changelog: new IntrideaChangelog(),
-  project: new GitHubAction({ actions: ['coordinator', 'worker'], output: ['coordinator/dist', 'worker/dist'] }),
-  publisher: null,
+  projects: [
+    new GitHubAction({
+      actions: ['coordinator', 'worker'],
+      output: ['coordinator/dist', 'worker/dist', 'cli/dist'],
+    }),
+    new NpmPackage(),
+  ],
   floatingTags: ['major'],
-  validator: new HookValidator({ validate }),
+  validator: new HookValidator({ validate, validateArtifact }),
 });
