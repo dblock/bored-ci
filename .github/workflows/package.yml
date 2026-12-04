@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  dist:
-    name: Check Dist
+  build:
+    name: Build Actions
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,10 +26,13 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
-      - name: Check That Dist Is Up to Date
+      - name: Check the Bundles
         run: |
-          if [ -n "$(git status --porcelain -- coordinator/dist worker/dist)" ]; then
-            git status --short -- coordinator/dist worker/dist
-            echo "::error::The committed dist differs from the build; run npm run build and commit the result."
+          for action in coordinator worker; do
+            node --check "$action/dist/index.mjs"
+          done
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            git status --short --untracked-files=all
+            echo "::error::The build changed files that Git tracks or does not ignore."
             exit 1
           fi

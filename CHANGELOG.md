@@ -16,4 +16,5 @@
 - [#13](https://github.com/dblock/bored-ci/pull/13): Move failure handling, stores, tunnels and test runner examples into pages in `docs`, and describe in README how the coordinator advertises its queue - [@dblock](https://github.com/dblock).
 - [#14](https://github.com/dblock/bored-ci/pull/14): Rename `batch-size` to `batch` and default it to `auto`, which shrinks batches as the queue empties, from at most 10 tasks or `auto:<n>` down to one, so workers finish close together; a number still takes batches of that size - [@dblock](https://github.com/dblock).
 - [#15](https://github.com/dblock/bored-ci/pull/15): Let only jobs of the same run through to the queue, which prove it with GitHub OIDC tokens issued for a one-time challenge, when the jobs have the `id-token: write` permission, unless `auth: none` turns it off - [@dblock](https://github.com/dblock).
+- [#16](https://github.com/dblock/bored-ci/pull/16): Release with npm-package-release, which tags a build commit with both actions' bundles, so `main` no longer commits `dist` - [@dblock](https://github.com/dblock).
 - Your contribution here.

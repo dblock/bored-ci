@@ -1,4 +1,6 @@
 node_modules/
+coordinator/dist/
+worker/dist/
 coverage/
 demo/vendor/
 demo/.bundle/

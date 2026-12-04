@@ -21,7 +21,7 @@ npm run build
 
 - `npm test` runs the tests and reports line and branch coverage in `coverage`; the `Test` workflow uploads it to [Coveralls](https://coveralls.io/github/dblock/bored-ci).
 - `npm run lint` type-checks, runs ESLint and Prettier on the code, and runs ESLint on the Markdown with `eslint.config.markdown.mjs`: title-case headings, one source line per paragraph, spelling, links to missing files, and pages that neither README nor AGENTS links to. Add real words that the spelling check rejects to [`.spellcheck.txt`](.spellcheck.txt). `npm run format` fixes what it can.
-- `npm run build` bundles each action into its `dist` directory, which is committed. Rebuild and commit it with every source change; the `Package` workflow fails when it is out of date.
+- `npm run build` bundles each action into its `dist` directory, which Git ignores; the `Package` workflow checks that the build succeeds. The demo jobs in the `Test` workflow build the actions before they use them, and releases add the bundles in a build commit, as [RELEASING](RELEASING.md) describes.
 - [`scripts/logo.ts`](scripts/logo.ts) draws the logo in [`assets/logo.svg`](assets/logo.svg); run `npm run logo` after changing it, since a test fails when the two differ.
 
 TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
