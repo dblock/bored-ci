@@ -3,6 +3,7 @@ import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
 import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger, parseTimings } from '../src/inputs.js';
+import { describeBatch } from '../src/cli/options.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -58,16 +59,19 @@ describe('parseTimings', () => {
 });
 
 describe('parseBatch', () => {
-  it('parses auto, auto with its largest batch, and fixed sizes', () => {
+  it('parses auto and time, either with its largest batch, and fixed sizes', () => {
     expect(parseBatch(' auto ')).toEqual({ kind: 'auto', max: 10 });
     expect(parseBatch('auto:20')).toEqual({ kind: 'auto', max: 20 });
+    expect(parseBatch('time')).toEqual({ kind: 'time', max: 10 });
+    expect(parseBatch('time:30')).toEqual({ kind: 'time', max: 30 });
+    expect(describeBatch({ kind: 'time', max: 30 })).toBe('time (up to 30)');
     expect(parseBatch('4')).toEqual({ kind: 'fixed', size: 4 });
   });
 
   it('rejects anything else', () => {
-    for (const value of ['', '0', 'auto:0', 'auto:', 'time:30', '-1', '2.5']) {
+    for (const value of ['', '0', 'auto:0', 'auto:', 'time:0', 'times', 'timed:30', '-1', '2.5']) {
       expect(() => parseBatch(value)).toThrow(
-        `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+        `Input batch must be auto or time, either followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
       );
     }
   });

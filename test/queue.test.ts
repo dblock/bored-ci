@@ -100,9 +100,9 @@ describe('ValkeyQueue', () => {
     expect((await q.summary()).results).toEqual({ a: 'flaky', b: 'failed', c: 'passed' });
   });
 
-  it('takes auto batches up to a share of the estimated time left, never less than the overhead', async () => {
+  it('takes time batches up to a share of the estimated time left, never less than the overhead', async () => {
     const q = queue();
-    const batching = { kind: 'auto', max: 10 } as const;
+    const batching = { kind: 'time', max: 10 } as const;
     const timings = { overhead: 3, tasks: { a: 8, b: 4, c: 2, d: 1, e: 1, f: 1 } };
     await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching, retries: 0 }, timings);
     const id = await q.register(info, 30);
@@ -111,14 +111,23 @@ describe('ValkeyQueue', () => {
       batches.push(batch);
     }
     expect(batches).toEqual([['a'], ['b'], ['c', 'd'], ['e', 'f']]);
-    const one = { kind: 'auto', max: 1 } as const;
+    const one = { kind: 'time', max: 1 } as const;
     await q.fill(['d', 'e', 'f'], { batching: one, retries: 0 }, timings);
     expect(await q.take(id, one)).toEqual(['d']);
   });
 
-  it('puts the estimates of a lost worker back in the time left', async () => {
+  it('sizes auto batches by count even when the tasks have estimates', async () => {
     const q = queue();
     const batching = { kind: 'auto', max: 10 } as const;
+    await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 3, tasks: { a: 8, b: 4, c: 2, d: 1 } });
+    expect(await q.options()).toEqual({ batching, retries: 0 });
+    const id = await q.register(info, 30);
+    expect(await q.take(id, batching)).toEqual(['a', 'b']);
+  });
+
+  it('puts the estimates of a lost worker back in the time left', async () => {
+    const q = queue();
+    const batching = { kind: 'time', max: 10 } as const;
     await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 0, tasks: { a: 1, b: 1, c: 1, d: 1 } });
     const lost = await q.register(info, 1);
     const alive = await q.register(info, 30);
@@ -128,10 +137,11 @@ describe('ValkeyQueue', () => {
     expect(await q.take(alive, batching)).toEqual(['a', 'b']);
   });
 
-  it('ignores timings for none of the tasks', async () => {
+  it('sizes time batches by count without timings for any of the tasks', async () => {
     const q = queue();
-    const batching = { kind: 'auto', max: 10 } as const;
+    const batching = { kind: 'time', max: 10 } as const;
     await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 1, tasks: { gone: 1 } });
+    expect(await q.options()).toEqual({ batching, retries: 0 });
     const id = await q.register(info, 30);
     expect(await q.take(id, batching)).toEqual(['a', 'b']);
   });

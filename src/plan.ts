@@ -40,8 +40,9 @@ export interface Plan {
   tasks: number[];
 }
 
-// Estimates how workers that start together split the tasks when every task takes as long: each worker takes its next
-// batch when it finishes the last one, the worker that is free first taking first.
+// Estimates how workers that start together split the tasks when every task takes as long, and so with time batches
+// as without timings: each worker takes its next batch when it finishes the last one, the worker that is free first
+// taking first.
 export function plan(total: number, workers: number, batching: Batching): Plan {
   const free = Array.from({ length: workers }, () => 0);
   const tasks = Array.from({ length: workers }, () => 0);
@@ -51,7 +52,7 @@ export function plan(total: number, workers: number, batching: Batching): Plan {
     const worker = free.indexOf(Math.min(...free));
     const size = Math.min(
       queued,
-      batching.kind === 'auto' ? autoBatchSize(batching.max, queued, workers) : batching.size,
+      batching.kind === 'fixed' ? batching.size : autoBatchSize(batching.max, queued, workers),
     );
     batches.push({ worker: worker + 1, size });
     tasks[worker]! += size;

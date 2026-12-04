@@ -34,9 +34,9 @@ async function main(name: string): Promise<void> {
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
-  // Fixed batches hold as many tasks as they are told to, so only auto batches use timings.
+  // Fixed batches hold as many tasks as they are told to, so only auto and time batches use timings.
   const prefix = parseTimings(core.getInput('timings'));
-  const timed = prefix !== undefined && batching.kind === 'auto' ? `${prefix}-${name}` : undefined;
+  const timed = prefix !== undefined && batching.kind !== 'fixed' ? `${prefix}-${name}` : undefined;
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,

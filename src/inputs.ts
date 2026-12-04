@@ -15,19 +15,20 @@ export function parseOptionalInteger(name: string, value: string, min: number): 
   return value.trim() === '' ? undefined : parseInteger(name, value, min);
 }
 
-// Parses the batch input: auto for batches that shrink as the queue empties, auto:<max> to change the largest of
-// them, or a number for batches of that size.
+// Parses the batch input: auto for batches that shrink as the queue empties, time for batches that shrink by the
+// estimated time of their tasks, either followed by :<max> to change the largest of them, or a number for batches of
+// that size.
 export function parseBatch(value: string): Batching {
   const trimmed = value.trim();
-  const auto = /^auto(?::(\d+))?$/.exec(trimmed);
-  if (auto) {
-    const max = auto[1] === undefined ? AUTO_BATCH_MAX : Number(auto[1]);
-    if (max >= 1) return { kind: 'auto', max };
+  const shrinking = /^(auto|time)(?::(\d+))?$/.exec(trimmed);
+  if (shrinking) {
+    const max = shrinking[2] === undefined ? AUTO_BATCH_MAX : Number(shrinking[2]);
+    if (max >= 1) return { kind: shrinking[1] as 'auto' | 'time', max };
   } else if (/^\d+$/.test(trimmed) && Number(trimmed) >= 1) {
     return { kind: 'fixed', size: Number(trimmed) };
   }
   throw new Error(
-    `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+    `Input batch must be auto or time, either followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
   );
 }
 

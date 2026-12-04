@@ -23,24 +23,24 @@ Valkey runs without a password behind the coordinator's gate, which lets a conne
 
 The queue's keys all start with the queue's name, `bored-ci` by default.
 
-| Key                  | Type    | Holds                                                                                                |
-| -------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `queue`              | list    | Tasks not yet taken, in the order the list command printed them.                                     |
-| `retry`              | list    | Failed tasks waiting to be retried, taken one at a time before `queue`.                              |
-| `inflight:<id>`      | list    | Tasks that worker `<id>` took and has not reported.                                                  |
-| `results`            | hash    | Each task's result: `passed`, `failed`, `flaky` or `retrying`.                                       |
-| `attempts`           | hash    | How many times each task failed.                                                                     |
-| `total`, `completed` | strings | The number of tasks, and of those with a final result.                                               |
-| `options`            | hash    | `batching` (`auto` or `fixed`), `batch` and `retries`, read by workers, and `overhead` with timings. |
-| `estimates`          | hash    | Each task's estimated milliseconds.                                                                  |
-| `estimated`          | string  | The estimated milliseconds left in `queue`.                                                          |
-| `started`            | hash    | When each worker took its batch, in server milliseconds.                                             |
-| `batches`            | list    | Each reported batch's tasks and milliseconds, as JSON.                                               |
-| `sequence`           | string  | The last worker id.                                                                                  |
-| `workers`, `done`    | sets    | Registered workers, and those that finished or were lost.                                            |
-| `worker:<id>`        | hash    | A worker's job, runner, status, and start and finish times.                                          |
-| `worker:<id>:tasks`  | list    | Every task that a worker reported.                                                                   |
-| `heartbeat:<id>`     | string  | Expires 30 seconds after the worker's last heartbeat, sent every 10 seconds.                         |
-| `signals`            | list    | Worker ids pushed when a worker finishes or is lost, to wake the coordinator.                        |
+| Key                  | Type    | Holds                                                                                                        |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `queue`              | list    | Tasks not yet taken, in the order the list command printed them.                                             |
+| `retry`              | list    | Failed tasks waiting to be retried, taken one at a time before `queue`.                                      |
+| `inflight:<id>`      | list    | Tasks that worker `<id>` took and has not reported.                                                          |
+| `results`            | hash    | Each task's result: `passed`, `failed`, `flaky` or `retrying`.                                               |
+| `attempts`           | hash    | How many times each task failed.                                                                             |
+| `total`, `completed` | strings | The number of tasks, and of those with a final result.                                                       |
+| `options`            | hash    | `batching` (`auto`, `time` or `fixed`), `batch` and `retries`, read by workers, and `overhead` with timings. |
+| `estimates`          | hash    | Each task's estimated milliseconds.                                                                          |
+| `estimated`          | string  | The estimated milliseconds left in `queue`.                                                                  |
+| `started`            | hash    | When each worker took its batch, in server milliseconds.                                                     |
+| `batches`            | list    | Each reported batch's tasks and milliseconds, as JSON.                                                       |
+| `sequence`           | string  | The last worker id.                                                                                          |
+| `workers`, `done`    | sets    | Registered workers, and those that finished or were lost.                                                    |
+| `worker:<id>`        | hash    | A worker's job, runner, status, and start and finish times.                                                  |
+| `worker:<id>:tasks`  | list    | Every task that a worker reported.                                                                           |
+| `heartbeat:<id>`     | string  | Expires 30 seconds after the worker's last heartbeat, sent every 10 seconds.                                 |
+| `signals`            | list    | Worker ids pushed when a worker finishes or is lost, to wake the coordinator.                                |
 
 Lua scripts in [`src/stores/valkey.ts`](../../src/stores/valkey.ts) keep each step atomic. Taking a batch moves tasks from `retry` or `queue` to the worker's `inflight` list, and sizes an auto batch from the length of `queue` and the number of `workers` not in `done`, or by time from `estimated` and `estimates` when `options` has an `overhead`, and records the time in `started`. Reporting a batch removes each task from `inflight` and records it only if it was there, so a late report from a worker whose tasks were already handed to another worker is ignored. A failed task goes to `retry` while it has retries left, and is otherwise final. Reporting also appends the batch to `batches`, timed from `started`. Requeuing a lost worker's tasks restores `estimated` and clears its `started`.
