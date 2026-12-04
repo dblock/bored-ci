@@ -142,7 +142,7 @@ describe('init', () => {
       [['--workers', '0'], '--workers must be a whole number of at least 1, not "0".'],
       [
         ['--batch', 'many'],
-        '--batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "many".',
+        '--batch must be auto or time, either followed by the largest batch, such as auto:20, or a whole number of at least 1, not "many".',
       ],
       [['--runner', 'mocha'], 'bored-ci has no runner named "mocha"; the runners are rspec, jest, pytest and go.'],
     ]) {

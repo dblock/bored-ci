@@ -25,6 +25,7 @@ describe('plan', () => {
     expect(plan(5, 2, fixed(2)).batches.map(({ worker }) => worker)).toEqual([1, 2, 1]);
     expect(plan(3, 4, fixed(1)).tasks).toEqual([1, 1, 1, 0]);
     expect(plan(0, 2, auto())).toEqual({ batches: [], tasks: [0, 0] });
+    expect(plan(42, 3, { kind: 'time', max: AUTO_BATCH_MAX })).toEqual(plan(42, 3, auto()));
   });
 
   it('takes timed batches up to a share of the time left, from one task to the largest batch', () => {
@@ -42,7 +43,7 @@ describe('plan', () => {
       { workers: 5, max: AUTO_BATCH_MAX, overhead: 4 },
     ];
     for (const { workers, max, overhead } of runs) {
-      const batching = { kind: 'auto', max } as const;
+      const batching = { kind: 'time', max } as const;
       const tasks = seconds.map((_, index) => `task-${index}`);
       const ms = seconds.map((value) => value * 1000);
       const q = queue();

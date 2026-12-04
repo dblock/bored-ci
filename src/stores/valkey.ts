@@ -67,10 +67,10 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never
 // lost between taking it and recording it. Retried tasks come first, one at a time. An auto batch takes a share of the
 // queue that leaves each worker still running about two more batches, so that batches shrink to one task as the queue
-// empties, and no worker is left with a large batch while the others have nothing to do. When the tasks have estimates,
-// that share is of the estimated time left rather than of the tasks left, but never less than the overhead of a batch,
-// and an auto batch takes tasks from the front of the queue while they fit in it, at least one and at most the largest
-// batch. It records when the worker took the batch, in the server's time, so that reporting it can time it.
+// empties, and no worker is left with a large batch while the others have nothing to do. A time batch takes the same
+// share of the estimated time left when the tasks have estimates, but never less than the overhead of a batch, taking
+// tasks from the front of the queue while they fit in it, at least one and at most the largest batch; without
+// estimates it is an auto batch. It records when the worker took the batch, in the server's time, so that reporting it can time it.
 const TAKE = `
 local function now()
   local time = redis.call('TIME')
@@ -83,9 +83,9 @@ if task then
   return {task}
 end
 local size = tonumber(ARGV[2])
-if ARGV[1] == 'auto' then
+if ARGV[1] ~= 'fixed' then
   local active = math.max(redis.call('SCARD', KEYS[4]) - redis.call('SCARD', KEYS[5]), 1)
-  local overhead = redis.call('HGET', KEYS[9], 'overhead')
+  local overhead = ARGV[1] == 'time' and redis.call('HGET', KEYS[9], 'overhead')
   if overhead then
     local budget = math.max(tonumber(overhead), tonumber(redis.call('GET', KEYS[7]) or '0') / (2 * active))
     local count, sum = 0, 0
@@ -207,7 +207,7 @@ export class ValkeyQueue implements Queue {
     multi.set(this.key('total'), tasks.length);
     multi.set(this.key('completed'), 0);
     const { batching, retries } = options;
-    const size = batching.kind === 'auto' ? batching.max : batching.size;
+    const size = batching.kind === 'fixed' ? batching.size : batching.max;
     multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
     const estimated = timings && estimates(tasks, timings);
     if (timings && estimated) {
@@ -228,7 +228,7 @@ export class ValkeyQueue implements Queue {
     const [kind, size, retries] = await this.client.hmget(this.key('options'), 'batching', 'batch', 'retries');
     if (kind === null || size === null || retries === null) throw new Error('The queue has not been filled.');
     const batching: Batching =
-      kind === 'auto' ? { kind: 'auto', max: Number(size) } : { kind: 'fixed', size: Number(size) };
+      kind === 'fixed' ? { kind: 'fixed', size: Number(size) } : { kind: kind as 'auto' | 'time', max: Number(size) };
     return { batching, retries: Number(retries) };
   }
 
@@ -262,7 +262,7 @@ export class ValkeyQueue implements Queue {
       this.key('started'),
       this.key('options'),
       batching.kind,
-      batching.kind === 'auto' ? batching.max : batching.size,
+      batching.kind === 'fixed' ? batching.size : batching.max,
       id,
     )) as string[];
   }
