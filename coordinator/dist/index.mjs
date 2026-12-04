@@ -117945,16 +117945,16 @@ var FILE = "endpoint.json";
 function artifactName(name, attempt = process.env.GITHUB_RUN_ATTEMPT ?? "1") {
   return `${name}-endpoint-${attempt}`;
 }
-async function upload(name, content) {
+async function upload(name, content, artifacts) {
   const dir = await mkdtemp(join4(tmpdir(), "bored-ci-"));
   await writeFile2(join4(dir, FILE), JSON.stringify(content));
-  await new DefaultArtifactClient().uploadArtifact(artifactName(name), [join4(dir, FILE)], dir, { retentionDays: 1 });
+  await artifacts.uploadArtifact(artifactName(name), [join4(dir, FILE)], dir, { retentionDays: 1 });
 }
-async function publishEndpoint(name, store, endpoint2) {
-  await upload(name, { store, host: endpoint2.host, port: endpoint2.port });
+async function publishEndpoint(name, store, endpoint2, artifacts = new DefaultArtifactClient()) {
+  await upload(name, { store, host: endpoint2.host, port: endpoint2.port }, artifacts);
 }
-async function publishFailure(name, error2) {
-  await upload(name, { error: error2 });
+async function publishFailure(name, error2, artifacts = new DefaultArtifactClient()) {
+  await upload(name, { error: error2 }, artifacts);
 }
 
 // src/inputs.ts

@@ -114944,8 +114944,7 @@ function parseEndpoint(text) {
   }
   return { store: value.store, host: value.host, port: value.port };
 }
-async function discoverEndpoint(name, timeoutMs, intervalMs, log2) {
-  const client2 = new DefaultArtifactClient();
+async function discoverEndpoint(name, timeoutMs, intervalMs, log2, client2 = new DefaultArtifactClient()) {
   const artifact = artifactName(name);
   const deadline = Date.now() + timeoutMs;
   log2(`Waiting for the coordinator to publish ${artifact}.`);
