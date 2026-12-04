@@ -3,6 +3,7 @@
 [![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml)
 [![Lint](https://github.com/dblock/bored-ci/actions/workflows/lint.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/lint.yml)
 [![Package](https://github.com/dblock/bored-ci/actions/workflows/package.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/package.yml)
+[![Coverage](https://coveralls.io/repos/github/dblock/bored-ci/badge.svg?branch=main)](https://coveralls.io/github/dblock/bored-ci?branch=main)
 
 Distribute tests across GitHub Actions jobs from a queue, without any service outside GitHub Actions.
 
@@ -76,7 +77,7 @@ A worker that stops sending heartbeats for 30 seconds, such as one that was canc
 
 ## Contributing
 
-See [CONTRIBUTING](CONTRIBUTING.md), [DESIGN](DESIGN.md), [RELEASING](RELEASING.md) and the [CHANGELOG](CHANGELOG.md).
+See [CONTRIBUTING](CONTRIBUTING.md), [DESIGN](DESIGN.md), [RELEASING](RELEASING.md), [SECURITY](SECURITY.md) and the [CHANGELOG](CHANGELOG.md).
 
 ## License
 
