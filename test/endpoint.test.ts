@@ -105,8 +105,8 @@ describe('publishEndpoint and discoverEndpoint', () => {
 
   it('give up when no coordinator publishes in time', async () => {
     const artifacts = new MemoryArtifacts();
-    await expect(discoverEndpoint('queue', 30, 10, () => {}, artifacts.client())).rejects.toThrow(
-      'The coordinator did not publish queue-endpoint-1 within 0 minute(s); check that a coordinator with the same name runs in this workflow.',
+    await expect(discoverEndpoint('queue', 1_000, 100, () => {}, artifacts.client())).rejects.toThrow(
+      'The coordinator did not publish queue-endpoint-1 within 1 second(s); check that a coordinator with the same name runs in this workflow.',
     );
   });
 });

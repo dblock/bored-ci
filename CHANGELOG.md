@@ -12,4 +12,5 @@
 - [#9](https://github.com/dblock/bored-ci/pull/9): Benchmark the queue with `npm run bench` and in CI - [@dblock](https://github.com/dblock).
 - [#10](https://github.com/dblock/bored-ci/pull/10): Document other test runners and what happens when the coordinator or workers fail to start - [@dblock](https://github.com/dblock).
 - [#11](https://github.com/dblock/bored-ci/pull/11): Make the coordinator's `workers` input optional, and let workers that start after the coordinator finished exit successfully - [@dblock](https://github.com/dblock).
+- [#12](https://github.com/dblock/bored-ci/pull/12): Rename the coordinator's `timeout-minutes` input to `timeout` and the worker's `wait-minutes` to `wait`, in seconds - [@dblock](https://github.com/dblock).
 - Your contribution here.

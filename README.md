@@ -58,34 +58,34 @@ The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The q
 
 ### Coordinator
 
-| Input             | Default    | Description                                                                                                                                |
-| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list`            |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
-| `workers`         |            | The number of worker jobs to wait for. Optional; see below.                                                                                |
-| `batch-size`      | `4`        | The most tasks a worker takes and runs at once.                                                                                            |
-| `retries`         | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
-| `timeout-minutes` | `30`       | How long to wait for every worker to finish.                                                                                               |
-| `name`            | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                           |
-| `store`           | `valkey`   | The store that holds the queue, `valkey`, optionally with a tag of its image, such as `valkey:8.1`.                                        |
-| `tunnel`          | `pinggy`   | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`, optionally with a server, such as `bore://bore.example.com`. |
+| Input        | Default    | Description                                                                                                                                |
+| ------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list`       |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
+| `workers`    |            | The number of worker jobs to wait for. Optional; see below.                                                                                |
+| `batch-size` | `4`        | The most tasks a worker takes and runs at once.                                                                                            |
+| `retries`    | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
+| `timeout`    | `1800`     | How long to wait for every worker to finish, in seconds.                                                                                   |
+| `name`       | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                           |
+| `store`      | `valkey`   | The store that holds the queue, `valkey`, optionally with a tag of its image, such as `valkey:8.1`.                                        |
+| `tunnel`     | `pinggy`   | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`, optionally with a server, such as `bore://bore.example.com`. |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 
 ### Worker
 
-| Input          | Default    | Description                                                                                                    |
-| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `run`          |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line. Required. |
-| `wait-minutes` | `10`       | How long to wait for the coordinator to publish its queue.                                                     |
-| `name`         | `bored-ci` | The name of the coordinator's queue.                                                                           |
+| Input  | Default    | Description                                                                                                    |
+| ------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `run`  |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line. Required. |
+| `wait` | `600`      | How long to wait for the coordinator to publish its queue, in seconds.                                         |
+| `name` | `bored-ci` | The name of the coordinator's queue.                                                                           |
 
 It sets the `tasks` output to the number of tasks it ran.
 
-Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeout-minutes` is 60 or more; for longer runs, use a bore server you run, such as `tunnel: bore://bore.example.com`, since the public `bore.pub` server is often down.
+Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeout` is 3600 or more; for longer runs, use a bore server you run, such as `tunnel: bore://bore.example.com`, since the public `bore.pub` server is often down.
 
 A worker that stops sending heartbeats for 30 seconds, such as one that was cancelled, is lost: its unfinished tasks go back on the queue for the other workers. Re-running only failed jobs starts a new run attempt with a new queue, so re-run all jobs instead.
 
-When the coordinator fails before it publishes the queue, such as when its tunnel cannot open, every worker fails at once with the coordinator's error instead of waiting `wait-minutes`. The coordinator succeeds once every task has a final result and every worker that started has finished, and a worker that starts after that exits successfully with nothing to run. When every worker that started is lost with tasks left, it waits for another worker until `timeout-minutes`; set `workers` to the size of the worker matrix to have it fail at once instead, though it then also waits for that many workers to start.
+When the coordinator fails before it publishes the queue, such as when its tunnel cannot open, every worker fails at once with the coordinator's error instead of waiting `wait`. The coordinator succeeds once every task has a final result and every worker that started has finished, and a worker that starts after that exits successfully with nothing to run. When every worker that started is lost with tasks left, it waits for another worker until `timeout`; set `workers` to the size of the worker matrix to have it fail at once instead, though it then also waits for that many workers to start.
 
 ## Contributing
 

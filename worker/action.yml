@@ -10,9 +10,9 @@ inputs:
       A bash command that runs a batch of tasks, which are appended to it as arguments and also given in
       BORED_CI_TASKS, one per line.
     required: true
-  wait-minutes:
-    description: How long to wait for the coordinator to publish its endpoint before failing.
-    default: '10'
+  wait:
+    description: How long to wait for the coordinator to publish its queue, in seconds.
+    default: '600'
   name:
     description: The name of the coordinator's queue.
     default: bored-ci

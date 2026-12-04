@@ -18,10 +18,10 @@ async function main(name: string): Promise<void> {
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const batchSize = parseInteger('batch-size', core.getInput('batch-size'), 1);
   const retries = parseInteger('retries', core.getInput('retries'), 0);
-  const timeoutMinutes = parseInteger('timeout-minutes', core.getInput('timeout-minutes'), 1);
+  const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
-  if (kind.expiresMinutes !== undefined && timeoutMinutes >= kind.expiresMinutes) {
+  if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
     );
@@ -50,7 +50,7 @@ async function main(name: string): Promise<void> {
     await publishEndpoint(name, store.kind.name, tunnel);
     published = true;
 
-    const outcome = await coordinate(queue, { workers, timeoutMs: timeoutMinutes * 60_000, log: core.info });
+    const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1000, log: core.info });
     const summary = await queue.summary();
     await core.summary.addRaw(renderSummary(summary, tasks.length)).write();
     if (outcome.ok) {
