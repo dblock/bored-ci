@@ -14,4 +14,5 @@
 - [#11](https://github.com/dblock/bored-ci/pull/11): Make the coordinator's `workers` input optional, and let workers that start after the coordinator finished exit successfully - [@dblock](https://github.com/dblock).
 - [#12](https://github.com/dblock/bored-ci/pull/12): Rename the coordinator's `timeout-minutes` input to `timeout` and the worker's `wait-minutes` to `wait`, in seconds - [@dblock](https://github.com/dblock).
 - [#13](https://github.com/dblock/bored-ci/pull/13): Move failure handling, stores, tunnels and test runner examples into pages in `docs`, and describe in README how the coordinator advertises its queue - [@dblock](https://github.com/dblock).
+- [#14](https://github.com/dblock/bored-ci/pull/14): Rename `batch-size` to `batch` and default it to `auto`, which shrinks batches as the queue empties, from at most 10 tasks or `auto:<n>` down to one, so workers finish close together; a number still takes batches of that size - [@dblock](https://github.com/dblock).
 - Your contribution here.

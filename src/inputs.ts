@@ -1,3 +1,5 @@
+import { AUTO_BATCH_MAX, type Batching } from './queue.js';
+
 // Parses an integer input, with an error that names the input.
 export function parseInteger(name: string, value: string, min: number): number {
   const trimmed = value.trim();
@@ -10,6 +12,22 @@ export function parseInteger(name: string, value: string, min: number): number {
 // Parses an optional integer input, which is undefined when empty.
 export function parseOptionalInteger(name: string, value: string, min: number): number | undefined {
   return value.trim() === '' ? undefined : parseInteger(name, value, min);
+}
+
+// Parses the batch input: auto for batches that shrink as the queue empties, auto:<max> to change the largest of
+// them, or a number for batches of that size.
+export function parseBatch(value: string): Batching {
+  const trimmed = value.trim();
+  const auto = /^auto(?::(\d+))?$/.exec(trimmed);
+  if (auto) {
+    const max = auto[1] === undefined ? AUTO_BATCH_MAX : Number(auto[1]);
+    if (max >= 1) return { kind: 'auto', max };
+  } else if (/^\d+$/.test(trimmed) && Number(trimmed) >= 1) {
+    return { kind: 'fixed', size: Number(trimmed) };
+  }
+  throw new Error(
+    `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+  );
 }
 
 // Parses a key prefix, which also names the endpoint artifact, so it is limited to characters valid in both.

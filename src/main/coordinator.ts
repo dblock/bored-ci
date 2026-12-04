@@ -3,7 +3,7 @@ import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { coordinate } from '../coordinator.js';
 import { publishDone, publishEndpoint, publishFailure } from '../endpoint.js';
-import { parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
+import { parseBatch, parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
 import { parseStore } from '../stores/index.js';
@@ -16,7 +16,7 @@ let published = false;
 async function main(name: string): Promise<void> {
   const list = core.getInput('list', { required: true });
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
-  const batchSize = parseInteger('batch-size', core.getInput('batch-size'), 1);
+  const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
@@ -38,7 +38,7 @@ async function main(name: string): Promise<void> {
     core.info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 60_000);
     queues.push(queue);
-    await queue.fill(tasks, { batchSize, retries });
+    await queue.fill(tasks, { batching, retries });
 
     tunnel = await kind.open(container.port, server, 60_000);
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.

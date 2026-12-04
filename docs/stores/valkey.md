@@ -31,7 +31,7 @@ The queue's keys all start with the queue's name, `bored-ci` by default.
 | `results`            | hash    | Each task's result: `passed`, `failed`, `flaky` or `retrying`.                |
 | `attempts`           | hash    | How many times each task failed.                                              |
 | `total`, `completed` | strings | The number of tasks, and of those with a final result.                        |
-| `options`            | hash    | `batch-size` and `retries`, which workers read.                               |
+| `options`            | hash    | `batching` (`auto` or `fixed`), `batch` and `retries`, read by workers.       |
 | `sequence`           | string  | The last worker id.                                                           |
 | `workers`, `done`    | sets    | Registered workers, and those that finished or were lost.                     |
 | `worker:<id>`        | hash    | A worker's job, runner, status, and start and finish times.                   |
@@ -39,4 +39,4 @@ The queue's keys all start with the queue's name, `bored-ci` by default.
 | `heartbeat:<id>`     | string  | Expires 30 seconds after the worker's last heartbeat, sent every 10 seconds.  |
 | `signals`            | list    | Worker ids pushed when a worker finishes or is lost, to wake the coordinator. |
 
-Lua scripts in [`src/stores/valkey.ts`](../../src/stores/valkey.ts) keep each step atomic. Taking a batch moves tasks from `retry` or `queue` to the worker's `inflight` list. Reporting a batch removes each task from `inflight` and records it only if it was there, so a late report from a worker whose tasks were already handed to another worker is ignored. A failed task goes to `retry` while it has retries left, and is otherwise final.
+Lua scripts in [`src/stores/valkey.ts`](../../src/stores/valkey.ts) keep each step atomic. Taking a batch moves tasks from `retry` or `queue` to the worker's `inflight` list, and sizes an auto batch from the length of `queue` and the number of `workers` not in `done`. Reporting a batch removes each task from `inflight` and records it only if it was there, so a late report from a worker whose tasks were already handed to another worker is ignored. A failed task goes to `retry` while it has retries left, and is otherwise final.

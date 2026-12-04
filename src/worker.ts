@@ -20,7 +20,7 @@ export interface WorkResult {
 // the queue is empty but tasks are still running elsewhere, because they may be retried or put back from a lost worker.
 export async function work(queue: Queue, options: WorkOptions): Promise<WorkResult> {
   const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, log } = options;
-  const { batchSize, retries } = await queue.options();
+  const { batching, retries } = await queue.options();
   const id = await queue.register(info, heartbeatSeconds);
   log(`Registered as worker ${id}.`);
   const heartbeat = setInterval(() => {
@@ -31,7 +31,7 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
   const ran = new Set<string>();
   try {
     for (;;) {
-      const batch = await queue.take(id, batchSize);
+      const batch = await queue.take(id, batching);
       if (batch.length > 0) {
         const passed = await run(batch);
         await queue.complete(id, batch, passed, retries);

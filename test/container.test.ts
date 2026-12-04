@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startContainer, stopContainer } from '../src/stores/container.js';
 import { STORES } from '../src/stores/index.js';
+import { fixed } from './valkey.js';
 
 // Starts a real container, so it needs Docker and the image, as the coordinator does.
 describe('startContainer', () => {
@@ -11,7 +12,7 @@ describe('startContainer', () => {
         expect(container.host).toBe('127.0.0.1');
         const queue = await kind.connect(container, 'test', 30_000);
         try {
-          await queue.fill(['a'], { batchSize: 1, retries: 0 });
+          await queue.fill(['a'], { batching: fixed(1), retries: 0 });
           expect(await queue.progress()).toEqual({ total: 1, completed: 0, done: 0, registered: 0 });
         } finally {
           queue.close();

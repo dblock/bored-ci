@@ -4,8 +4,15 @@
 export type TaskResult = 'passed' | 'failed' | 'flaky' | 'retrying';
 export type WorkerStatus = 'running' | 'passed' | 'failed' | 'lost';
 
+// How a worker sizes its batches: auto batches shrink as the queue empties, from at most max tasks down to one, so
+// that workers finish close together; fixed batches always hold size tasks, except the last.
+export type Batching = { kind: 'auto'; max: number } | { kind: 'fixed'; size: number };
+
+// The largest auto batch unless the batch input names another.
+export const AUTO_BATCH_MAX = 10;
+
 export interface QueueOptions {
-  batchSize: number;
+  batching: Batching;
   retries: number;
 }
 
@@ -44,7 +51,7 @@ export interface Queue {
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
   heartbeat(id: string, heartbeatSeconds: number): Promise<void>;
   // Takes the next batch for a worker, retried tasks first, one at a time.
-  take(id: string, batchSize: number): Promise<string[]>;
+  take(id: string, batching: Batching): Promise<string[]>;
   // Records the result of a batch, ignoring tasks that are no longer the worker's.
   complete(id: string, tasks: string[], passed: boolean, retries: number): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.

@@ -1,7 +1,17 @@
 import { Valkey } from 'iovalkey';
 import type { Endpoint } from '../client.js';
 import { message } from '../client.js';
-import type { Progress, Queue, QueueOptions, Summary, TaskResult, Worker, WorkerInfo, WorkerStatus } from '../queue.js';
+import type {
+  Batching,
+  Progress,
+  Queue,
+  QueueOptions,
+  Summary,
+  TaskResult,
+  Worker,
+  WorkerInfo,
+  WorkerStatus,
+} from '../queue.js';
 
 // Connects to Valkey, retrying for a while when the connection drops, such as when the tunnel reconnects.
 export function connect(endpoint: Endpoint): Valkey {
@@ -54,14 +64,21 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
 }
 
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never
-// lost between taking it and recording it. Retried tasks come first, one at a time.
+// lost between taking it and recording it. Retried tasks come first, one at a time. An auto batch takes a share of the
+// queue that leaves each worker still running about two more batches, so that batches shrink to one task as the queue
+// empties, and no worker is left with a large batch while the others have nothing to do.
 const TAKE = `
 local task = redis.call('LPOP', KEYS[1])
 if task then
   redis.call('RPUSH', KEYS[3], task)
   return {task}
 end
-local tasks = redis.call('LPOP', KEYS[2], tonumber(ARGV[1]))
+local size = tonumber(ARGV[2])
+if ARGV[1] == 'auto' then
+  local active = math.max(redis.call('SCARD', KEYS[4]) - redis.call('SCARD', KEYS[5]), 1)
+  size = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+end
+local tasks = redis.call('LPOP', KEYS[2], size)
 if not tasks then
   return {}
 end
@@ -144,14 +161,18 @@ export class ValkeyQueue implements Queue {
     if (tasks.length > 0) multi.rpush(this.key('queue'), ...tasks);
     multi.set(this.key('total'), tasks.length);
     multi.set(this.key('completed'), 0);
-    multi.hset(this.key('options'), 'batch-size', options.batchSize, 'retries', options.retries);
+    const { batching, retries } = options;
+    const size = batching.kind === 'auto' ? batching.max : batching.size;
+    multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
     await multi.exec();
   }
 
   async options(): Promise<QueueOptions> {
-    const [batchSize, retries] = await this.client.hmget(this.key('options'), 'batch-size', 'retries');
-    if (batchSize === null || retries === null) throw new Error('The queue has not been filled.');
-    return { batchSize: Number(batchSize), retries: Number(retries) };
+    const [kind, size, retries] = await this.client.hmget(this.key('options'), 'batching', 'batch', 'retries');
+    if (kind === null || size === null || retries === null) throw new Error('The queue has not been filled.');
+    const batching: Batching =
+      kind === 'auto' ? { kind: 'auto', max: Number(size) } : { kind: 'fixed', size: Number(size) };
+    return { batching, retries: Number(retries) };
   }
 
   // Registers a worker and starts its heartbeat, returning its id.
@@ -170,14 +191,17 @@ export class ValkeyQueue implements Queue {
     await this.client.set(this.key('heartbeat', id), 1, 'EX', heartbeatSeconds);
   }
 
-  async take(id: string, batchSize: number): Promise<string[]> {
+  async take(id: string, batching: Batching): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
-      3,
+      5,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
-      batchSize,
+      this.key('workers'),
+      this.key('done'),
+      batching.kind,
+      batching.kind === 'auto' ? batching.max : batching.size,
     )) as string[];
   }
 

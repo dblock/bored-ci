@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { coordinate } from '../src/coordinator.js';
 import { work } from '../src/worker.js';
-import { queue } from './valkey.js';
+import { fixed, queue } from './valkey.js';
 
 const workOptions = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
 
 describe('coordinate', () => {
   it('succeeds once every worker finishes every task, whatever the results', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c'], { batchSize: 1, retries: 0 });
+    await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
     const lines: string[] = [];
     const coordinating = coordinate(q, {
       workers: 2,
@@ -27,9 +27,9 @@ describe('coordinate', () => {
 
   it('puts a lost worker back on the queue and fails if no worker is left to run its tasks', async () => {
     const q = queue();
-    await q.fill(['a', 'b'], { batchSize: 2, retries: 0 });
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
-    await q.take(lost, 2);
+    await q.take(lost, fixed(2));
     const lines: string[] = [];
     const outcome = await coordinate(q, {
       workers: 1,
@@ -46,7 +46,7 @@ describe('coordinate', () => {
 
   it('without a number of workers, succeeds once every task is final and every registered worker is done', async () => {
     const q = queue();
-    await q.fill(['a', 'b', 'c'], { batchSize: 1, retries: 0 });
+    await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
     const lines: string[] = [];
     const coordinating = coordinate(q, { timeoutMs: 10_000, signalSeconds: 1, log: (line) => lines.push(line) });
     await Promise.all(
@@ -58,7 +58,7 @@ describe('coordinate', () => {
 
   it('without a number of workers, waits for a registered worker that has not finished', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const idle = await q.register({ job: 'worker', runner: 'idle' }, 30);
     await work(q, { ...workOptions, info: { job: 'worker', runner: 'busy' }, run: async () => true });
     const outcome = await coordinate(q, { timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
@@ -75,9 +75,9 @@ describe('coordinate', () => {
 
   it('without a number of workers, waits for a worker to start when tasks are left', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
-    await q.take(lost, 1);
+    await q.take(lost, fixed(1));
     const outcome = await coordinate(q, { timeoutMs: 2_500, signalSeconds: 1, log: () => {} });
     expect(outcome).toEqual({
       ok: false,
@@ -87,7 +87,7 @@ describe('coordinate', () => {
 
   it('times out when workers do not finish', async () => {
     const q = queue();
-    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const outcome = await coordinate(q, { workers: 1, timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
     expect(outcome).toEqual({
       ok: false,
