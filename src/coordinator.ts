@@ -1,4 +1,3 @@
-import type { Valkey } from 'iovalkey';
 import type { Queue } from './queue.js';
 
 export interface CoordinateOptions {
@@ -15,7 +14,7 @@ export interface Outcome {
 
 // Waits until every expected worker has finished or been lost, putting lost workers' tasks back on the queue. The
 // outcome is about coordination, not test results: workers fail their own jobs for the tasks that failed.
-export async function coordinate(queue: Queue, blocking: Valkey, options: CoordinateOptions): Promise<Outcome> {
+export async function coordinate(queue: Queue, options: CoordinateOptions): Promise<Outcome> {
   const { workers, timeoutMs, signalSeconds = 5, log } = options;
   const deadline = Date.now() + timeoutMs;
   let last = '';
@@ -41,6 +40,6 @@ export async function coordinate(queue: Queue, blocking: Valkey, options: Coordi
         message: `Timed out with ${done} of ${workers} worker(s) finished and ${completed} of ${total} task(s) completed.`,
       };
     }
-    await queue.waitForSignal(blocking, Math.max(1, Math.min(signalSeconds, Math.ceil(remaining / 1000))));
+    await queue.waitForSignal(Math.max(1, Math.min(signalSeconds, Math.ceil(remaining / 1000))));
   }
 }

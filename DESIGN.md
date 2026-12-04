@@ -4,11 +4,15 @@
 
 GitHub Actions jobs cannot reach each other: runners accept no inbound connections, and job outputs are visible only after a job ends. So the coordinator starts Valkey in a container, publishes it on a local port, and opens a TCP tunnel to it, which gives it a public address for as long as the job runs. The default tunnel runs `ssh -R0:127.0.0.1:<port> tcp@a.pinggy.io`, which needs nothing but the runner's `ssh` and prints an address such as `tcp://abc.run.pinggy-free.link:41234`; free Pinggy tunnels close after 60 minutes. The `bore` tunnel downloads bore 0.6.0 and runs `bore local <port> --to <server>`, which logs an address such as `bore.pub:41234`; the public `bore.pub` server has frequent outages, so it suits a bore server you run. The `tunnel` input names a kind, optionally with a server, such as `pinggy` or `bore://bore.example.com`; each kind lives in its own module in `src/tunnels` and is registered in `src/tunnels/index.ts` with its default server and how long its tunnels last. The coordinator reads the address from the tunnel's output. It then uploads that address in an artifact named `<name>-endpoint-<run attempt>`, which workers in the same run can list and download while the coordinator is still running, without a token.
 
-Before publishing the address, the coordinator pings Valkey through the tunnel, so workers only ever see an address that worked. When it fails before then, it uploads its error in the same artifact instead, and workers fail at once with that error rather than waiting for an address.
+Before publishing the address, the coordinator connects to the queue through the tunnel, so workers only ever see an address that worked. The artifact also names the kind of store, so workers connect to it the same way without an input of their own. When it fails before then, it uploads its error in the same artifact instead, and workers fail at once with that error rather than waiting for an address.
+
+## Stores
+
+The coordinator and workers use the queue only through the `Queue` interface in `src/queue.ts`. Each kind of store is a module in `src/stores` that implements it, registered in `src/stores/index.ts` with the image and tag the coordinator runs, the port that image listens on, and how to connect. The `store` input names a kind, optionally with another tag of its image, such as `valkey:8.1`; any image runs in a container through `src/stores/container.ts`. Valkey is the only store so far.
 
 ## Queue
 
-All keys start with the queue's name, `bored-ci` by default.
+The Valkey store keeps the queue in these keys, which all start with the queue's name, `bored-ci` by default.
 
 | Key                  | Type    | Holds                                                                         |
 | -------------------- | ------- | ----------------------------------------------------------------------------- |

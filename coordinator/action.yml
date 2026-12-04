@@ -23,12 +23,9 @@ inputs:
   name:
     description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
     default: bored-ci
-  image:
-    description: The Valkey image, or any image that speaks the Redis protocol.
-    default: valkey/valkey:9.2
-  port:
-    description: The port that the image listens on.
-    default: '6379'
+  store:
+    description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1.
+    default: valkey
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.
     default: pinggy

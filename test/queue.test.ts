@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Queue } from '../src/queue.js';
-import { client, prefix, queue } from './valkey.js';
+import { prefix, queue } from './valkey.js';
 
 const info = { job: 'worker', runner: 'runner-1' };
 
-describe('Queue', () => {
+describe('ValkeyQueue', () => {
   it('rejects reading options before the queue is filled', async () => {
     await expect(queue().options()).rejects.toThrow('The queue has not been filled.');
   });
@@ -127,12 +126,12 @@ describe('Queue', () => {
 
   it('wakes a waiting coordinator when a worker finishes', async () => {
     const name = prefix();
-    const q = new Queue(client(), name);
+    const q = queue(name);
     await q.fill([], { batchSize: 1, retries: 0 });
     const id = await q.register(info, 30);
-    const waiting = q.waitForSignal(client(), 5);
+    const waiting = q.waitForSignal(5);
     await q.finish(id);
     expect(await waiting).toBe(id);
-    expect(await q.waitForSignal(client(), 1)).toBeUndefined();
+    expect(await q.waitForSignal(1)).toBeUndefined();
   });
 });

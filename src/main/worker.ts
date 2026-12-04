@@ -1,9 +1,9 @@
 import * as core from '@actions/core';
-import { connect, message, waitForPing } from '../client.js';
+import { message } from '../client.js';
 import { runTasks } from '../commands.js';
 import { discoverEndpoint } from '../endpoint.js';
 import { parseInteger, parseName } from '../inputs.js';
-import { Queue } from '../queue.js';
+import { findStore } from '../stores/index.js';
 import { work } from '../worker.js';
 
 async function main(): Promise<void> {
@@ -12,11 +12,11 @@ async function main(): Promise<void> {
   const waitMinutes = parseInteger('wait-minutes', core.getInput('wait-minutes'), 1);
 
   const endpoint = await discoverEndpoint(name, waitMinutes * 60_000, 5_000, core.info);
-  core.info(`Connecting to the coordinator at ${endpoint.host}:${endpoint.port}.`);
-  const client = connect(endpoint);
+  const store = findStore(endpoint.store);
+  core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
+  const queue = await store.connect(endpoint, name, 60_000);
   try {
-    await waitForPing(client, 60_000);
-    const result = await work(new Queue(client, name), {
+    const result = await work(queue, {
       info: { job: process.env.GITHUB_JOB ?? '', runner: process.env.RUNNER_NAME ?? '' },
       run: (tasks) => core.group(tasks.join(' '), () => runTasks(run, tasks)),
       heartbeatSeconds: 30,
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       core.setFailed(`${result.failed.length} task(s) failed: ${result.failed.join(', ')}.`);
     }
   } finally {
-    client.disconnect();
+    queue.close();
   }
 }
 

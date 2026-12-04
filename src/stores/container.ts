@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
-import type { Endpoint } from './client.js';
+import type { Endpoint } from '../client.js';
 
 const exec = promisify(execFile);
 
-export interface Store extends Endpoint {
+export interface Container extends Endpoint {
   container: string;
 }
 
@@ -25,13 +25,13 @@ export function parsePort(output: string): number {
   return Number(match[1]);
 }
 
-// Starts a Valkey container with its port published on a random local port, reachable only from this machine.
-export async function startStore(image: string, port: number): Promise<Store> {
+// Starts a container with its port published on a random local port, reachable only from this machine.
+export async function startContainer(image: string, port: number): Promise<Container> {
   const container = `bored-ci-${randomBytes(4).toString('hex')}`;
   await docker('run', '--detach', '--rm', '--name', container, '--publish', `127.0.0.1::${port}`, image);
   return { container, host: '127.0.0.1', port: parsePort(await docker('port', container, `${port}/tcp`)) };
 }
 
-export async function stopStore(store: Store): Promise<void> {
-  await docker('rm', '--force', store.container);
+export async function stopContainer(container: Container): Promise<void> {
+  await docker('rm', '--force', container.container);
 }

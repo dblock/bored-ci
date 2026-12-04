@@ -47,17 +47,16 @@ The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The q
 
 ### Coordinator
 
-| Input             | Default             | Description                                                                                                                                |
-| ----------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list`            |                     | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
-| `workers`         |                     | The number of worker jobs to wait for, which must match the size of the worker matrix. Required.                                           |
-| `batch-size`      | `4`                 | The most tasks a worker takes and runs at once.                                                                                            |
-| `retries`         | `0`                 | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
-| `timeout-minutes` | `30`                | How long to wait for every worker to finish.                                                                                               |
-| `name`            | `bored-ci`          | Names the queue, to run more than one coordinator in a workflow.                                                                           |
-| `image`           | `valkey/valkey:9.2` | The Valkey image, or any image that speaks the Redis protocol.                                                                             |
-| `port`            | `6379`              | The port that the image listens on.                                                                                                        |
-| `tunnel`          | `pinggy`            | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`, optionally with a server, such as `bore://bore.example.com`. |
+| Input             | Default    | Description                                                                                                                                |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list`            |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
+| `workers`         |            | The number of worker jobs to wait for, which must match the size of the worker matrix. Required.                                           |
+| `batch-size`      | `4`        | The most tasks a worker takes and runs at once.                                                                                            |
+| `retries`         | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
+| `timeout-minutes` | `30`       | How long to wait for every worker to finish.                                                                                               |
+| `name`            | `bored-ci` | Names the queue, to run more than one coordinator in a workflow.                                                                           |
+| `store`           | `valkey`   | The store that holds the queue, `valkey`, optionally with a tag of its image, such as `valkey:8.1`.                                        |
+| `tunnel`          | `pinggy`   | How to expose the queue: `pinggy`, an `ssh` tunnel through Pinggy, or `bore`, optionally with a server, such as `bore://bore.example.com`. |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 
