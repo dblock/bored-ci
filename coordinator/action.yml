@@ -9,8 +9,8 @@ inputs:
     description: A bash command that prints the tasks to distribute, one per line, such as spec files.
     required: true
   workers:
-    description: The number of worker jobs, which the coordinator waits for; match the size of the worker matrix.
-    required: true
+    description: The number of worker jobs to wait for, so that the coordinator fails at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
+    required: false
   batch-size:
     description: The most tasks a worker takes and runs at once.
     default: '4'

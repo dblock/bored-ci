@@ -44,6 +44,47 @@ describe('coordinate', () => {
     expect(lines).toContain(`Worker ${lost} stopped sending heartbeats, so its tasks are back on the queue.`);
   });
 
+  it('without a number of workers, succeeds once every task is final and every registered worker is done', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c'], { batchSize: 1, retries: 0 });
+    const lines: string[] = [];
+    const coordinating = coordinate(q, { timeoutMs: 10_000, signalSeconds: 1, log: (line) => lines.push(line) });
+    await Promise.all(
+      [1, 2].map((n) => work(q, { ...workOptions, info: { job: 'worker', runner: `${n}` }, run: async () => true })),
+    );
+    expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 2 worker(s).' });
+    expect(lines.at(-1)).toBe('Completed 3 of 3 task(s); 2 of 2 worker(s) finished.');
+  });
+
+  it('without a number of workers, waits for a registered worker that has not finished', async () => {
+    const q = queue();
+    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    const idle = await q.register({ job: 'worker', runner: 'idle' }, 30);
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'busy' }, run: async () => true });
+    const outcome = await coordinate(q, { timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
+    expect(outcome).toEqual({
+      ok: false,
+      message: 'Timed out with 1 of 2 worker(s) finished and 1 of 1 task(s) completed.',
+    });
+    await q.finish(idle);
+    expect(await coordinate(q, { timeoutMs: 1_000, signalSeconds: 1, log: () => {} })).toEqual({
+      ok: true,
+      message: 'Completed 1 task(s) on 2 worker(s).',
+    });
+  });
+
+  it('without a number of workers, waits for a worker to start when tasks are left', async () => {
+    const q = queue();
+    await q.fill(['a'], { batchSize: 1, retries: 0 });
+    const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
+    await q.take(lost, 1);
+    const outcome = await coordinate(q, { timeoutMs: 2_500, signalSeconds: 1, log: () => {} });
+    expect(outcome).toEqual({
+      ok: false,
+      message: 'Timed out with 1 of 1 worker(s) finished and 0 of 1 task(s) completed.',
+    });
+  });
+
   it('times out when workers do not finish', async () => {
     const q = queue();
     await q.fill(['a'], { batchSize: 1, retries: 0 });

@@ -25,7 +25,6 @@ jobs:
       - uses: dblock/bored-ci/coordinator@v0
         with:
           list: find spec -name '*_spec.rb'
-          workers: 3
 
   worker:
     runs-on: ubuntu-latest
@@ -62,7 +61,7 @@ The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The q
 | Input             | Default    | Description                                                                                                                                |
 | ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `list`            |            | A bash command that prints the tasks to distribute, one per line. Required.                                                                |
-| `workers`         |            | The number of worker jobs to wait for, which must match the size of the worker matrix. Required.                                           |
+| `workers`         |            | The number of worker jobs to wait for. Optional; see below.                                                                                |
 | `batch-size`      | `4`        | The most tasks a worker takes and runs at once.                                                                                            |
 | `retries`         | `0`        | How many times to retry a failed task. Retried tasks run one at a time; those that then pass are flaky.                                    |
 | `timeout-minutes` | `30`       | How long to wait for every worker to finish.                                                                                               |
@@ -86,7 +85,7 @@ Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeo
 
 A worker that stops sending heartbeats for 30 seconds, such as one that was cancelled, is lost: its unfinished tasks go back on the queue for the other workers. Re-running only failed jobs starts a new run attempt with a new queue, so re-run all jobs instead.
 
-When the coordinator fails before it publishes the queue, such as when its tunnel cannot open, every worker fails at once with the coordinator's error instead of waiting `wait-minutes`. When fewer workers than `workers` start, the ones that do still take every task, but the coordinator waits for the rest and fails after `timeout-minutes`, so keep `workers` equal to the size of the worker matrix.
+When the coordinator fails before it publishes the queue, such as when its tunnel cannot open, every worker fails at once with the coordinator's error instead of waiting `wait-minutes`. The coordinator succeeds once every task has a final result and every worker that started has finished, and a worker that starts after that exits successfully with nothing to run. When every worker that started is lost with tasks left, it waits for another worker until `timeout-minutes`; set `workers` to the size of the worker matrix to have it fail at once instead, though it then also waits for that many workers to start.
 
 ## Contributing
 

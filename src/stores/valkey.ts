@@ -219,12 +219,15 @@ export class ValkeyQueue implements Queue {
   }
 
   async progress(): Promise<Progress> {
-    const [total, completed, done] = await Promise.all([
+    // Counting done workers before registered ones means that done never exceeds registered for workers that were
+    // registered at the time, so a coordinator that waits for done to reach registered never stops before one finishes.
+    const [total, completed, done, registered] = await Promise.all([
       this.client.get(this.key('total')),
       this.client.get(this.key('completed')),
       this.client.scard(this.key('done')),
+      this.client.scard(this.key('workers')),
     ]);
-    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done };
+    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done, registered };
   }
 
   // Whether every task has a final result.

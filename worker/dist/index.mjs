@@ -114934,6 +114934,9 @@ var FILE = "endpoint.json";
 function artifactName(name, attempt = process.env.GITHUB_RUN_ATTEMPT ?? "1") {
   return `${name}-endpoint-${attempt}`;
 }
+function doneArtifactName(name, attempt = process.env.GITHUB_RUN_ATTEMPT ?? "1") {
+  return `${name}-done-${attempt}`;
+}
 var CoordinatorFailedError = class extends Error {
 };
 function parseEndpoint(text) {
@@ -114943,6 +114946,14 @@ function parseEndpoint(text) {
     throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   }
   return { store: value.store, host: value.host, port: value.port };
+}
+async function coordinatorDone(name, client2 = new DefaultArtifactClient()) {
+  try {
+    await client2.getArtifact(doneArtifactName(name));
+    return true;
+  } catch {
+    return false;
+  }
 }
 async function discoverEndpoint(name, timeoutMs, intervalMs, log2, client2 = new DefaultArtifactClient()) {
   const artifact = artifactName(name);
@@ -115166,12 +115177,13 @@ var ValkeyQueue = class {
     return tasks.filter((_2, i) => results[i] === "failed");
   }
   async progress() {
-    const [total, completed, done] = await Promise.all([
+    const [total, completed, done, registered] = await Promise.all([
       this.client.get(this.key("total")),
       this.client.get(this.key("completed")),
-      this.client.scard(this.key("done"))
+      this.client.scard(this.key("done")),
+      this.client.scard(this.key("workers"))
     ]);
-    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done };
+    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done, registered };
   }
   // Whether every task has a final result.
   async drained() {
@@ -115275,13 +115287,24 @@ async function main() {
   const run = getInput("run", { required: true });
   const waitMinutes = parseInteger("wait-minutes", getInput("wait-minutes"), 1);
   const endpoint2 = await discoverEndpoint(name, waitMinutes * 6e4, 5e3, info);
+  if (await coordinatorDone(name)) return nothingLeft();
   const store = findStore(endpoint2.store);
   info(`Connecting to the coordinator's ${store.name} store at ${endpoint2.host}:${endpoint2.port}.`);
-  const queue = await store.connect(endpoint2, name, 6e4);
+  let queue;
+  try {
+    queue = await store.connect(endpoint2, name, 6e4);
+  } catch (error2) {
+    if (await coordinatorDone(name)) return nothingLeft();
+    throw error2;
+  }
+  let ran = 0;
   try {
     const result = await work(queue, {
       info: { job: process.env.GITHUB_JOB ?? "", runner: process.env.RUNNER_NAME ?? "" },
-      run: (tasks) => group(tasks.join(" "), () => runTasks(run, tasks)),
+      run: (tasks) => {
+        ran += tasks.length;
+        return group(tasks.join(" "), () => runTasks(run, tasks));
+      },
       heartbeatSeconds: 30,
       heartbeatIntervalMs: 1e4,
       pollMs: 2e3,
@@ -115292,8 +115315,15 @@ async function main() {
     if (result.failed.length > 0) {
       setFailed(`${result.failed.length} task(s) failed: ${result.failed.join(", ")}.`);
     }
+  } catch (error2) {
+    if (ran === 0 && await coordinatorDone(name)) return nothingLeft();
+    throw error2;
   } finally {
     queue.close();
   }
+}
+function nothingLeft() {
+  setOutput("tasks", 0);
+  info("The coordinator already finished every task, so this worker has nothing to run.");
 }
 main().catch((error2) => setFailed(message(error2)));

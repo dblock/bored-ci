@@ -12,6 +12,11 @@ export function artifactName(name: string, attempt = process.env.GITHUB_RUN_ATTE
   return `${name}-endpoint-${attempt}`;
 }
 
+// The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
+export function doneArtifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
+  return `${name}-done-${attempt}`;
+}
+
 // The coordinator failed before workers could connect, so waiting longer will not help.
 export class CoordinatorFailedError extends Error {}
 
@@ -29,10 +34,10 @@ export function parseEndpoint(text: string): Published {
   return { store: value.store, host: value.host, port: value.port };
 }
 
-async function upload(name: string, content: object, artifacts: ArtifactClient): Promise<void> {
+async function upload(artifact: string, content: object, artifacts: ArtifactClient): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
   await writeFile(join(dir, FILE), JSON.stringify(content));
-  await artifacts.uploadArtifact(artifactName(name), [join(dir, FILE)], dir, { retentionDays: 1 });
+  await artifacts.uploadArtifact(artifact, [join(dir, FILE)], dir, { retentionDays: 1 });
 }
 
 export async function publishEndpoint(
@@ -41,7 +46,7 @@ export async function publishEndpoint(
   endpoint: Endpoint,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(name, { store, host: endpoint.host, port: endpoint.port }, artifacts);
+  await upload(artifactName(name), { store, host: endpoint.host, port: endpoint.port }, artifacts);
 }
 
 // Tells waiting workers that the coordinator failed, so that they fail at once with its error.
@@ -50,7 +55,29 @@ export async function publishFailure(
   error: string,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(name, { error }, artifacts);
+  await upload(artifactName(name), { error }, artifacts);
+}
+
+// Tells workers that start later that every task has a final result and the queue is going away.
+export async function publishDone(
+  name: string,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<void> {
+  await upload(doneArtifactName(name), { done: true }, artifacts);
+}
+
+// Whether the coordinator has published that it is done. Errors other than a missing artifact count as not done, so
+// that a worker goes on to connect and reports what it finds.
+export async function coordinatorDone(
+  name: string,
+  client: ArtifactClient = new DefaultArtifactClient(),
+): Promise<boolean> {
+  try {
+    await client.getArtifact(doneArtifactName(name));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Waits for the coordinator to publish its endpoint, checking every interval until the timeout.

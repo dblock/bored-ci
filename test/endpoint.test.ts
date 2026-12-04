@@ -2,7 +2,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { ArtifactNotFoundError, type ArtifactClient } from '@actions/artifact';
 import { describe, expect, it } from 'vitest';
-import { CoordinatorFailedError, discoverEndpoint, publishEndpoint, publishFailure } from '../src/endpoint.js';
+import {
+  coordinatorDone,
+  CoordinatorFailedError,
+  discoverEndpoint,
+  doneArtifactName,
+  publishDone,
+  publishEndpoint,
+  publishFailure,
+} from '../src/endpoint.js';
 
 // Keeps artifacts in memory, as GitHub keeps them for a run, so that the tests need no Actions runtime.
 class MemoryArtifacts {
@@ -40,6 +48,25 @@ class MemoryArtifacts {
     return this as unknown as ArtifactClient;
   }
 }
+
+describe('publishDone and coordinatorDone', () => {
+  it('tell workers that the coordinator is done, per run attempt', async () => {
+    const artifacts = new MemoryArtifacts();
+    expect(await coordinatorDone('done', artifacts.client())).toBe(false);
+    await publishDone('done', artifacts.client());
+    expect(await coordinatorDone('done', artifacts.client())).toBe(true);
+    expect(await coordinatorDone('other', artifacts.client())).toBe(false);
+    expect(doneArtifactName('done', '2')).toBe('done-done-2');
+    expect(artifacts.retention).toEqual([1]);
+  });
+
+  it('count as not done when the artifact service fails', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishDone('done', artifacts.client());
+    artifacts.failures = 1;
+    expect(await coordinatorDone('done', artifacts.client())).toBe(false);
+  });
+});
 
 describe('publishEndpoint and discoverEndpoint', () => {
   it('pass the store and address from the coordinator to workers for a day', async () => {
