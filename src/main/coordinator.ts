@@ -7,7 +7,7 @@ import { parseInteger, parseName } from '../inputs.js';
 import { Queue } from '../queue.js';
 import { startStore, stopStore, type Store } from '../store.js';
 import { renderSummary } from '../summary.js';
-import { openTunnel, parseTunnel, PINGGY_MINUTES, type Tunnel } from '../tunnel.js';
+import { parseTunnel, type Tunnel } from '../tunnels/index.js';
 
 // Whether workers have been told where the queue is, or else that the coordinator failed.
 let published = false;
@@ -20,10 +20,10 @@ async function main(name: string): Promise<void> {
   const timeoutMinutes = parseInteger('timeout-minutes', core.getInput('timeout-minutes'), 1);
   const image = core.getInput('image');
   const port = parseInteger('port', core.getInput('port'), 1);
-  const kind = parseTunnel(core.getInput('tunnel'));
-  if (kind === 'pinggy' && timeoutMinutes >= PINGGY_MINUTES) {
+  const { kind, server } = parseTunnel(core.getInput('tunnel'));
+  if (kind.expiresMinutes !== undefined && timeoutMinutes >= kind.expiresMinutes) {
     core.warning(
-      `Free Pinggy tunnels close after ${PINGGY_MINUTES} minutes, so workers lose the queue if they run longer than that.`,
+      `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
     );
   }
 
@@ -42,17 +42,12 @@ async function main(name: string): Promise<void> {
     const queue = new Queue(client, name);
     await queue.fill(tasks, { batchSize, retries });
 
-    tunnel = await openTunnel(kind, store.port, {
-      boreVersion: core.getInput('bore-version'),
-      boreServer: core.getInput('bore-server'),
-      pinggyServer: core.getInput('pinggy-server'),
-      timeoutMs: 60_000,
-    });
+    tunnel = await kind.open(store.port, server, 60_000);
     const remote = connect(tunnel);
     clients.push(remote);
     await waitForPing(remote, 60_000);
     const endpoint = `${tunnel.host}:${tunnel.port}`;
-    core.info(`Valkey is reachable through ${kind} at ${endpoint}.`);
+    core.info(`Valkey is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', tasks.length);
     await publishEndpoint(name, tunnel);
