@@ -1,0 +1,5 @@
+coordinator/dist
+worker/dist
+coverage
+demo/vendor
+package-lock.json

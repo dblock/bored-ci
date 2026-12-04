@@ -1,0 +1,70 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ArtifactNotFoundError, DefaultArtifactClient } from '@actions/artifact';
+import type { Endpoint } from './client.js';
+import { message } from './client.js';
+
+const FILE = 'endpoint.json';
+
+// The artifact that carries the endpoint, unique to a run attempt, so that re-running all jobs starts afresh.
+export function artifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
+  return `${name}-endpoint-${attempt}`;
+}
+
+// The coordinator failed before workers could connect, so waiting longer will not help.
+export class CoordinatorFailedError extends Error {}
+
+export function parseEndpoint(text: string): Endpoint {
+  const value = JSON.parse(text) as Partial<Endpoint> & { error?: unknown };
+  if (typeof value.error === 'string') throw new CoordinatorFailedError(`The coordinator failed: ${value.error}`);
+  if (typeof value.host !== 'string' || typeof value.port !== 'number') {
+    throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
+  }
+  return { host: value.host, port: value.port };
+}
+
+async function upload(name: string, content: object): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
+  await writeFile(join(dir, FILE), JSON.stringify(content));
+  await new DefaultArtifactClient().uploadArtifact(artifactName(name), [join(dir, FILE)], dir, { retentionDays: 1 });
+}
+
+export async function publishEndpoint(name: string, endpoint: Endpoint): Promise<void> {
+  await upload(name, { host: endpoint.host, port: endpoint.port });
+}
+
+// Tells waiting workers that the coordinator failed, so that they fail at once with its error.
+export async function publishFailure(name: string, error: string): Promise<void> {
+  await upload(name, { error });
+}
+
+// Waits for the coordinator to publish its endpoint, checking every interval until the timeout.
+export async function discoverEndpoint(
+  name: string,
+  timeoutMs: number,
+  intervalMs: number,
+  log: (line: string) => void,
+): Promise<Endpoint> {
+  const client = new DefaultArtifactClient();
+  const artifact = artifactName(name);
+  const deadline = Date.now() + timeoutMs;
+  log(`Waiting for the coordinator to publish ${artifact}.`);
+  for (;;) {
+    try {
+      const { artifact: found } = await client.getArtifact(artifact);
+      const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
+      await client.downloadArtifact(found.id, { path: dir });
+      return parseEndpoint(await readFile(join(dir, FILE), 'utf8'));
+    } catch (error) {
+      if (error instanceof CoordinatorFailedError) throw error;
+      if (!(error instanceof ArtifactNotFoundError)) log(`Could not read ${artifact}: ${message(error)}`);
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 60_000)} minute(s); check that a coordinator with the same name runs in this workflow.`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}

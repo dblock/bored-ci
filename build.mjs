@@ -1,0 +1,17 @@
+// Bundles each action with its dependencies into one ES module, which the action runs without installing anything.
+import { build } from 'esbuild';
+
+for (const action of ['coordinator', 'worker']) {
+  await build({
+    entryPoints: [`src/main/${action}.ts`],
+    outfile: `${action}/dist/index.mjs`,
+    bundle: true,
+    platform: 'node',
+    target: 'node24',
+    format: 'esm',
+    // Lets bundled CommonJS dependencies require Node's built-in modules.
+    banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
+}

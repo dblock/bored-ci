@@ -1,0 +1,48 @@
+import type { Queue, WorkerInfo } from './queue.js';
+import { message } from './client.js';
+
+export interface WorkOptions {
+  info: WorkerInfo;
+  run: (tasks: string[]) => Promise<boolean>;
+  heartbeatSeconds: number;
+  heartbeatIntervalMs: number;
+  pollMs: number;
+  log: (line: string) => void;
+}
+
+export interface WorkResult {
+  id: string;
+  tasks: string[];
+  failed: string[];
+}
+
+// Registers a worker and runs batches from the queue until every task has a final result. Waits rather than exits when
+// the queue is empty but tasks are still running elsewhere, because they may be retried or put back from a lost worker.
+export async function work(queue: Queue, options: WorkOptions): Promise<WorkResult> {
+  const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, log } = options;
+  const { batchSize, retries } = await queue.options();
+  const id = await queue.register(info, heartbeatSeconds);
+  log(`Registered as worker ${id}.`);
+  const heartbeat = setInterval(() => {
+    queue
+      .heartbeat(id, heartbeatSeconds)
+      .catch((error: unknown) => log(`Could not send a heartbeat: ${message(error)}`));
+  }, heartbeatIntervalMs);
+  const ran = new Set<string>();
+  try {
+    for (;;) {
+      const batch = await queue.take(id, batchSize);
+      if (batch.length > 0) {
+        const passed = await run(batch);
+        await queue.complete(id, batch, passed, retries);
+        batch.forEach((task) => ran.add(task));
+        continue;
+      }
+      if (await queue.drained()) break;
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  } finally {
+    clearInterval(heartbeat);
+  }
+  return { id, tasks: [...ran], failed: await queue.finish(id) };
+}

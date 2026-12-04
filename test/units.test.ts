@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { connect, message, waitForPing } from '../src/client.js';
+import { listTasks, runTasks } from '../src/commands.js';
+import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
+import { parseInteger, parseName } from '../src/inputs.js';
+import { parsePort } from '../src/store.js';
+import { renderSummary } from '../src/summary.js';
+
+describe('parseInteger', () => {
+  it('parses whole numbers at or above a minimum', () => {
+    expect(parseInteger('workers', ' 3 ', 1)).toBe(3);
+    expect(parseInteger('retries', '0', 0)).toBe(0);
+  });
+
+  it.each(['', '0', '-1', '1.5', 'two'])('rejects %j', (value) => {
+    expect(() => parseInteger('workers', value, 1)).toThrow(
+      `Input workers must be a whole number of at least 1, not "${value}".`,
+    );
+  });
+});
+
+describe('parseName', () => {
+  it('accepts names valid as key prefixes and artifact names', () => {
+    expect(parseName(' bored-ci ')).toBe('bored-ci');
+    expect(parseName('unit_tests.2')).toBe('unit_tests.2');
+  });
+
+  it.each(['', '-a', 'a b', 'a:b', 'a/b'])('rejects %j', (value) => {
+    expect(() => parseName(value)).toThrow('Input name must start with a letter or digit');
+  });
+});
+
+describe('listTasks', () => {
+  it('returns non-blank lines, trimmed', async () => {
+    expect(await listTasks("printf 'a\\n\\n  b  \\r\\nc'")).toEqual(['a', 'b', 'c']);
+  });
+
+  it('fails when the command fails, including in a pipeline', async () => {
+    await expect(listTasks('false | cat')).rejects.toThrow('The list command exited with 1.');
+  });
+});
+
+describe('runTasks', () => {
+  it('passes tasks as arguments and in BORED_CI_TASKS', async () => {
+    const check = 'check() { test "$BORED_CI_TASKS" = $\'a b\\nc\' && test "$#" -eq 2 && test "$1" = "a b"; }; check';
+    expect(await runTasks(check, ['a b', 'c'])).toBe(true);
+  });
+
+  it('reports a failing command', async () => {
+    expect(await runTasks('exit 3; echo', ['a'])).toBe(false);
+  });
+});
+
+describe('waitForPing', () => {
+  it('gives up when nothing answers', async () => {
+    const client = connect({ host: '127.0.0.1', port: 1 });
+    await expect(waitForPing(client, 200, 50)).rejects.toThrow('Valkey did not answer within 0s:');
+    client.disconnect();
+  });
+});
+
+describe('message', () => {
+  it('reads errors and other values', () => {
+    expect(message(new Error('Broken.'))).toBe('Broken.');
+    expect(message('text')).toBe('text');
+  });
+});
+
+describe('parsePort', () => {
+  it('reads the first published port', () => {
+    expect(parsePort('127.0.0.1:32768\n[::1]:32769')).toBe(32768);
+  });
+
+  it('rejects output without a port', () => {
+    expect(() => parsePort('')).toThrow('Could not read the published port from "".');
+  });
+});
+
+describe('endpoint', () => {
+  it('names the artifact after the queue and run attempt', () => {
+    expect(artifactName('bored-ci', '2')).toBe('bored-ci-endpoint-2');
+  });
+
+  it('parses an endpoint', () => {
+    expect(parseEndpoint('{"host":"bore.pub","port":41234}')).toEqual({ host: 'bore.pub', port: 41234 });
+  });
+
+  it('fails with the error that the coordinator published', () => {
+    const parse = () => parseEndpoint('{"error":"bore exited with 1."}');
+    expect(parse).toThrow(CoordinatorFailedError);
+    expect(parse).toThrow('The coordinator failed: bore exited with 1.');
+  });
+
+  it('rejects anything else', () => {
+    expect(() => parseEndpoint('{"host":"bore.pub"}')).toThrow('The endpoint artifact holds no endpoint');
+  });
+});
+
+describe('renderSummary', () => {
+  it('lists workers, failed and flaky tasks', () => {
+    const markdown = renderSummary(
+      {
+        workers: [
+          { id: '1', job: 'worker', runner: 'r1', status: 'passed', started: 0, finished: 75_000, tasks: ['a', 'b'] },
+          { id: '2', job: 'worker', runner: 'r2', status: 'failed', started: 0, finished: 5_000, tasks: ['c'] },
+          { id: '3', job: 'worker', runner: 'r3', status: 'lost', started: 0, tasks: [] },
+        ],
+        results: { a: 'passed', b: 'flaky', c: 'failed' },
+      },
+      3,
+    );
+    expect(markdown).toContain('Ran 3 task(s) on 3 worker(s): 1 failed, 1 flaky.');
+    expect(markdown).toContain('| 1 | worker | r1 | 2 | 0 | 1m 15s | ✅ passed |');
+    expect(markdown).toContain('| 2 | worker | r2 | 1 | 1 | 5s | ❌ failed |');
+    expect(markdown).toContain('| 3 | worker | r3 | 0 | 0 |  | ⚠️ lost |');
+    expect(markdown).toContain('### Failed\n\n- `c`');
+    expect(markdown).toContain('### Flaky\n\n- `b`');
+  });
+
+  it('omits empty sections', () => {
+    const markdown = renderSummary({ workers: [], results: {} }, 0);
+    expect(markdown).toBe('## bored-ci\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n');
+  });
+});

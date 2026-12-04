@@ -1,0 +1,51 @@
+name: bored-ci Coordinator
+description: Hosts a Valkey task queue for bored-ci workers in the same workflow run, exposed through a TCP tunnel.
+author: dblock
+branding:
+  icon: share-2
+  color: purple
+inputs:
+  list:
+    description: A bash command that prints the tasks to distribute, one per line, such as spec files.
+    required: true
+  workers:
+    description: The number of worker jobs, which the coordinator waits for; match the size of the worker matrix.
+    required: true
+  batch-size:
+    description: The most tasks a worker takes and runs at once.
+    default: '4'
+  retries:
+    description: How many times to retry a failed task, possibly on another worker.
+    default: '0'
+  timeout-minutes:
+    description: How long to wait for all workers to finish before failing.
+    default: '30'
+  name:
+    description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
+    default: bored-ci
+  image:
+    description: The Valkey image, or any image that speaks the Redis protocol.
+    default: valkey/valkey:9.2
+  port:
+    description: The port that the image listens on.
+    default: '6379'
+  tunnel:
+    description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore.
+    default: pinggy
+  pinggy-server:
+    description: The Pinggy server to tunnel through.
+    default: a.pinggy.io
+  bore-version:
+    description: The version of bore to tunnel with, when tunnel is bore.
+    default: 0.6.0
+  bore-server:
+    description: The bore server to tunnel through, when tunnel is bore, such as one you run yourself.
+    default: bore.pub
+outputs:
+  endpoint:
+    description: The public host and port of the queue.
+  tasks:
+    description: The number of tasks queued.
+runs:
+  using: node24
+  main: dist/index.mjs

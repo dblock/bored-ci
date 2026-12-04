@@ -1,0 +1,37 @@
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { promisify } from 'node:util';
+import type { Endpoint } from './client.js';
+
+const exec = promisify(execFile);
+
+export interface Store extends Endpoint {
+  container: string;
+}
+
+async function docker(...args: string[]): Promise<string> {
+  try {
+    return (await exec('docker', args)).stdout.trim();
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr?.trim();
+    throw new Error(`docker ${args[0]} failed${stderr ? `: ${stderr}` : '.'}`, { cause: error });
+  }
+}
+
+// Parses the first address that `docker port` prints, such as 127.0.0.1:32768.
+export function parsePort(output: string): number {
+  const match = /:(\d+)\s*$/m.exec(output.split('\n')[0] ?? '');
+  if (!match) throw new Error(`Could not read the published port from "${output}".`);
+  return Number(match[1]);
+}
+
+// Starts a Valkey container with its port published on a random local port, reachable only from this machine.
+export async function startStore(image: string, port: number): Promise<Store> {
+  const container = `bored-ci-${randomBytes(4).toString('hex')}`;
+  await docker('run', '--detach', '--rm', '--name', container, '--publish', `127.0.0.1::${port}`, image);
+  return { container, host: '127.0.0.1', port: parsePort(await docker('port', container, `${port}/tcp`)) };
+}
+
+export async function stopStore(store: Store): Promise<void> {
+  await docker('rm', '--force', store.container);
+}
