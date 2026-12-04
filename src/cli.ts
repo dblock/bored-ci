@@ -3,10 +3,11 @@ import { message } from './client.js';
 import { UsageError, type Command, type Context } from './cli/command.js';
 import { init } from './cli/init.js';
 import { list } from './cli/list.js';
+import { run } from './cli/run.js';
 
 export type { Command, Context, Output } from './cli/command.js';
 
-const COMMANDS: Record<string, Command> = { init, list };
+const COMMANDS: Record<string, Command> = { init, list, run };
 
 export const USAGE = `Usage: bored-ci <command> [options]
 

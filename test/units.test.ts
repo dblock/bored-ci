@@ -6,7 +6,7 @@ import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } 
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
-import { renderSummary } from '../src/summary.js';
+import { renderSummary, renderText } from '../src/summary.js';
 
 describe('parseInteger', () => {
   it('parses whole numbers at or above a minimum', () => {
@@ -219,5 +219,26 @@ describe('renderSummary', () => {
   it('omits empty sections', () => {
     const markdown = renderSummary({ workers: [], results: {} }, 0);
     expect(markdown).toBe('## bored-ci\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n');
+  });
+});
+
+describe('renderText', () => {
+  it('lists workers, failed and flaky tasks', () => {
+    const text = renderText(
+      {
+        workers: [
+          { id: '1', job: 'worker', runner: 'r1', status: 'passed', started: 0, finished: 75_000, tasks: ['a', 'b'] },
+          { id: '2', job: 'worker', runner: 'r2', status: 'running', started: 0, tasks: ['c'] },
+        ],
+        results: { a: 'passed', b: 'flaky', c: 'failed' },
+      },
+      3,
+    );
+    expect(text).toBe(
+      'Ran 3 task(s) on 2 worker(s): 1 failed, 1 flaky.\n' +
+        '  r1 (worker): 2 task(s), 0 failed in 1m 15s, passed.\n' +
+        '  r2 (worker): 1 task(s), 1 failed, running.\n' +
+        'Failed:\n  c\nFlaky:\n  b\n',
+    );
   });
 });

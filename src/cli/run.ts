@@ -1,0 +1,92 @@
+import { captureTasks, listTasks } from '../commands.js';
+import type { Queue } from '../queue.js';
+import { startContainer, stopContainer } from '../stores/container.js';
+import { parseStore } from '../stores/index.js';
+import { renderText } from '../summary.js';
+import { work } from '../worker.js';
+import { UsageError, type Command } from './command.js';
+import { describeBatch, integer, option, plural } from './options.js';
+import { resolveSettings, WORKFLOW_HELP, WORKFLOW_OPTIONS } from './workflow.js';
+
+export const run: Command = {
+  summary: 'Run the tests on local workers from a queue in a local store.',
+  usage: `Usage: bored-ci run [options]
+
+Runs the tests as the workflow would, on local workers that take batches from a queue in a store that runs in Docker.
+The settings come from the options, else from the coordinator and worker in the workflow.
+
+Options:
+  --run <command>     The run command (default the worker's run input).
+${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (default the coordinator's, else 0).
+  --store <store>     The store, such as valkey or valkey:8.1 (default the coordinator's, else valkey).
+  --verbose           Print the output of every batch, not only of those that fail.
+`,
+  options: {
+    ...WORKFLOW_OPTIONS,
+    run: { type: 'string' },
+    retries: { type: 'string' },
+    store: { type: 'string' },
+    verbose: { type: 'boolean', default: false },
+  },
+  async run(values, context) {
+    const { name, settings, list, workers, batching } = await resolveSettings(values, context.cwd);
+    const command = (values.run as string | undefined) ?? settings?.inputs.run;
+    if (command === undefined) {
+      throw new UsageError(
+        settings
+          ? `The ${name} worker in ${settings.path} has no run input; pass --run with the run command.`
+          : `Found no ${name} worker in .github/workflows; pass --run with the run command.`,
+      );
+    }
+    const retries = integer('retries', (values.retries as string | undefined) ?? settings?.inputs.retries ?? '0', 0);
+    const store = option(() => parseStore((values.store as string | undefined) ?? settings?.inputs.store ?? 'valkey'));
+    const tasks = await listTasks(list, context.cwd);
+    if (tasks.length === 0) {
+      context.out(`Listed 0 tasks with ${list}.\n`);
+      return 0;
+    }
+    context.out(
+      `Running ${plural(tasks.length, 'task')} on ${plural(workers, 'worker')} with batch ${describeBatch(batching)} and ${plural(retries, 'retry', 'retries')}.\n`,
+    );
+    const container = await startContainer(store.image, store.kind.port);
+    const queues: Queue[] = [];
+    const interrupted = () => void stopContainer(container).finally(() => process.exit(130));
+    process.once('SIGINT', interrupted);
+    try {
+      const connect = async () => {
+        const queue = await store.kind.connect(container, name, 30_000);
+        queues.push(queue);
+        return queue;
+      };
+      const coordinator = await connect();
+      await coordinator.fill(tasks, { batching, retries });
+      const env = { ...context.env } as NodeJS.ProcessEnv;
+      await Promise.all(
+        Array.from({ length: workers }, async (_, index) => {
+          const runner = `worker ${index + 1}`;
+          await work(await connect(), {
+            info: { job: 'local', runner },
+            heartbeatSeconds: 60,
+            heartbeatIntervalMs: 10_000,
+            pollMs: 200,
+            log: () => {},
+            run: async (batch) => {
+              const { passed, output } = await captureTasks(command, batch, { cwd: context.cwd, env });
+              context.out(`[${runner}] ${passed ? 'passed' : 'failed'}: ${batch.join(' ')}\n`);
+              if (!passed || values.verbose)
+                context.out(output.endsWith('\n') || output === '' ? output : `${output}\n`);
+              return passed;
+            },
+          });
+        }),
+      );
+      const summary = await coordinator.summary();
+      context.out(renderText(summary, tasks.length));
+      return Object.values(summary.results).includes('failed') ? 1 : 0;
+    } finally {
+      process.removeListener('SIGINT', interrupted);
+      queues.forEach((queue) => queue.close());
+      await stopContainer(container);
+    }
+  },
+};

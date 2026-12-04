@@ -1,7 +1,10 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { UsageError } from './command.js';
+import { parseName } from '../inputs.js';
+import type { Batching } from '../queue.js';
+import { UsageError, type Values } from './command.js';
+import { batch, integer, option } from './options.js';
 
 // The coordinator and worker settings in a workflow, for commands that run or plan what the workflow would.
 export interface Settings {
@@ -26,7 +29,8 @@ function uses(step: Step, action: 'coordinator' | 'worker'): boolean {
 function inputs(step: Step): Record<string, string> {
   const found: Record<string, string> = {};
   for (const [key, value] of Object.entries(step.with ?? {})) {
-    const text = String(value);
+    // Trimmed as the actions read their inputs, so a block scalar loses its final newline.
+    const text = String(value).trim();
     if (value !== null && !text.includes('${{')) found[key] = text;
   }
   return found;
@@ -91,4 +95,46 @@ export async function readSettings(
     );
   }
   return found[0];
+}
+
+// The options that commands which run or plan what the workflow would share, with their help.
+export const WORKFLOW_OPTIONS = {
+  list: { type: 'string' },
+  workers: { type: 'string' },
+  batch: { type: 'string' },
+  workflow: { type: 'string' },
+  name: { type: 'string', default: 'bored-ci' },
+} as const;
+
+export const WORKFLOW_HELP = `  --list <command>    The list command (default the coordinator's list input).
+  --workers <n>       The number of worker jobs (default the workflow's, else 3).
+  --batch <batch>     The batch input, such as auto:20 or 5 (default the coordinator's, else auto).
+  --workflow <path>   The workflow to read (default the one in .github/workflows with the coordinator).
+  --name <name>       The coordinator's name input (default bored-ci).
+`;
+
+export interface Resolved {
+  name: string;
+  settings?: Settings;
+  list: string;
+  workers: number;
+  batching: Batching;
+}
+
+// Resolves the list command, number of workers and batching from the options, else the workflow, else the defaults.
+export async function resolveSettings(values: Values, cwd: string): Promise<Resolved> {
+  const name = option(() => parseName(values.name as string));
+  const settings = await readSettings(cwd, values.workflow as string | undefined, name);
+  const list = (values.list as string | undefined) ?? settings?.inputs.list;
+  if (list === undefined) {
+    throw new UsageError(
+      settings
+        ? `The ${name} coordinator in ${settings.path} has no list input; pass --list with the list command.`
+        : `Found no ${name} coordinator in .github/workflows; pass --list with the list command.`,
+    );
+  }
+  const workers =
+    values.workers === undefined ? (settings?.workers ?? 3) : integer('workers', values.workers as string, 1);
+  const batching = batch((values.batch as string | undefined) ?? settings?.inputs.batch ?? 'auto');
+  return { name, settings, list, workers, batching };
 }

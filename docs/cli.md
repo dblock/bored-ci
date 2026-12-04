@@ -46,3 +46,33 @@ The estimate assumes that every task takes as long and that the workers start to
 | `--workflow` | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                       |
 | `--name`     | `bored-ci`                             | The coordinator's `name` input, for workflows with more than one coordinator.     |
 | `--tasks`    |                                        | Print only the tasks, one per line, such as to check what the list command finds. |
+
+## Run
+
+`bored-ci run` runs the tests on this machine the way the workflow runs them on GitHub Actions: it starts the store in Docker, fills the queue with the tasks from the list command, and runs workers that each take batches and run them with the run command, retrying failed tasks. It needs Docker, but neither a tunnel nor OIDC, since the workers run in the same process.
+
+```console
+$ npx bored-ci run --workers 2
+Running 4 tasks on 2 workers with batch auto (up to 10) and 0 retries.
+[worker 1] passed: spec/accounts_spec.rb
+[worker 2] failed: spec/billing_spec.rb
+...
+[worker 1] passed: spec/carts_spec.rb
+[worker 2] passed: spec/orders_spec.rb
+Ran 4 task(s) on 2 worker(s): 1 failed, 0 flaky.
+  worker 2 (local): 2 task(s), 1 failed in 3s, failed.
+  worker 1 (local): 2 task(s), 0 failed in 2s, passed.
+Failed:
+  spec/billing_spec.rb
+```
+
+It prints a line for each batch, followed by the batch's output when it fails, and a summary at the end, then exits with 1 when a task failed. Workers run their batches at the same time in the current directory, so tests that share state, such as a database, may need the same isolation as on a single machine. Interrupting it stops the store.
+
+It takes the options of [List](#list), except `--tasks`, and these:
+
+| Option      | Default                                  | Description                                                                     |
+| ----------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
+| `--run`     | the worker's `run`                       | The run command, which receives the tasks as arguments and in `BORED_CI_TASKS`. |
+| `--retries` | the coordinator's `retries`, else `0`    | How many times to retry a failed task.                                          |
+| `--store`   | the coordinator's `store`, else `valkey` | The [store](../README.md#coordinator), such as `valkey:8.1`.                    |
+| `--verbose` |                                          | Print the output of every batch, not only of those that fail.                   |
