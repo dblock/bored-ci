@@ -1,6 +1,6 @@
 {
   "name": "bored-ci",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Distribute tests across GitHub Actions jobs from a Valkey queue that one job hosts and exposes through a tunnel.",
   "license": "MIT",
