@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
-import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
+import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger, parseTimings } from '../src/inputs.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -39,6 +39,21 @@ describe('parseAuth', () => {
 
   it('rejects anything else', () => {
     expect(() => parseAuth('password')).toThrow('Input auth must be oidc or none, not "password".');
+  });
+});
+
+describe('parseTimings', () => {
+  it('reads the prefix of the timings, true for the default, or false to turn them off', () => {
+    expect(parseTimings(' true ')).toBe('bored-ci-timings');
+    expect(parseTimings('TRUE')).toBe('bored-ci-timings');
+    expect(parseTimings(' ')).toBe('bored-ci-timings');
+    expect(parseTimings(' unit.v2_timings ')).toBe('unit.v2_timings');
+    expect(parseTimings('False')).toBeUndefined();
+    for (const value of ['-timings', 'a:b', 'a/b']) {
+      expect(() => parseTimings(value)).toThrow(
+        `Input timings must be true, false, or a prefix that starts with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
+      );
+    }
   });
 });
 
@@ -216,6 +231,16 @@ describe('renderSummary', () => {
     expect(markdown).toContain('### Flaky\n\n- `b`');
   });
 
+  it('lists the overhead and the slowest tasks', () => {
+    const tasks = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`t${index}`, index]));
+    const markdown = renderSummary({ workers: [], results: {} }, 12, { overhead: 3.25, tasks });
+    expect(markdown).toContain(
+      '### Timings\n\nEach batch takes about 3.3s beyond its tasks; the slowest of 12 task(s) take:\n\n| Task | Estimate |\n| --- | --- |\n| `t11` | 11.0s |\n',
+    );
+    expect(markdown).toContain('| `t2` | 2.0s |\n');
+    expect(markdown).not.toContain('`t1`');
+  });
+
   it('omits empty sections', () => {
     const markdown = renderSummary({ workers: [], results: {} }, 0);
     expect(markdown).toBe('## bored-ci\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n');
@@ -239,6 +264,14 @@ describe('renderText', () => {
         '  r1 (worker): 2 task(s), 0 failed in 1m 15s, passed.\n' +
         '  r2 (worker): 1 task(s), 1 failed, running.\n' +
         'Failed:\n  c\nFlaky:\n  b\n',
+    );
+  });
+
+  it('lists the overhead and the slowest tasks', () => {
+    expect(renderText({ workers: [], results: {} }, 2, { overhead: 1, tasks: { a: 0.5, b: 12 } })).toBe(
+      'Ran 2 task(s) on 0 worker(s): 0 failed, 0 flaky.\n' +
+        'Each batch takes about 1.0s beyond its tasks; the slowest of 2 task(s) take:\n' +
+        '  12.0s b\n  0.5s a\n',
     );
   });
 });

@@ -1,3 +1,5 @@
+import type { BatchTime, Timings } from './timings.js';
+
 // The task queue and worker registry that the coordinator hosts and the workers share. Each kind of store in
 // src/stores implements it.
 
@@ -44,8 +46,9 @@ export interface Summary {
 }
 
 export interface Queue {
-  // Replaces any previous queue with the given tasks.
-  fill(tasks: string[], options: QueueOptions): Promise<void>;
+  // Replaces any previous queue with the given tasks, which auto batches take by their estimates when there are
+  // timings.
+  fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void>;
   options(): Promise<QueueOptions>;
   // Registers a worker and starts its heartbeat, returning its id.
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
@@ -64,6 +67,8 @@ export interface Queue {
   waitForSignal(seconds: number): Promise<string | undefined>;
   // Puts the tasks of workers whose heartbeat has expired back on the queue, returning the ids of those workers.
   requeueLost(): Promise<string[]>;
+  // The batches that workers reported, with how long each took, leaving out those of lost workers.
+  batches(): Promise<BatchTime[]>;
   summary(): Promise<Summary>;
   close(): void;
 }

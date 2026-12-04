@@ -1,6 +1,7 @@
 import { Valkey } from 'iovalkey';
 import type { Endpoint } from '../client.js';
 import { message } from '../client.js';
+import { estimates, type BatchTime, type Timings } from '../timings.js';
 import type {
   Batching,
   Progress,
@@ -66,17 +67,40 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never
 // lost between taking it and recording it. Retried tasks come first, one at a time. An auto batch takes a share of the
 // queue that leaves each worker still running about two more batches, so that batches shrink to one task as the queue
-// empties, and no worker is left with a large batch while the others have nothing to do.
+// empties, and no worker is left with a large batch while the others have nothing to do. When the tasks have estimates,
+// that share is of the estimated time left rather than of the tasks left, but never less than the overhead of a batch,
+// and an auto batch takes tasks from the front of the queue while they fit in it, at least one and at most the largest
+// batch. It records when the worker took the batch, in the server's time, so that reporting it can time it.
 const TAKE = `
+local function now()
+  local time = redis.call('TIME')
+  return string.format('%d', tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000))
+end
 local task = redis.call('LPOP', KEYS[1])
 if task then
   redis.call('RPUSH', KEYS[3], task)
+  redis.call('HSET', KEYS[8], ARGV[3], now())
   return {task}
 end
 local size = tonumber(ARGV[2])
 if ARGV[1] == 'auto' then
   local active = math.max(redis.call('SCARD', KEYS[4]) - redis.call('SCARD', KEYS[5]), 1)
-  size = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+  local overhead = redis.call('HGET', KEYS[9], 'overhead')
+  if overhead then
+    local budget = math.max(tonumber(overhead), tonumber(redis.call('GET', KEYS[7]) or '0') / (2 * active))
+    local count, sum = 0, 0
+    for _, t in ipairs(redis.call('LRANGE', KEYS[2], 0, size - 1)) do
+      local estimate = tonumber(redis.call('HGET', KEYS[6], t) or '0')
+      if count > 0 and sum + estimate > budget then
+        break
+      end
+      count = count + 1
+      sum = sum + estimate
+    end
+    size = math.max(count, 1)
+  else
+    size = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+  end
 end
 local tasks = redis.call('LPOP', KEYS[2], size)
 if not tasks then
@@ -84,19 +108,27 @@ if not tasks then
 end
 for _, t in ipairs(tasks) do
   redis.call('RPUSH', KEYS[3], t)
+  local estimate = redis.call('HGET', KEYS[6], t)
+  if estimate then
+    redis.call('DECRBY', KEYS[7], estimate)
+  end
 end
+redis.call('HSET', KEYS[8], ARGV[3], now())
 return tasks
 `;
 
 // Records the result of a batch. A task counts only if it is still in the worker's in-flight list: a lost worker's
 // tasks have already been put back on the queue, so a late result from it is ignored. A failed task goes on the retry
-// list while it has retries left, and is complete when it passes or runs out of retries.
+// list while it has retries left, and is complete when it passes or runs out of retries. The tasks that count, and the
+// milliseconds since the worker took them, go on the list of timed batches.
 const COMPLETE = `
 local passed = ARGV[1] == '1'
 local retries = tonumber(ARGV[2])
-for i = 3, #ARGV do
+local counted = {}
+for i = 4, #ARGV do
   local t = ARGV[i]
   if redis.call('LREM', KEYS[1], 1, t) == 1 then
+    table.insert(counted, t)
     redis.call('RPUSH', KEYS[6], t)
     if passed then
       local attempts = tonumber(redis.call('HGET', KEYS[3], t) or '0')
@@ -114,10 +146,18 @@ for i = 3, #ARGV do
     end
   end
 end
+local started = redis.call('HGET', KEYS[7], ARGV[3])
+if started and #counted > 0 then
+  local time = redis.call('TIME')
+  local ms = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000) - tonumber(started)
+  redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted}))
+end
+redis.call('HDEL', KEYS[7], ARGV[3])
 return 1
 `;
 
-// Puts a lost worker's in-flight tasks back at the front of the queue, in order, and marks the worker lost and done.
+// Puts a lost worker's in-flight tasks back at the front of the queue, in order, adding their estimates back to the
+// time left, and marks the worker lost and done. Its batch is never timed, since a late report finds no tasks to count.
 const REQUEUE = `
 local count = 0
 while true do
@@ -126,8 +166,13 @@ while true do
     break
   end
   redis.call('LPUSH', KEYS[2], t)
+  local estimate = redis.call('HGET', KEYS[6], t)
+  if estimate then
+    redis.call('INCRBY', KEYS[7], estimate)
+  end
   count = count + 1
 end
+redis.call('HDEL', KEYS[8], ARGV[1])
 redis.call('HSET', KEYS[3], 'status', 'lost')
 redis.call('SADD', KEYS[4], ARGV[1])
 redis.call('RPUSH', KEYS[5], ARGV[1])
@@ -153,8 +198,8 @@ export class ValkeyQueue implements Queue {
     return [this.prefix, ...parts].join(':');
   }
 
-  // Replaces any previous queue with the given tasks.
-  async fill(tasks: string[], options: QueueOptions): Promise<void> {
+  // Replaces any previous queue with the given tasks, with their estimates in milliseconds when there are timings.
+  async fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void> {
     const existing = await this.client.keys(`${this.prefix}:*`);
     const multi = this.client.multi();
     if (existing.length > 0) multi.del(...existing);
@@ -164,6 +209,18 @@ export class ValkeyQueue implements Queue {
     const { batching, retries } = options;
     const size = batching.kind === 'auto' ? batching.max : batching.size;
     multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
+    const estimated = timings && estimates(tasks, timings);
+    if (timings && estimated) {
+      const ms = Object.fromEntries(
+        Object.entries(estimated).map(([task, seconds]) => [task, Math.round(seconds * 1000)]),
+      );
+      multi.hset(this.key('estimates'), ms);
+      multi.set(
+        this.key('estimated'),
+        Object.values(ms).reduce((total, value) => total + value, 0),
+      );
+      multi.hset(this.key('options'), 'overhead', Math.round(timings.overhead * 1000));
+    }
     await multi.exec();
   }
 
@@ -194,14 +251,19 @@ export class ValkeyQueue implements Queue {
   async take(id: string, batching: Batching): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
-      5,
+      9,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
       this.key('workers'),
       this.key('done'),
+      this.key('estimates'),
+      this.key('estimated'),
+      this.key('started'),
+      this.key('options'),
       batching.kind,
       batching.kind === 'auto' ? batching.max : batching.size,
+      id,
     )) as string[];
   }
 
@@ -209,15 +271,18 @@ export class ValkeyQueue implements Queue {
     if (tasks.length === 0) return;
     await this.client.eval(
       COMPLETE,
-      6,
+      8,
       this.key('inflight', id),
       this.key('results'),
       this.key('attempts'),
       this.key('retry'),
       this.key('completed'),
       this.key('worker', id, 'tasks'),
+      this.key('started'),
+      this.key('batches'),
       passed ? 1 : 0,
       retries,
+      id,
       ...tasks,
     );
   }
@@ -277,17 +342,27 @@ export class ValkeyQueue implements Queue {
       if ((await this.client.exists(this.key('heartbeat', id))) === 1) continue;
       await this.client.eval(
         REQUEUE,
-        5,
+        8,
         this.key('inflight', id),
         this.key('queue'),
         this.key('worker', id),
         this.key('done'),
         this.key('signals'),
+        this.key('estimates'),
+        this.key('estimated'),
+        this.key('started'),
         id,
       );
       lost.push(id);
     }
     return lost;
+  }
+
+  async batches(): Promise<BatchTime[]> {
+    return (await this.client.lrange(this.key('batches'), 0, -1)).map((entry) => {
+      const { ms, tasks } = JSON.parse(entry) as { ms: number; tasks: string[] };
+      return { tasks, seconds: ms / 1000 };
+    });
   }
 
   async summary(): Promise<Summary> {

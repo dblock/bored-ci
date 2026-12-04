@@ -88,6 +88,17 @@ describe('status', () => {
     ]);
   });
 
+  it('prints the timings that the coordinator learned', async () => {
+    const timings = { overhead: 2, tasks: { a: 1, b: 3, c: 0.5 } };
+    const { commands } = await github(RUN, { '1': { ...RESULTS, timings } });
+    const url = 'https://github.com/o/r/actions/runs/7/attempts/1';
+    const { code, out } = await capture(['status', url], await directory(), ENV, commands);
+    expect(code).toBe(0);
+    expect(out).toContain(
+      'Each batch takes about 2.0s beyond its tasks; the slowest of 3 task(s) take:\n  3.0s b\n  1.0s a\n  0.5s c\n',
+    );
+  });
+
   it('reads the latest attempt and the repository from the origin remote, and prints JSON', async () => {
     const { requests, commands } = await github(RUN, { '1': { ...RESULTS, total: 1 }, '2': RESULTS });
     const cwd = await directory();
