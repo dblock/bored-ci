@@ -1,0 +1,42 @@
+# Valkey
+
+[Valkey](https://valkey.io) is the default store, and the only one so far. The coordinator runs the `valkey/valkey:9.2` image with Docker, so it needs a Linux runner with Docker, such as `ubuntu-latest`. It publishes the Valkey port only on the runner's loopback interface, and workers reach it through the tunnel, [Pinggy](../tunnels/pinggy.md) or [bore](../tunnels/bore.md).
+
+## Configuration
+
+To run another tag of the image, add it to the `store` input of the coordinator:
+
+```yaml
+- uses: dblock/bored-ci/coordinator@v0
+  with:
+    list: find spec -name '*_spec.rb'
+    store: valkey:8.1
+```
+
+Workers need no input of their own: the coordinator publishes the kind of store with its address.
+
+## Security
+
+Valkey runs without a password, so anyone who learns the tunnel's address can read and change the queue while the run lasts. Do not run untrusted code or keep secrets in it.
+
+## Keys
+
+The queue's keys all start with the queue's name, `bored-ci` by default.
+
+| Key                  | Type    | Holds                                                                         |
+| -------------------- | ------- | ----------------------------------------------------------------------------- |
+| `queue`              | list    | Tasks not yet taken, in the order the list command printed them.              |
+| `retry`              | list    | Failed tasks waiting to be retried, taken one at a time before `queue`.       |
+| `inflight:<id>`      | list    | Tasks that worker `<id>` took and has not reported.                           |
+| `results`            | hash    | Each task's result: `passed`, `failed`, `flaky` or `retrying`.                |
+| `attempts`           | hash    | How many times each task failed.                                              |
+| `total`, `completed` | strings | The number of tasks, and of those with a final result.                        |
+| `options`            | hash    | `batch-size` and `retries`, which workers read.                               |
+| `sequence`           | string  | The last worker id.                                                           |
+| `workers`, `done`    | sets    | Registered workers, and those that finished or were lost.                     |
+| `worker:<id>`        | hash    | A worker's job, runner, status, and start and finish times.                   |
+| `worker:<id>:tasks`  | list    | Every task that a worker reported.                                            |
+| `heartbeat:<id>`     | string  | Expires 30 seconds after the worker's last heartbeat, sent every 10 seconds.  |
+| `signals`            | list    | Worker ids pushed when a worker finishes or is lost, to wake the coordinator. |
+
+Lua scripts in [`src/stores/valkey.ts`](../../src/stores/valkey.ts) keep each step atomic. Taking a batch moves tasks from `retry` or `queue` to the worker's `inflight` list. Reporting a batch removes each task from `inflight` and records it only if it was there, so a late report from a worker whose tasks were already handed to another worker is ignored. A failed task goes to `retry` while it has retries left, and is otherwise final.

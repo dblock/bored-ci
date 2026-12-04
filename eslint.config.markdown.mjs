@@ -30,7 +30,10 @@ export default [
       'markdown-preferences/table-pipe-alignment': 'off',
       'markdown-preferences/heading-casing': [
         'error',
-        { style: 'Title Case', preserveWords: ['bored-ci', 'CI', 'README', 'Valkey', 'Pinggy', 'GitHub'] },
+        {
+          style: 'Title Case',
+          preserveWords: ['bored-ci', 'CI', 'README', 'Valkey', 'Pinggy', 'GitHub', 'RSpec', 'pytest'],
+        },
       ],
       'paragraph/wrap': ['error', { width: 'nowrap' }],
       'prose-spellcheck/spellcheck': [
