@@ -45,6 +45,14 @@ jobs:
 
 The `list` command prints one task per line, and the `run` command runs a batch of them, which are appended to it as arguments, so tasks can be test files for any test runner. A worker job fails when any of its tests fail; the coordinator job fails only when the tests could not all run, and writes a summary of every worker, failed test and flaky test to the run.
 
+Other test runners take the same shape, with each worker job setting up its runtime first:
+
+| Runner | `list`                         | `run`      |
+| ------ | ------------------------------ | ---------- |
+| Jest   | `npx jest --listTests`         | `npx jest` |
+| pytest | `find tests -name 'test_*.py'` | `pytest`   |
+| Go     | `go list ./...`                | `go test`  |
+
 The coordinator needs a Linux runner with Docker, such as `ubuntu-latest`. The queue is reachable by anyone who learns its address while the run lasts and has no password, so do not run untrusted code or store secrets in it.
 
 ## Configuration
@@ -77,6 +85,8 @@ It sets the `tasks` output to the number of tasks it ran.
 Free Pinggy tunnels close after 60 minutes, so the coordinator warns when `timeout-minutes` is 60 or more; for longer runs, use a bore server you run, such as `tunnel: bore://bore.example.com`, since the public `bore.pub` server is often down.
 
 A worker that stops sending heartbeats for 30 seconds, such as one that was cancelled, is lost: its unfinished tasks go back on the queue for the other workers. Re-running only failed jobs starts a new run attempt with a new queue, so re-run all jobs instead.
+
+When the coordinator fails before it publishes the queue, such as when its tunnel cannot open, every worker fails at once with the coordinator's error instead of waiting `wait-minutes`. When fewer workers than `workers` start, the ones that do still take every task, but the coordinator waits for the rest and fails after `timeout-minutes`, so keep `workers` equal to the size of the worker matrix.
 
 ## Contributing
 
