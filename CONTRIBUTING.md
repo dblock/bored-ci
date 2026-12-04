@@ -41,7 +41,7 @@ The `Test`, `Lint` and `Package` workflows run on every pull request and on `mai
 ## Pull Requests
 
 - Work on a topic branch named `<username>/<topic>`. Split larger changes into small pull requests stacked on each other, each based on the one below it, with one coherent commit each; amend and force-push your own branch with `--force-with-lease` to keep it that way.
-- Run the validation above before every push, and update README, DESIGN and the inputs tables when behavior or inputs change.
+- Run the validation above before every push, and update README, DESIGN, the pages in `docs` and the inputs tables when behavior or inputs change.
 - Add a line to [CHANGELOG](CHANGELOG.md) for each feature, improvement or fix, linking the pull request.
 - Pull requests merge by rebase only; `main` requires pull requests and rejects force pushes and deletion. Delete merged branches and their worktrees.
 

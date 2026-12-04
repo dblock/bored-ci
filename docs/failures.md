@@ -1,0 +1,33 @@
+# Failures
+
+bored-ci keeps failed tests apart from an incomplete run. A worker job fails when tests that it ran failed, next to their output. The coordinator job fails only when coordination failed, so a red coordinator means that some tests did not run.
+
+## Failed Tests
+
+A worker runs each batch with the `run` command and reports the whole batch as passed or failed from the command's exit status, since bored-ci cannot tell which of the tasks in it failed. With `retries` at `0`, every task in a failed batch fails.
+
+With `retries` above `0`, each task of a failed batch is retried on its own, possibly on another worker, before any task not yet run. A task that then passes is flaky, and one that fails every retry fails. So `retries: 1` also finds which task in a failed batch failed, at the cost of marking the others in that batch as flaky.
+
+A worker job fails when any task that it ran finally failed, and lists those tasks. A task that failed on one worker and then passed on another fails neither. The coordinator writes a job summary of every worker with its status and tasks, and of every failed and flaky task.
+
+## Coordinator Fails to Start
+
+When the coordinator fails before it publishes the queue, such as when the `list` command fails, Docker cannot start the store, or the tunnel cannot open, it publishes its error instead, and every worker fails at once with that error rather than waiting `wait` seconds. A worker that finds no coordinator at all, such as when their `name` inputs differ, fails after `wait` seconds.
+
+## Lost Workers
+
+Workers send a heartbeat every 10 seconds. A worker that sends none for 30 seconds, such as one that was cancelled or whose runner went away, is lost: the coordinator puts its unfinished tasks back at the front of the queue for the other workers, ignores any result that the lost worker reports later, and shows it as lost in the summary.
+
+When every worker that started is lost with tasks left, the coordinator waits for another worker to start until `timeout`, then fails. With `workers` set, it fails as soon as that many workers are done or lost.
+
+## Late Workers
+
+The coordinator succeeds once every task has a final result and every worker that started has finished. It then publishes that it is done, so a worker that starts later exits successfully with nothing to run and sets its `tasks` output to `0`. With `workers` set, the coordinator also waits for that many workers to start, and fails after `timeout` when fewer do.
+
+## Timeouts
+
+The coordinator fails when the workers have not finished within `timeout` seconds, saying how many workers finished and how many tasks completed. It then stops the tunnel, so workers that are still running lose the queue and fail. Free Pinggy tunnels close after 60 minutes whatever the `timeout`; see [Pinggy](tunnels/pinggy.md).
+
+## Running Jobs Again
+
+Each run attempt has its own queue. Re-running only failed jobs starts a new attempt in which a coordinator that passed does not run again, so its workers fail after `wait` seconds; re-run all jobs instead.
