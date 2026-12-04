@@ -8,7 +8,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 
 ## Layout
 
-- `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a committed bundle in its `dist`, built from `src/main`.
+- `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a bundle in its `dist`, built from `src/main`. The bundles are not committed: each release tags a build commit that adds them, as [RELEASING](RELEASING.md) describes.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
 - `docs` holds the user documentation: failure handling, a page for each store in `docs/stores` and tunnel in `docs/tunnels`, and examples for test runners in `docs/runners`; add a page with each new store or tunnel.
 - `test` holds the Vitest tests, `bench` the queue benchmark, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
@@ -22,11 +22,11 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens; describe changes to the handshake in [Security](docs/security.md).
 - Messages are full sentences ending with a period.
 - Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`.
-- The actions run on the runner's Node 24; do not add a step that installs Node.
+- The actions run on the runner's Node 24; do not add a step to the actions that installs Node.
 
 ## Validation
 
-Run these before every commit, and commit the rebuilt `coordinator/dist` and `worker/dist` with the source change:
+Run these before every commit:
 
 ```sh
 npm run lint
