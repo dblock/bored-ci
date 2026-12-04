@@ -40,6 +40,10 @@ Lua scripts keep each step atomic. Taking a batch moves tasks from `retry` or `q
 
 Test failures fail only worker jobs, where their output is; the coordinator fails only for coordination problems, so a red coordinator means the run is incomplete.
 
+## Performance
+
+Taking a batch and reporting it are one round trip each, so a worker pays two round trips per batch through the tunnel, plus a heartbeat every 10 seconds. Against a local Valkey server, the queue's own cost is under half a millisecond per batch (see `npm run bench` in [CONTRIBUTING](CONTRIBUTING.md#benchmarks)), so the tunnel's latency and the tests themselves dominate. Raising `batch-size` cuts round trips in proportion, at the cost of coarser balancing at the end of the run.
+
 ## Logo
 
 The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [`scripts/logo.ts`](scripts/logo.ts) draws [`assets/logo.svg`](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ.
