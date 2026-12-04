@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   unit:
     name: Unit Tests (Node ${{ matrix.entry.node }})
@@ -33,6 +37,11 @@ jobs:
         run: npm ci
       - name: Run Tests
         run: npm test
+      - name: Upload Coverage
+        if: matrix.entry.node == '24'
+        uses: coverallsapp/github-action@v2
+        with:
+          file: coverage/lcov.info
 
   coordinator:
     name: Coordinator

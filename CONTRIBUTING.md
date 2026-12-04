@@ -19,7 +19,7 @@ docker run --detach --rm --name valkey --publish 6379:6379 valkey/valkey:9.2
 npm test
 ```
 
-`npm test` reports coverage. The tunnel and artifact steps that need GitHub Actions and the internet run end to end in the `Test` workflow, where a coordinator and three workers run the RSpec specs in [demo](demo).
+`npm test` reports coverage in `coverage`, and the `Test` workflow uploads it to [Coveralls](https://coveralls.io/github/dblock/bored-ci). The tunnel and artifact steps that need GitHub Actions and the internet run end to end in the `Test` workflow, where a coordinator and three workers run the RSpec specs in [demo](demo).
 
 ## Lint
 
@@ -28,7 +28,7 @@ npm run lint
 npm run format
 ```
 
-`npm run lint` type-checks, runs ESLint and Prettier, and checks Markdown with markdownlint and cspell. Add real words that cspell rejects to [.spellcheck.txt](.spellcheck.txt). CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
+`npm run lint` type-checks, runs ESLint and Prettier, and checks Markdown with markdownlint and cspell. Add real words that cspell rejects to [.spellcheck.txt](.spellcheck.txt). CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint). Each workflow cancels its superseded pull request runs, but never runs on `main`.
 
 TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
