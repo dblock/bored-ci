@@ -1,7 +1,0 @@
-{
-  "version": "0.2",
-  "language": "en",
-  "dictionaryDefinitions": [{ "name": "project", "path": ".spellcheck.txt", "addWords": true }],
-  "dictionaries": ["project"],
-  "ignorePaths": ["node_modules", "coverage", "demo/vendor", "package-lock.json", "**/dist/**"]
-}

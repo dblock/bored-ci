@@ -2,14 +2,15 @@
 
 # bored-ci
 
-[![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml)
-[![Lint](https://github.com/dblock/bored-ci/actions/workflows/lint.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/lint.yml)
-[![Package](https://github.com/dblock/bored-ci/actions/workflows/package.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/package.yml)
-[![Coverage](https://coveralls.io/repos/github/dblock/bored-ci/badge.svg?branch=main)](https://coveralls.io/github/dblock/bored-ci?branch=main)
+[![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml) [![Lint](https://github.com/dblock/bored-ci/actions/workflows/lint.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/lint.yml) [![Package](https://github.com/dblock/bored-ci/actions/workflows/package.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/package.yml) [![Coverage](https://coveralls.io/repos/github/dblock/bored-ci/badge.svg?branch=main)](https://coveralls.io/github/dblock/bored-ci?branch=main)
 
 Distribute tests across GitHub Actions jobs from a queue, without any service outside GitHub Actions.
 
 One coordinator job lists the tests, puts them in a [Valkey](https://valkey.io) queue that it runs in a container, and exposes it to the internet through a TCP tunnel, by default an `ssh` tunnel through [Pinggy](https://pinggy.io)'s free TCP tunnels, or [bore](https://github.com/ekzhang/bore). Worker jobs in the same workflow run find the queue through an artifact, take batches of tests until none are left, and run them. Fast workers take more batches, so the jobs finish at about the same time.
+
+## Installation
+
+There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock/bored-ci/worker` from a workflow, as below. They run on the runner's own Node.
 
 ## Usage
 

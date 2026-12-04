@@ -42,4 +42,4 @@ Test failures fail only worker jobs, where their output is; the coordinator fail
 
 ## Logo
 
-The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [scripts/logo.ts](scripts/logo.ts) draws [assets/logo.svg](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ.
+The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [`scripts/logo.ts`](scripts/logo.ts) draws [`assets/logo.svg`](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ.

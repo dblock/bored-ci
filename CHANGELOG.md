@@ -7,4 +7,5 @@
 - [#4](https://github.com/dblock/bored-ci/pull/4): Choose the store that holds the queue with a `store` input, behind a `Queue` interface that other stores can implement - [@dblock](https://github.com/dblock).
 - [#5](https://github.com/dblock/bored-ci/pull/5): Add a security policy, a Sponsor button, coverage on Coveralls, and cancel superseded pull request runs - [@dblock](https://github.com/dblock).
 - [#6](https://github.com/dblock/bored-ci/pull/6): Add a logo - [@dblock](https://github.com/dblock).
+- [#7](https://github.com/dblock/bored-ci/pull/7): Lint the documentation with ESLint, checking heading case, links and unlinked pages, and restructure the contributor documents - [@dblock](https://github.com/dblock).
 - Your contribution here.
