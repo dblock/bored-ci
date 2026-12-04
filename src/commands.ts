@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type SpawnOptions } from 'node:child_process';
 
 // Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without blank lines.
 export async function listTasks(command: string, cwd?: string): Promise<string[]> {
@@ -16,11 +16,33 @@ export async function listTasks(command: string, cwd?: string): Promise<string[]
 // Runs the run command with bash, passing the tasks as arguments after the command and, one per line, in
 // BORED_CI_TASKS. Returns whether it succeeded.
 export async function runTasks(command: string, tasks: string[]): Promise<boolean> {
-  const child = spawn('bash', ['-eo', 'pipefail', '-c', `${command} "$@"`, 'bored-ci', ...tasks], {
-    stdio: 'inherit',
-    env: { ...process.env, BORED_CI_TASKS: tasks.join('\n') },
+  return (await exit(spawnRun(command, tasks, { stdio: 'inherit' }))) === 0;
+}
+
+export interface RunOutput {
+  passed: boolean;
+  // What the command printed to standard output and standard error, interleaved.
+  output: string;
+}
+
+// Runs the run command as runTasks does, in a directory and environment, capturing what it prints.
+export async function captureTasks(
+  command: string,
+  tasks: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv },
+): Promise<RunOutput> {
+  const child = spawnRun(command, tasks, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr])
+    stream!.setEncoding('utf8').on('data', (chunk: string) => (output += chunk));
+  return { passed: (await exit(child)) === 0, output };
+}
+
+function spawnRun(command: string, tasks: string[], options: SpawnOptions) {
+  return spawn('bash', ['-eo', 'pipefail', '-c', `${command} "$@"`, 'bored-ci', ...tasks], {
+    ...options,
+    env: { ...(options.env ?? process.env), BORED_CI_TASKS: tasks.join('\n') },
   });
-  return (await exit(child)) === 0;
 }
 
 function exit(child: ReturnType<typeof spawn>): Promise<number> {

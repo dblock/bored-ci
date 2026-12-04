@@ -24,6 +24,11 @@ export function batch(value: string): Batching {
   return option(() => parseBatch(value));
 }
 
+// Counts a noun, such as 1 task or 2 tasks.
+export function plural(count: number, noun: string, nouns = `${noun}s`): string {
+  return `${count} ${count === 1 ? noun : nouns}`;
+}
+
 // Describes batching as the batch input would, such as auto (up to 10) or 5.
 export function describeBatch(batching: Batching): string {
   return batching.kind === 'auto' ? `auto (up to ${batching.max})` : String(batching.size);

@@ -16,16 +16,18 @@ function code(text: string): string {
   return `\`${text.replaceAll('`', "'")}\``;
 }
 
+function tasksWith(summary: Summary, result: TaskResult): string[] {
+  return Object.entries(summary.results)
+    .filter(([, value]) => value === result)
+    .map(([task]) => task)
+    .sort();
+}
+
 // Renders the coordinator's job summary as Markdown.
 export function renderSummary(summary: Summary, total: number): string {
   const lines = [`## bored-ci`, ''];
-  const tasks = (result: TaskResult) =>
-    Object.entries(summary.results)
-      .filter(([, value]) => value === result)
-      .map(([task]) => task)
-      .sort();
-  const failed = tasks('failed');
-  const flaky = tasks('flaky');
+  const failed = tasksWith(summary, 'failed');
+  const flaky = tasksWith(summary, 'flaky');
   lines.push(
     `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
     '',
@@ -52,4 +54,27 @@ export function renderSummary(summary: Summary, total: number): string {
     lines.push(`### ${title}`, '', ...list.map((task) => `- ${code(task)}`), '');
   }
   return lines.join('\n');
+}
+
+// Renders a summary as plain text for a terminal.
+export function renderText(summary: Summary, total: number): string {
+  const failed = tasksWith(summary, 'failed');
+  const flaky = tasksWith(summary, 'flaky');
+  const lines = [
+    `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
+  ];
+  for (const worker of summary.workers) {
+    const workerFailed = worker.tasks.filter((task) => summary.results[task] === 'failed').length;
+    const time = worker.finished === undefined ? '' : ` in ${duration(worker.finished - worker.started)}`;
+    lines.push(
+      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s), ${workerFailed} failed${time}, ${worker.status}.`,
+    );
+  }
+  for (const [title, list] of [
+    ['Failed', failed],
+    ['Flaky', flaky],
+  ] as const) {
+    if (list.length > 0) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));
+  }
+  return `${lines.join('\n')}\n`;
 }
