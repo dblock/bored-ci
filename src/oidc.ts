@@ -1,0 +1,68 @@
+import * as core from '@actions/core';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { message } from './client.js';
+import type { Verify } from './gate.js';
+
+// Jobs prove that they belong to a run with OIDC tokens that GitHub signs for them. Each answer to the gate's challenge
+// is a token issued for that challenge alone, so a token seen on its way through the tunnel cannot be used again.
+
+// The audience of a token that answers a challenge.
+export function audience(challenge: string): string {
+  return `bored-ci:${challenge}`;
+}
+
+// Whether this job can request OIDC tokens, which takes the id-token: write permission.
+export function canRequestToken(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+}
+
+export async function requestToken(forAudience: string): Promise<string> {
+  if (!canRequestToken()) {
+    throw new Error(
+      'This job cannot get an OIDC token to prove that it belongs to the run; give it the id-token: write permission.',
+    );
+  }
+  return core.getIDToken(forAudience);
+}
+
+// What identifies a job's run in its token, and who issued it.
+export interface RunClaims {
+  iss: string;
+  repository_id: string;
+  run_id: string;
+  run_attempt: string;
+}
+
+const CLAIMS = { repository_id: 'repository', run_id: 'run', run_attempt: 'attempt of the run' } as const;
+
+// Reads the run from a token that this job got from GitHub itself, so that it needs no verifying.
+export function runClaims(token: string): RunClaims {
+  const payload = decodeJwt(token);
+  const claims = {
+    iss: payload.iss,
+    ...Object.fromEntries(Object.keys(CLAIMS).map((claim) => [claim, payload[claim]])),
+  };
+  for (const [claim, value] of Object.entries(claims)) {
+    if (typeof value !== 'string') throw new Error(`The OIDC token has no ${claim} claim.`);
+  }
+  return claims as RunClaims;
+}
+
+// Accepts a token that the same issuer signed for the challenge, for a job in the same attempt of the same run.
+export function verifier(
+  own: RunClaims,
+  keys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${own.iss}/.well-known/jwks`)),
+): Verify {
+  return async (token, challenge) => {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer: own.iss,
+      audience: audience(challenge),
+      algorithms: ['RS256'],
+    }).catch((error: unknown) => {
+      throw new Error(`The token is not valid: ${message(error)}.`);
+    });
+    for (const [claim, name] of Object.entries(CLAIMS)) {
+      if (payload[claim] !== own[claim as keyof typeof CLAIMS]) throw new Error(`The token is for another ${name}.`);
+    }
+  };
+}

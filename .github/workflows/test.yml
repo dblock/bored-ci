@@ -76,6 +76,9 @@ jobs:
   coordinator:
     name: Coordinator
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -90,6 +93,9 @@ jobs:
   worker:
     name: Worker ${{ matrix.entry.worker }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 20
     strategy:
       fail-fast: false

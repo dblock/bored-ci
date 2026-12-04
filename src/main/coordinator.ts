@@ -3,7 +3,9 @@ import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { coordinate } from '../coordinator.js';
 import { publishDone, publishEndpoint, publishFailure } from '../endpoint.js';
-import { parseBatch, parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
+import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
+import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
+import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
 import { parseStore } from '../stores/index.js';
@@ -21,6 +23,7 @@ async function main(name: string): Promise<void> {
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
+  const auth = parseAuth(core.getInput('auth'));
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
@@ -32,6 +35,8 @@ async function main(name: string): Promise<void> {
 
   let container: Container | undefined;
   let tunnel: Tunnel | undefined;
+  let gate: Gate | undefined;
+  let passage: Passage | undefined;
   const queues: Queue[] = [];
   try {
     container = await startContainer(store.image, store.kind.port);
@@ -40,14 +45,28 @@ async function main(name: string): Promise<void> {
     queues.push(queue);
     await queue.fill(tasks, { batching, retries });
 
-    tunnel = await kind.open(container.port, server, 60_000);
+    // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
+    // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
+    const oidc = auth === 'oidc' && canRequestToken();
+    if (oidc) {
+      gate = await openGate(container, verifier(runClaims(await requestToken('bored-ci'))), { log: core.info });
+    } else if (auth === 'oidc') {
+      core.warning(
+        "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
+      );
+    }
+    tunnel = await kind.open(gate?.port ?? container.port, server, 60_000);
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    queues.push(await store.kind.connect(tunnel, name, 60_000));
+    if (oidc) {
+      passage = await openPassage(tunnel, (challenge) => requestToken(audience(challenge)), { log: core.info });
+      await passage.check();
+    }
+    queues.push(await store.kind.connect(passage ?? tunnel, name, 60_000));
     const endpoint = `${tunnel.host}:${tunnel.port}`;
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', tasks.length);
-    await publishEndpoint(name, store.kind.name, tunnel);
+    await publishEndpoint(name, store.kind.name, tunnel, oidc ? 'oidc' : 'none');
     published = true;
 
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1000, log: core.info });
@@ -60,7 +79,9 @@ async function main(name: string): Promise<void> {
     } else core.setFailed(outcome.message);
   } finally {
     queues.forEach((queue) => queue.close());
+    passage?.close();
     tunnel?.stop();
+    gate?.close();
     if (container) await stopContainer(container).catch((error: unknown) => core.warning(message(error)));
   }
 }

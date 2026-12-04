@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
-import { parseBatch, parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
+import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -28,6 +28,17 @@ describe('parseOptionalInteger', () => {
     expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
       'Input workers must be a whole number of at least 1, not "0".',
     );
+  });
+});
+
+describe('parseAuth', () => {
+  it('accepts oidc and none', () => {
+    expect(parseAuth(' oidc ')).toBe('oidc');
+    expect(parseAuth('none')).toBe('none');
+  });
+
+  it('rejects anything else', () => {
+    expect(() => parseAuth('password')).toThrow('Input auth must be oidc or none, not "password".');
   });
 });
 
@@ -155,12 +166,15 @@ describe('endpoint', () => {
     expect(artifactName('bored-ci', '2')).toBe('bored-ci-endpoint-2');
   });
 
-  it('parses an endpoint', () => {
-    expect(parseEndpoint('{"store":"valkey","host":"bore.pub","port":41234}')).toEqual({
-      store: 'valkey',
-      host: 'bore.pub',
-      port: 41234,
-    });
+  it('parses an endpoint with how workers get through to it', () => {
+    for (const auth of ['oidc', 'none']) {
+      expect(parseEndpoint(`{"store":"valkey","host":"bore.pub","port":41234,"auth":"${auth}"}`)).toEqual({
+        store: 'valkey',
+        host: 'bore.pub',
+        port: 41234,
+        auth,
+      });
+    }
   });
 
   it('fails with the error that the coordinator published', () => {
@@ -170,7 +184,12 @@ describe('endpoint', () => {
   });
 
   it('rejects anything else', () => {
-    for (const text of ['{"host":"bore.pub"}', '{"host":"bore.pub","port":41234}']) {
+    for (const text of [
+      '{"host":"bore.pub"}',
+      '{"host":"bore.pub","port":41234}',
+      '{"store":"valkey","host":"bore.pub","port":41234}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"password"}',
+    ]) {
       expect(() => parseEndpoint(text)).toThrow('The endpoint artifact holds no endpoint');
     }
   });

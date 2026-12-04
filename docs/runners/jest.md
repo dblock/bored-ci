@@ -3,6 +3,10 @@
 The coordinator lists test files with Jest's own configuration, and each worker runs a batch of them:
 
 ```yaml
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   coordinator:
     runs-on: ubuntu-latest

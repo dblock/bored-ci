@@ -26,6 +26,9 @@ inputs:
   store:
     description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1.
     default: valkey
+  auth:
+    description: How workers prove that they belong to the run before they reach the queue, oidc for GitHub OIDC tokens, which takes the id-token permission and falls back to an open queue with a warning without it, or none for an open queue.
+    default: oidc
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.
     default: pinggy

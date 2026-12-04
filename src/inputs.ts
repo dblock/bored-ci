@@ -1,3 +1,4 @@
+import type { Auth } from './endpoint.js';
 import { AUTO_BATCH_MAX, type Batching } from './queue.js';
 
 // Parses an integer input, with an error that names the input.
@@ -28,6 +29,13 @@ export function parseBatch(value: string): Batching {
   throw new Error(
     `Input batch must be auto, auto followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
   );
+}
+
+// Parses how workers prove that they belong to the run before they reach the queue.
+export function parseAuth(value: string): Auth {
+  const trimmed = value.trim();
+  if (trimmed !== 'oidc' && trimmed !== 'none') throw new Error(`Input auth must be oidc or none, not "${value}".`);
+  return trimmed;
 }
 
 // Parses a key prefix, which also names the endpoint artifact, so it is limited to characters valid in both.

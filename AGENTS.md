@@ -19,6 +19,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - Add a store as a module in `src/stores` that implements `Queue` from `src/queue.ts`, and register it in `src/stores/index.ts`; add a tunnel as a module in `src/tunnels`, registered in `src/tunnels/index.ts`.
 - Test failures fail only worker jobs; the coordinator fails only for coordination problems, such as a timeout or tasks that never ran.
 - Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.
+- Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens; describe changes to the handshake in [Security](docs/security.md).
 - Messages are full sentences ending with a period.
 - Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`.
 - The actions run on the runner's Node 24; do not add a step that installs Node.
