@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll } from 'vitest';
-import { cli } from '../../src/cli.js';
+import { cli, type Command } from '../../src/cli.js';
 
 const directories: string[] = [];
 
@@ -18,15 +18,24 @@ afterAll(async () => {
 });
 
 // Runs the bored-ci command in a directory, capturing its exit code and output.
-export async function capture(args: string[], cwd = process.cwd(), env: Record<string, string | undefined> = {}) {
+export async function capture(
+  args: string[],
+  cwd = process.cwd(),
+  env: Record<string, string | undefined> = {},
+  commands?: Record<string, Command>,
+) {
   let out = '';
   let err = '';
-  const code = await cli(args, {
-    version: '1.2.3',
-    cwd,
-    env,
-    out: (text) => (out += text),
-    err: (text) => (err += text),
-  });
+  const code = await cli(
+    args,
+    {
+      version: '1.2.3',
+      cwd,
+      env,
+      out: (text) => (out += text),
+      err: (text) => (err += text),
+    },
+    commands,
+  );
   return { code, out, err };
 }

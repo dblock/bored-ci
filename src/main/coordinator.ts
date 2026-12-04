@@ -2,7 +2,7 @@ import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { coordinate } from '../coordinator.js';
-import { publishDone, publishEndpoint, publishFailure } from '../endpoint.js';
+import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
 import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
@@ -72,6 +72,9 @@ async function main(name: string): Promise<void> {
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1000, log: core.info });
     const summary = await queue.summary();
     await core.summary.addRaw(renderSummary(summary, tasks.length)).write();
+    await publishResults(name, { total: tasks.length, ...summary }).catch((error: unknown) =>
+      core.warning(`Could not publish the results: ${message(error)}`),
+    );
     if (outcome.ok) {
       // Workers that start after this find the queue gone, so tell them first that there is nothing left to do.
       await publishDone(name).catch((error: unknown) => core.warning(message(error)));

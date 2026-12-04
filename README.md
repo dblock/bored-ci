@@ -12,7 +12,7 @@ One coordinator job lists the tests, puts them in a [Valkey](https://valkey.io) 
 
 There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock/bored-ci/worker` from a workflow, as below. They run on the runner's own Node.
 
-The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a `bored-ci` [command](docs/cli.md) that writes the workflow for a project with `npx bored-ci init`, estimates how its workers split the tests with `npx bored-ci list`, and runs them on local workers with `npx bored-ci run`.
+The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a `bored-ci` [command](docs/cli.md) that writes the workflow for a project with `npx bored-ci init`, estimates how its workers split the tests with `npx bored-ci list`, runs them on local workers with `npx bored-ci run`, and prints the results of a workflow run with `npx bored-ci status`.
 
 ## Usage
 

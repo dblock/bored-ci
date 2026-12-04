@@ -4,10 +4,11 @@ import { UsageError, type Command, type Context } from './cli/command.js';
 import { init } from './cli/init.js';
 import { list } from './cli/list.js';
 import { run } from './cli/run.js';
+import { status } from './cli/status.js';
 
 export type { Command, Context, Output } from './cli/command.js';
 
-const COMMANDS: Record<string, Command> = { init, list, run };
+const COMMANDS: Record<string, Command> = { init, list, run, status };
 
 export const USAGE = `Usage: bored-ci <command> [options]
 
@@ -30,7 +31,8 @@ function isHelp(arg: string | undefined): boolean {
 }
 
 // Runs the bored-ci command with its arguments, returning the exit code.
-export async function cli(args: readonly string[], context: Context): Promise<number> {
+// Runs the command named by the first argument, from the given commands, such as stand-ins in tests.
+export async function cli(args: readonly string[], context: Context, commands = COMMANDS): Promise<number> {
   const [name, ...rest] = args;
   if (name === undefined || (isHelp(name) && rest.length === 0)) {
     context.out(USAGE);
@@ -40,7 +42,7 @@ export async function cli(args: readonly string[], context: Context): Promise<nu
     context.out(`${context.version}\n`);
     return 0;
   }
-  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
   if (!command) {
     context.err(`Unknown arguments: ${args.join(' ')}.\n\n${USAGE}`);
     return 1;
@@ -50,8 +52,16 @@ export async function cli(args: readonly string[], context: Context): Promise<nu
     return 0;
   }
   try {
-    const { values } = parseArgs({ args: [...rest], options: command.options, strict: true, allowPositionals: false });
-    return await command.run(values, context);
+    const { values, positionals } = parseArgs({
+      args: [...rest],
+      options: command.options,
+      strict: true,
+      allowPositionals: (command.arguments ?? 0) > 0,
+    });
+    if (positionals.length > (command.arguments ?? 0)) {
+      throw new UsageError(`Unexpected argument: ${positionals.at(-1)}.`);
+    }
+    return await command.run(values, context, positionals);
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     const usage = error instanceof UsageError || (typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS'));

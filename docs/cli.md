@@ -76,3 +76,30 @@ It takes the options of [List](#list), except `--tasks`, and these:
 | `--retries` | the coordinator's `retries`, else `0`    | How many times to retry a failed task.                                          |
 | `--store`   | the coordinator's `store`, else `valkey` | The [store](../README.md#coordinator), such as `valkey:8.1`.                    |
 | `--verbose` |                                          | Print the output of every batch, not only of those that fail.                   |
+
+## Status
+
+`bored-ci status` prints the results of a workflow run from its id or URL: which workers ran how many tasks for how long, and which tasks failed or were flaky. It reads the `<name>-results-<run attempt>` artifact that the coordinator uploads when the workers are done, so it needs a token that can read the run's artifacts, from `GH_TOKEN` or `GITHUB_TOKEN`, else from `gh auth token`.
+
+```console
+$ npx bored-ci status https://github.com/owner/repo/actions/runs/123
+Test run 123, attempt 1, completed with failure: https://github.com/owner/repo/actions/runs/123
+Ran 42 task(s) on 3 worker(s): 1 failed, 2 flaky.
+  GitHub Actions 2 (worker (1)): 14 task(s), 0 failed in 1m 5s, passed.
+  GitHub Actions 3 (worker (2)): 15 task(s), 1 failed in 1m 12s, failed.
+  GitHub Actions 4 (worker (3)): 13 task(s), 0 failed in 58s, passed.
+Failed:
+  spec/billing_spec.rb
+Flaky:
+  spec/carts_spec.rb
+  spec/orders_spec.rb
+```
+
+It exits with 1 and says why when the run has no results artifact: while the workers are still running, when the coordinator failed, has another name or predates the artifact, or once the repository's artifact retention has expired.
+
+| Option      | Default                                        | Description                      |
+| ----------- | ---------------------------------------------- | -------------------------------- |
+| `--repo`    | the one in the URL, else the `origin` remote's | The repository, as `owner/repo`. |
+| `--attempt` | the one in the URL, else the latest            | The run attempt.                 |
+| `--name`    | `bored-ci`                                     | The coordinator's `name` input.  |
+| `--json`    |                                                | Print the results as JSON.       |
