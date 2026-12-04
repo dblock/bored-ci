@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
-import { parseInteger, parseName } from '../src/inputs.js';
+import { parseInteger, parseName, parseOptionalInteger } from '../src/inputs.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -17,6 +17,16 @@ describe('parseInteger', () => {
   it.each(['', '0', '-1', '1.5', 'two'])('rejects %j', (value) => {
     expect(() => parseInteger('workers', value, 1)).toThrow(
       `Input workers must be a whole number of at least 1, not "${value}".`,
+    );
+  });
+});
+
+describe('parseOptionalInteger', () => {
+  it('is undefined when empty and parses whole numbers otherwise', () => {
+    expect(parseOptionalInteger('workers', ' ', 1)).toBeUndefined();
+    expect(parseOptionalInteger('workers', '2', 1)).toBe(2);
+    expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
+      'Input workers must be a whole number of at least 1, not "0".',
     );
   });
 });

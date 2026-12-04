@@ -11,4 +11,5 @@
 - [#8](https://github.com/dblock/bored-ci/pull/8): Test endpoint publishing and discovery, the Pinggy tunnel, and a real bore tunnel end to end - [@dblock](https://github.com/dblock).
 - [#9](https://github.com/dblock/bored-ci/pull/9): Benchmark the queue with `npm run bench` and in CI - [@dblock](https://github.com/dblock).
 - [#10](https://github.com/dblock/bored-ci/pull/10): Document other test runners and what happens when the coordinator or workers fail to start - [@dblock](https://github.com/dblock).
+- [#11](https://github.com/dblock/bored-ci/pull/11): Make the coordinator's `workers` input optional, and let workers that start after the coordinator finished exit successfully - [@dblock](https://github.com/dblock).
 - Your contribution here.

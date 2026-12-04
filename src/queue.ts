@@ -25,7 +25,10 @@ export interface Worker extends WorkerInfo {
 export interface Progress {
   total: number;
   completed: number;
+  // Workers that finished or were lost.
   done: number;
+  // Workers that registered, including those that are done.
+  registered: number;
 }
 
 export interface Summary {

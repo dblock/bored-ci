@@ -73987,20 +73987,24 @@ async function coordinate(queue, options) {
     for (const id of await queue.requeueLost()) {
       log2(`Worker ${id} stopped sending heartbeats, so its tasks are back on the queue.`);
     }
-    const { total, completed, done } = await queue.progress();
-    const line = `Completed ${completed} of ${total} task(s); ${done} of ${workers} worker(s) finished.`;
+    const { total, completed, done, registered } = await queue.progress();
+    const expected = workers ?? registered;
+    const line = `Completed ${completed} of ${total} task(s); ${done} of ${expected} worker(s) finished.`;
     if (line !== last) log2(last = line);
-    if (done >= workers) {
+    if (workers !== void 0 && done >= workers) {
       return completed >= total ? { ok: true, message: `Completed ${total} task(s) on ${workers} worker(s).` } : {
         ok: false,
         message: `${total - completed} task(s) did not run, because every worker finished or was lost.`
       };
     }
+    if (workers === void 0 && completed >= total && done >= registered) {
+      return { ok: true, message: `Completed ${total} task(s) on ${registered} worker(s).` };
+    }
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       return {
         ok: false,
-        message: `Timed out with ${done} of ${workers} worker(s) finished and ${completed} of ${total} task(s) completed.`
+        message: `Timed out with ${done} of ${expected} worker(s) finished and ${completed} of ${total} task(s) completed.`
       };
     }
     await queue.waitForSignal(Math.max(1, Math.min(signalSeconds, Math.ceil(remaining / 1e3))));
@@ -117945,16 +117949,22 @@ var FILE = "endpoint.json";
 function artifactName(name, attempt = process.env.GITHUB_RUN_ATTEMPT ?? "1") {
   return `${name}-endpoint-${attempt}`;
 }
-async function upload(name, content, artifacts) {
+function doneArtifactName(name, attempt = process.env.GITHUB_RUN_ATTEMPT ?? "1") {
+  return `${name}-done-${attempt}`;
+}
+async function upload(artifact, content, artifacts) {
   const dir = await mkdtemp(join4(tmpdir(), "bored-ci-"));
   await writeFile2(join4(dir, FILE), JSON.stringify(content));
-  await artifacts.uploadArtifact(artifactName(name), [join4(dir, FILE)], dir, { retentionDays: 1 });
+  await artifacts.uploadArtifact(artifact, [join4(dir, FILE)], dir, { retentionDays: 1 });
 }
 async function publishEndpoint(name, store, endpoint2, artifacts = new DefaultArtifactClient()) {
-  await upload(name, { store, host: endpoint2.host, port: endpoint2.port }, artifacts);
+  await upload(artifactName(name), { store, host: endpoint2.host, port: endpoint2.port }, artifacts);
 }
 async function publishFailure(name, error2, artifacts = new DefaultArtifactClient()) {
-  await upload(name, { error: error2 }, artifacts);
+  await upload(artifactName(name), { error: error2 }, artifacts);
+}
+async function publishDone(name, artifacts = new DefaultArtifactClient()) {
+  await upload(doneArtifactName(name), { done: true }, artifacts);
 }
 
 // src/inputs.ts
@@ -117964,6 +117974,9 @@ function parseInteger(name, value, min) {
     throw new Error(`Input ${name} must be a whole number of at least ${min}, not "${value}".`);
   }
   return Number(trimmed);
+}
+function parseOptionalInteger(name, value, min) {
+  return value.trim() === "" ? void 0 : parseInteger(name, value, min);
 }
 function parseName(value) {
   const trimmed = value.trim();
@@ -118183,12 +118196,13 @@ var ValkeyQueue = class {
     return tasks.filter((_2, i) => results[i] === "failed");
   }
   async progress() {
-    const [total, completed, done] = await Promise.all([
+    const [total, completed, done, registered] = await Promise.all([
       this.client.get(this.key("total")),
       this.client.get(this.key("completed")),
-      this.client.scard(this.key("done"))
+      this.client.scard(this.key("done")),
+      this.client.scard(this.key("workers"))
     ]);
-    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done };
+    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done, registered };
   }
   // Whether every task has a final result.
   async drained() {
@@ -118811,7 +118825,7 @@ function parseTunnel(value) {
 var published = false;
 async function main(name) {
   const list = getInput("list", { required: true });
-  const workers = parseInteger("workers", getInput("workers", { required: true }), 1);
+  const workers = parseOptionalInteger("workers", getInput("workers"), 1);
   const batchSize = parseInteger("batch-size", getInput("batch-size"), 1);
   const retries = parseInteger("retries", getInput("retries"), 0);
   const timeoutMinutes = parseInteger("timeout-minutes", getInput("timeout-minutes"), 1);
@@ -118844,8 +118858,10 @@ async function main(name) {
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutMinutes * 6e4, log: info });
     const summary2 = await queue.summary();
     await summary.addRaw(renderSummary(summary2, tasks.length)).write();
-    if (outcome.ok) info(outcome.message);
-    else setFailed(outcome.message);
+    if (outcome.ok) {
+      await publishDone(name).catch((error2) => warning(message(error2)));
+      info(outcome.message);
+    } else setFailed(outcome.message);
   } finally {
     queues.forEach((queue) => queue.close());
     tunnel2?.stop();

@@ -57,7 +57,7 @@ describe('openBore', () => {
       const queue = await connectValkey(tunnel, prefix(), 30_000);
       try {
         await queue.fill(['a', 'b'], { batchSize: 1, retries: 0 });
-        expect(await queue.progress()).toEqual({ total: 2, completed: 0, done: 0 });
+        expect(await queue.progress()).toEqual({ total: 2, completed: 0, done: 0, registered: 0 });
       } finally {
         queue.close();
       }

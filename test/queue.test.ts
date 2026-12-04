@@ -33,12 +33,12 @@ describe('ValkeyQueue', () => {
     await q.fill(['a', 'b', 'c'], { batchSize: 2, retries: 0 });
     const id = await q.register(info, 30);
     await q.complete(id, await q.take(id, 2), true, 0);
-    expect(await q.progress()).toEqual({ total: 3, completed: 2, done: 0 });
+    expect(await q.progress()).toEqual({ total: 3, completed: 2, done: 0, registered: 1 });
     expect(await q.drained()).toBe(false);
     await q.complete(id, await q.take(id, 2), false, 0);
     expect(await q.drained()).toBe(true);
     expect(await q.finish(id)).toEqual(['c']);
-    expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1 });
+    expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1, registered: 1 });
   });
 
   it('is drained at once when there are no tasks', async () => {

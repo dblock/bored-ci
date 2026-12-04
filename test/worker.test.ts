@@ -21,7 +21,7 @@ describe('work', () => {
     expect(results.flatMap((result) => result.tasks).sort()).toEqual([...tasks].sort());
     expect(results.every((result) => result.failed.length === 0)).toBe(true);
     expect(Math.max(...batches.map((batch) => batch.length))).toBe(3);
-    expect(await q.progress()).toEqual({ total: 20, completed: 20, done: 3 });
+    expect(await q.progress()).toEqual({ total: 20, completed: 20, done: 3, registered: 3 });
   });
 
   it('reports the tasks that failed on this worker', async () => {

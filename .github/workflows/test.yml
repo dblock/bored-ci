@@ -83,7 +83,6 @@ jobs:
         uses: ./coordinator
         with:
           list: cd demo && find spec -name '*_spec.rb' | sort
-          workers: 3
           batch-size: 2
           retries: 1
           timeout-minutes: 15

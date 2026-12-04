@@ -12,7 +12,7 @@ describe('startContainer', () => {
         const queue = await kind.connect(container, 'test', 30_000);
         try {
           await queue.fill(['a'], { batchSize: 1, retries: 0 });
-          expect(await queue.progress()).toEqual({ total: 1, completed: 0, done: 0 });
+          expect(await queue.progress()).toEqual({ total: 1, completed: 0, done: 0, registered: 0 });
         } finally {
           queue.close();
         }

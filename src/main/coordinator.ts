@@ -2,8 +2,8 @@ import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { coordinate } from '../coordinator.js';
-import { publishEndpoint, publishFailure } from '../endpoint.js';
-import { parseInteger, parseName } from '../inputs.js';
+import { publishDone, publishEndpoint, publishFailure } from '../endpoint.js';
+import { parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
 import { parseStore } from '../stores/index.js';
@@ -15,7 +15,7 @@ let published = false;
 
 async function main(name: string): Promise<void> {
   const list = core.getInput('list', { required: true });
-  const workers = parseInteger('workers', core.getInput('workers', { required: true }), 1);
+  const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const batchSize = parseInteger('batch-size', core.getInput('batch-size'), 1);
   const retries = parseInteger('retries', core.getInput('retries'), 0);
   const timeoutMinutes = parseInteger('timeout-minutes', core.getInput('timeout-minutes'), 1);
@@ -53,8 +53,11 @@ async function main(name: string): Promise<void> {
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutMinutes * 60_000, log: core.info });
     const summary = await queue.summary();
     await core.summary.addRaw(renderSummary(summary, tasks.length)).write();
-    if (outcome.ok) core.info(outcome.message);
-    else core.setFailed(outcome.message);
+    if (outcome.ok) {
+      // Workers that start after this find the queue gone, so tell them first that there is nothing left to do.
+      await publishDone(name).catch((error: unknown) => core.warning(message(error)));
+      core.info(outcome.message);
+    } else core.setFailed(outcome.message);
   } finally {
     queues.forEach((queue) => queue.close());
     tunnel?.stop();

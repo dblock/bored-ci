@@ -7,6 +7,11 @@ export function parseInteger(name: string, value: string, min: number): number {
   return Number(trimmed);
 }
 
+// Parses an optional integer input, which is undefined when empty.
+export function parseOptionalInteger(name: string, value: string, min: number): number | undefined {
+  return value.trim() === '' ? undefined : parseInteger(name, value, min);
+}
+
 // Parses a key prefix, which also names the endpoint artifact, so it is limited to characters valid in both.
 export function parseName(value: string): string {
   const trimmed = value.trim();
