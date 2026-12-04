@@ -100,6 +100,64 @@ describe('ValkeyQueue', () => {
     expect((await q.summary()).results).toEqual({ a: 'flaky', b: 'failed', c: 'passed' });
   });
 
+  it('takes auto batches up to a share of the estimated time left, never less than the overhead', async () => {
+    const q = queue();
+    const batching = { kind: 'auto', max: 10 } as const;
+    const timings = { overhead: 3, tasks: { a: 8, b: 4, c: 2, d: 1, e: 1, f: 1 } };
+    await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching, retries: 0 }, timings);
+    const id = await q.register(info, 30);
+    const batches: string[][] = [];
+    for (let batch = await q.take(id, batching); batch.length > 0; batch = await q.take(id, batching)) {
+      batches.push(batch);
+    }
+    expect(batches).toEqual([['a'], ['b'], ['c', 'd'], ['e', 'f']]);
+    const one = { kind: 'auto', max: 1 } as const;
+    await q.fill(['d', 'e', 'f'], { batching: one, retries: 0 }, timings);
+    expect(await q.take(id, one)).toEqual(['d']);
+  });
+
+  it('puts the estimates of a lost worker back in the time left', async () => {
+    const q = queue();
+    const batching = { kind: 'auto', max: 10 } as const;
+    await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 0, tasks: { a: 1, b: 1, c: 1, d: 1 } });
+    const lost = await q.register(info, 1);
+    const alive = await q.register(info, 30);
+    expect(await q.take(lost, batching)).toEqual(['a']);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await q.requeueLost()).toEqual([lost]);
+    expect(await q.take(alive, batching)).toEqual(['a', 'b']);
+  });
+
+  it('ignores timings for none of the tasks', async () => {
+    const q = queue();
+    const batching = { kind: 'auto', max: 10 } as const;
+    await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 1, tasks: { gone: 1 } });
+    const id = await q.register(info, 30);
+    expect(await q.take(id, batching)).toEqual(['a', 'b']);
+  });
+
+  it('times each batch from taking it to reporting it, leaving out the batches of lost workers', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c'], { batching: fixed(2), retries: 1 });
+    const lost = await q.register(info, 1);
+    const alive = await q.register(info, 30);
+    expect(await q.batches()).toEqual([]);
+    const batch = await q.take(alive, fixed(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await q.complete(alive, batch, false, 1);
+    expect(await q.take(lost, fixed(2))).toEqual(['a']);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    await q.requeueLost();
+    await q.complete(lost, ['a'], true, 1);
+    await q.complete(alive, await q.take(alive, fixed(2)), true, 1);
+    await q.complete(alive, await q.take(alive, fixed(2)), true, 1);
+    const batches = await q.batches();
+    expect(batches.map(({ tasks }) => tasks)).toEqual([['a', 'b'], ['b'], ['a', 'c']]);
+    expect(batches[0]!.seconds).toBeGreaterThanOrEqual(0.05);
+    await q.complete(alive, ['c'], true, 1);
+    expect(await q.batches()).toHaveLength(3);
+  });
+
   it('records each worker and its status', async () => {
     const q = queue();
     await q.fill(['a', 'b'], { batching: fixed(1), retries: 0 });

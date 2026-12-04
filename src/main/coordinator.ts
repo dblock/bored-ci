@@ -1,16 +1,26 @@
+import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { coordinate } from '../coordinator.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
-import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger } from '../inputs.js';
+import { orderByTimings, recordTimings, type Cache } from '../history.js';
+import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger, parseTimings } from '../inputs.js';
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
 import { parseTunnel, type Tunnel } from '../tunnels/index.js';
+
+const cache: Cache = {
+  available: () => actionsCache.isFeatureAvailable(),
+  restore: (paths, key, prefixes) => actionsCache.restoreCache(paths, key, prefixes),
+  save: (paths, key) => actionsCache.saveCache(paths, key),
+};
+
+const log = { info: (line: string) => core.info(line), warning: (line: string) => core.warning(line) };
 
 // Whether workers have been told where the queue is, or else that the coordinator failed.
 let published = false;
@@ -24,14 +34,18 @@ async function main(name: string): Promise<void> {
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
+  // Fixed batches hold as many tasks as they are told to, so only auto batches use timings.
+  const prefix = parseTimings(core.getInput('timings'));
+  const timed = prefix !== undefined && batching.kind === 'auto' ? `${prefix}-${name}` : undefined;
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
     );
   }
 
-  const tasks = await listTasks(list);
-  core.info(`Found ${tasks.length} task(s).`);
+  const listed = await listTasks(list);
+  core.info(`Found ${listed.length} task(s).`);
+  const { tasks, timings } = timed ? await orderByTimings(timed, listed, cache, log) : { tasks: listed };
 
   let container: Container | undefined;
   let tunnel: Tunnel | undefined;
@@ -43,7 +57,7 @@ async function main(name: string): Promise<void> {
     core.info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 60_000);
     queues.push(queue);
-    await queue.fill(tasks, { batching, retries });
+    await queue.fill(tasks, { batching, retries }, timings);
 
     // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
     // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
@@ -71,8 +85,9 @@ async function main(name: string): Promise<void> {
 
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1000, log: core.info });
     const summary = await queue.summary();
-    await core.summary.addRaw(renderSummary(summary, tasks.length)).write();
-    await publishResults(name, { total: tasks.length, ...summary }).catch((error: unknown) =>
+    const learned = timed ? await recordTimings(timed, queue, listed, timings, cache, log) : undefined;
+    await core.summary.addRaw(renderSummary(summary, tasks.length, learned)).write();
+    await publishResults(name, { total: tasks.length, ...summary, timings: learned }).catch((error: unknown) =>
       core.warning(`Could not publish the results: ${message(error)}`),
     );
     if (outcome.ok) {

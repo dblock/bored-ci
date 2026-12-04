@@ -174,7 +174,11 @@ Options:
         );
         return 1;
       }
-      context.out(values.json ? `${JSON.stringify(results, null, 2)}\n` : heading + renderText(results, results.total));
+      context.out(
+        values.json
+          ? `${JSON.stringify(results, null, 2)}\n`
+          : heading + renderText(results, results.total, results.timings),
+      );
       return 0;
     },
   };

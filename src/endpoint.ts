@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import type { Endpoint } from './client.js';
 import type { Summary } from './queue.js';
+import type { Timings } from './timings.js';
 import { message } from './client.js';
 
 const FILE = 'endpoint.json';
@@ -25,9 +26,11 @@ export function resultsArtifactName(name: string, attempt = process.env.GITHUB_R
 
 export const RESULTS_FILE = 'results.json';
 
-// What the results artifact holds: the number of tasks and the queue's summary.
+// What the results artifact holds: the number of tasks, the queue's summary, and the timings that the coordinator
+// learned from the run, if any.
 export interface Results extends Summary {
   total: number;
+  timings?: Timings;
 }
 
 // The coordinator failed before workers could connect, so waiting longer will not help.

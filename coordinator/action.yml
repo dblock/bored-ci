@@ -14,6 +14,9 @@ inputs:
   batch:
     description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, auto with another largest batch, such as auto:20, or a number for batches of that size.
     default: auto
+  timings:
+    description: Run the slowest tasks first and size auto batches by time, from timings of earlier runs kept in the Actions cache; false turns this off, and another value replaces the bored-ci-timings prefix of their file.
+    default: 'true'
   retries:
     description: How many times to retry a failed task, possibly on another worker.
     default: '0'

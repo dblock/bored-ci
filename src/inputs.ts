@@ -31,6 +31,23 @@ export function parseBatch(value: string): Batching {
   );
 }
 
+export const TIMINGS_PREFIX = 'bored-ci-timings';
+
+// Parses the prefix of the file and cache keys that hold the timings of earlier runs: true, or empty, for the default
+// prefix, false to turn timings off, or another prefix. Like names, prefixes cannot hold a colon, which ends the
+// prefix of a cache key.
+export function parseTimings(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (trimmed === '' || trimmed.toLowerCase() === 'true') return TIMINGS_PREFIX;
+  if (trimmed.toLowerCase() === 'false') return undefined;
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(trimmed)) {
+    throw new Error(
+      `Input timings must be true, false, or a prefix that starts with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
+    );
+  }
+  return trimmed;
+}
+
 // Parses how workers prove that they belong to the run before they reach the queue.
 export function parseAuth(value: string): Auth {
   const trimmed = value.trim();

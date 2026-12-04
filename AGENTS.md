@@ -4,12 +4,12 @@ Read [CONTRIBUTING](CONTRIBUTING.md) for commands and pull request rules and [DE
 
 ## Purpose
 
-bored-ci distributes tests across GitHub Actions jobs from a queue that a coordinator job runs in a container and exposes through a TCP tunnel. It needs no service outside GitHub Actions and the tunnel. It does not run tests itself, split tests by timing history, or keep state between workflow runs.
+bored-ci distributes tests across GitHub Actions jobs from a queue that a coordinator job runs in a container and exposes through a TCP tunnel. It needs no service outside GitHub Actions and the tunnel. It does not run tests itself and keeps no state between runs except task timings in the Actions cache.
 
 ## Layout
 
 - `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a bundle in its `dist`, built from `src/main`. The bundles are not committed: each release tags a build commit that adds them, as [RELEASING](RELEASING.md) describes.
-- `src/cli.ts` is the `bored-ci` command, with a module per subcommand in `src/cli`; `src/runners.ts` holds the workflow recipe for each test runner. `src/plan.ts` estimates batches with the formula of the Valkey store's `TAKE` script; change both together, as a test compares them.
+- `src/cli.ts` is the `bored-ci` command, with a module per subcommand in `src/cli`; `src/runners.ts` holds the workflow recipe for each test runner. `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time; change both together, as tests compare them. `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
 - `docs` holds the user documentation: failure handling, a page for each store in `docs/stores` and tunnel in `docs/tunnels`, and examples for test runners in `docs/runners`; add a page with each new store or tunnel.
 - `test` holds the Vitest tests, `bench` the queue benchmark, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
