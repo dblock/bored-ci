@@ -15,13 +15,18 @@ export function artifactName(name: string, attempt = process.env.GITHUB_RUN_ATTE
 // The coordinator failed before workers could connect, so waiting longer will not help.
 export class CoordinatorFailedError extends Error {}
 
-export function parseEndpoint(text: string): Endpoint {
-  const value = JSON.parse(text) as Partial<Endpoint> & { error?: unknown };
+// Where workers find the queue: the kind of store, by name, and its public address.
+export interface Published extends Endpoint {
+  store: string;
+}
+
+export function parseEndpoint(text: string): Published {
+  const value = JSON.parse(text) as Partial<Published> & { error?: unknown };
   if (typeof value.error === 'string') throw new CoordinatorFailedError(`The coordinator failed: ${value.error}`);
-  if (typeof value.host !== 'string' || typeof value.port !== 'number') {
+  if (typeof value.store !== 'string' || typeof value.host !== 'string' || typeof value.port !== 'number') {
     throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   }
-  return { host: value.host, port: value.port };
+  return { store: value.store, host: value.host, port: value.port };
 }
 
 async function upload(name: string, content: object): Promise<void> {
@@ -30,8 +35,8 @@ async function upload(name: string, content: object): Promise<void> {
   await new DefaultArtifactClient().uploadArtifact(artifactName(name), [join(dir, FILE)], dir, { retentionDays: 1 });
 }
 
-export async function publishEndpoint(name: string, endpoint: Endpoint): Promise<void> {
-  await upload(name, { host: endpoint.host, port: endpoint.port });
+export async function publishEndpoint(name: string, store: string, endpoint: Endpoint): Promise<void> {
+  await upload(name, { store, host: endpoint.host, port: endpoint.port });
 }
 
 // Tells waiting workers that the coordinator failed, so that they fail at once with its error.
@@ -45,7 +50,7 @@ export async function discoverEndpoint(
   timeoutMs: number,
   intervalMs: number,
   log: (line: string) => void,
-): Promise<Endpoint> {
+): Promise<Published> {
   const client = new DefaultArtifactClient();
   const artifact = artifactName(name);
   const deadline = Date.now() + timeoutMs;

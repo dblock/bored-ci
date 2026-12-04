@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coordinate } from '../src/coordinator.js';
 import { work } from '../src/worker.js';
-import { client, queue } from './valkey.js';
+import { queue } from './valkey.js';
 
 const workOptions = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
 
@@ -10,7 +10,7 @@ describe('coordinate', () => {
     const q = queue();
     await q.fill(['a', 'b', 'c'], { batchSize: 1, retries: 0 });
     const lines: string[] = [];
-    const coordinating = coordinate(q, client(), {
+    const coordinating = coordinate(q, {
       workers: 2,
       timeoutMs: 10_000,
       signalSeconds: 1,
@@ -31,7 +31,7 @@ describe('coordinate', () => {
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
     await q.take(lost, 2);
     const lines: string[] = [];
-    const outcome = await coordinate(q, client(), {
+    const outcome = await coordinate(q, {
       workers: 1,
       timeoutMs: 10_000,
       signalSeconds: 1,
@@ -47,7 +47,7 @@ describe('coordinate', () => {
   it('times out when workers do not finish', async () => {
     const q = queue();
     await q.fill(['a'], { batchSize: 1, retries: 0 });
-    const outcome = await coordinate(q, client(), { workers: 1, timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
+    const outcome = await coordinate(q, { workers: 1, timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
     expect(outcome).toEqual({
       ok: false,
       message: 'Timed out with 0 of 1 worker(s) finished and 0 of 1 task(s) completed.',

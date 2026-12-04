@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { connect, message, waitForPing } from '../src/client.js';
+import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
 import { parseInteger, parseName } from '../src/inputs.js';
-import { parsePort } from '../src/store.js';
+import { parsePort } from '../src/stores/container.js';
+import { findStore, parseStore, STORES } from '../src/stores/index.js';
+import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
 import { renderSummary } from '../src/summary.js';
 
 describe('parseInteger', () => {
@@ -57,6 +59,48 @@ describe('waitForPing', () => {
     await expect(waitForPing(client, 200, 50)).rejects.toThrow('Valkey did not answer within 0s:');
     client.disconnect();
   });
+
+  it('closes the connection when the queue does not answer', async () => {
+    await expect(connectValkey({ host: '127.0.0.1', port: 1 }, 'test', 200)).rejects.toThrow(
+      'Valkey did not answer within 0s:',
+    );
+  });
+});
+
+describe('parseStore', () => {
+  it('runs the pinned image of a kind', () => {
+    expect(parseStore(' valkey ')).toEqual({ kind: STORES.valkey, image: 'valkey/valkey:9.2' });
+  });
+
+  it('runs another tag of the image', () => {
+    expect(parseStore('valkey:8.1-alpine')).toEqual({ kind: STORES.valkey, image: 'valkey/valkey:8.1-alpine' });
+  });
+
+  it('rejects other kinds', () => {
+    for (const value of ['redis', '', 'toString', 'valkey/valkey:9.2']) {
+      expect(() => parseStore(value)).toThrow(
+        `Input store must be a kind or kind:tag, not "${value}"; the kinds are valkey.`,
+      );
+    }
+  });
+
+  it('rejects tags that Docker would not accept', () => {
+    for (const value of ['valkey:', 'valkey:-x', 'valkey:a:b', 'valkey:a/b']) {
+      expect(() => parseStore(value)).toThrow(
+        `Input store must be a kind or kind:tag, not "${value}"; the tag is not valid.`,
+      );
+    }
+  });
+});
+
+describe('findStore', () => {
+  it('finds a store by name', () => {
+    expect(findStore('valkey')).toBe(STORES.valkey);
+  });
+
+  it('rejects names it does not know', () => {
+    expect(() => findStore('mongodb')).toThrow('bored-ci has no store named "mongodb"; the stores are valkey.');
+  });
 });
 
 describe('message', () => {
@@ -82,7 +126,11 @@ describe('endpoint', () => {
   });
 
   it('parses an endpoint', () => {
-    expect(parseEndpoint('{"host":"bore.pub","port":41234}')).toEqual({ host: 'bore.pub', port: 41234 });
+    expect(parseEndpoint('{"store":"valkey","host":"bore.pub","port":41234}')).toEqual({
+      store: 'valkey',
+      host: 'bore.pub',
+      port: 41234,
+    });
   });
 
   it('fails with the error that the coordinator published', () => {
@@ -92,7 +140,9 @@ describe('endpoint', () => {
   });
 
   it('rejects anything else', () => {
-    expect(() => parseEndpoint('{"host":"bore.pub"}')).toThrow('The endpoint artifact holds no endpoint');
+    for (const text of ['{"host":"bore.pub"}', '{"host":"bore.pub","port":41234}']) {
+      expect(() => parseEndpoint(text)).toThrow('The endpoint artifact holds no endpoint');
+    }
   });
 });
 
