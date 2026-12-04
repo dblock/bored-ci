@@ -1,31 +1,45 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cli, USAGE } from '../src/cli.js';
-
-function capture(args: string[]) {
-  let out = '';
-  let err = '';
-  const code = cli(args, '1.2.3', { out: (text) => (out += text), err: (text) => (err += text) });
-  return { code, out, err };
-}
+import { USAGE } from '../src/cli.js';
+import { init } from '../src/cli/init.js';
+import { capture, directory } from './helpers/cli.js';
 
 describe('cli', () => {
-  it('prints the version', () => {
-    for (const flag of ['--version', '-v']) expect(capture([flag])).toEqual({ code: 0, out: '1.2.3\n', err: '' });
+  it('prints the version', async () => {
+    for (const flag of ['--version', '-v']) expect(await capture([flag])).toEqual({ code: 0, out: '1.2.3\n', err: '' });
   });
 
-  it('prints usage without arguments or with help', () => {
-    for (const args of [[], ['--help'], ['-h']]) expect(capture(args)).toEqual({ code: 0, out: USAGE, err: '' });
+  it('prints usage without arguments or with help', async () => {
+    for (const args of [[], ['--help'], ['-h']]) expect(await capture(args)).toEqual({ code: 0, out: USAGE, err: '' });
+    expect(USAGE).toContain('init     Write a workflow');
   });
 
-  it('fails on unknown or extra arguments', () => {
-    for (const args of [['run'], ['--version', 'extra']]) {
-      const { code, out, err } = capture(args);
+  it("prints a command's usage", async () => {
+    for (const flag of ['--help', '-h'])
+      expect(await capture(['init', flag])).toEqual({ code: 0, out: init.usage, err: '' });
+  });
+
+  it('fails on unknown commands or extra arguments', async () => {
+    for (const args of [['unknown'], ['--version', 'extra'], ['--help', 'extra']]) {
+      const { code, out, err } = await capture(args);
       expect(code).toBe(1);
       expect(out).toBe('');
       expect(err).toBe(`Unknown arguments: ${args.join(' ')}.\n\n${USAGE}`);
+    }
+  });
+
+  it("fails on unknown options with the command's usage", async () => {
+    for (const args of [
+      ['init', '--unknown'],
+      ['init', 'positional'],
+    ]) {
+      const { code, out, err } = await capture(args);
+      expect(code).toBe(1);
+      expect(out).toBe('');
+      expect(err.endsWith(`\n\n${init.usage}`)).toBe(true);
     }
   });
 });
@@ -48,5 +62,9 @@ describe('cli bundle', () => {
       code: 1,
       stderr: expect.stringContaining('Unknown arguments: unknown.') as unknown,
     });
+    const project = await directory();
+    await writeFile(join(project, 'go.mod'), 'module example.com/project\n');
+    const { stdout } = await run(process.execPath, [resolve(entry), 'init', '--output', '-'], { cwd: project });
+    expect(stdout).toContain('run: go test');
   });
 });

@@ -28,7 +28,7 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 ## Tests
 
-Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a bore server on the same machine, so it needs to reach GitHub releases. The action entry points in `src/main` run only end to end in the `Test` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnels. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.
+Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a bore server on the same machine, so it needs to reach GitHub releases. Command tests call `cli` in temporary directories, and one runs the built bundle as the package `bin`. The action entry points in `src/main` run only end to end in the `Test` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnels. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.
 
 ## Benchmarks
 
