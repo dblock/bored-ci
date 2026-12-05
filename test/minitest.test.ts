@@ -1,0 +1,40 @@
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { adapter, hasGem, rubyEnv as env, serveFixture } from './adapters.js';
+
+const minitest = adapter('minitest.rb');
+
+describe.skipIf(!hasGem('minitest'))('the Minitest adapter', () => {
+  const server = (args = '') => serveFixture('minitest', `bundle exec ruby '${minitest}' ${args}`, env);
+
+  it('runs every batch in one process and replies with the test files that failed', async () => {
+    const { server: s, lines, loads } = await server();
+    expect(await s.run(['test/pass_test.rb', 'test/fail_test.rb'])).toEqual(['test/fail_test.rb']);
+    expect(await s.run(['test/fail_test.rb'])).toEqual(['test/fail_test.rb']);
+    expect(await s.run(['test/pass_test.rb', 'test/nested'])).toEqual(['test/nested']);
+    expect(await s.run(['./test/pass_test.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(await loads()).toBe(1);
+    expect(lines).toEqual([]);
+  }, 60_000);
+
+  it('fails only a test file that does not load, every time it runs', async () => {
+    const { server: s } = await server();
+    expect(await s.run(['test/pass_test.rb', 'test/broken_test.rb'])).toEqual(['test/broken_test.rb']);
+    expect(await s.run(['test/broken_test.rb'])).toEqual(['test/broken_test.rb']);
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('passes its arguments to every batch', async () => {
+    const { server: s } = await server("--name '/passes/'");
+    expect(await s.run(['test/fail_test.rb', 'test/nested'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('refuses to run without file descriptor 3', () => {
+    expect(() => execFileSync('bundle', ['exec', 'ruby', minitest], { env, stdio: 'pipe' })).toThrow(
+      /Run this adapter with the serve input of the bored-ci worker/,
+    );
+  });
+});

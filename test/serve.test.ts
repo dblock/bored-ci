@@ -108,6 +108,11 @@ describe('parseRunner', () => {
       command: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb" --tag ~slow',
     });
     expect(parseRunner('', 'rspec-queue')).toEqual({ kind: 'serve', command: 'rspec-queue' });
+    expect(parseRunner('', 'minitest --seed 1')).toEqual({
+      kind: 'serve',
+      command: 'bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb" --seed 1',
+    });
+    expect(parseRunner('', 'toString')).toEqual({ kind: 'serve', command: 'toString' });
     for (const [run, serve] of [
       ['', ' '],
       ['rspec', 'ruby serve.rb'],
