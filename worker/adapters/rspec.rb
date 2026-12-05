@@ -16,13 +16,19 @@ rescue Errno::EBADF, ArgumentError
 end
 replies.sync = true
 
-# The tasks of a batch whose files hold the given failed examples, matching a task that names a file, a directory, or a
-# file with line numbers or example ids.
+# The tasks of a batch that hold the given failed examples: a task that names example ids, such as
+# spec/user_spec.rb[1:2], holds the examples with those ids and the ones in the groups with those ids, and a task that
+# names a file, a directory, or a file with line numbers holds the examples of its files.
 def failed_tasks(tasks, examples)
-  files = examples.map { |example| File.expand_path(example.metadata[:rerun_file_path]) }.uniq
+  failed = examples.map { |example| [File.expand_path(example.metadata[:rerun_file_path]), example.id[/\[([\d:,]+)\]\z/, 1]] }
   tasks.select do |task|
+    ids = task[/\[([\d:,]+)\]\z/, 1]&.split(',')
     path = File.expand_path(task.sub(/(:\d+)+\z|\[[\d:,]+\]\z/, ''))
-    files.any? { |file| file == path || file.start_with?("#{path}/") }
+    failed.any? do |file, id|
+      next file == path || file.start_with?("#{path}/") if ids.nil?
+
+      file == path && ids.any? { |wanted| id == wanted || id.to_s.start_with?("#{wanted}:") }
+    end
   end
 end
 

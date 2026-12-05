@@ -150,8 +150,10 @@ describe('describeSizes', () => {
     await mkdir(join(cwd, 'spec'));
     for (const file of ['Gemfile', 'spec/b_spec.rb', 'spec/a_spec.rb']) await writeFile(join(cwd, file), '');
     expect((await capture(['list', '--list', 'files', '--tasks'], cwd)).out).toBe('spec/a_spec.rb\nspec/b_spec.rb\n');
-    const { code, err } = await capture(['list', '--list', 'tests', '--tasks'], cwd);
+    const { code, err } = await capture(['list', '--list', 'rspec:suites', '--tasks'], cwd);
     expect(code).toBe(1);
-    expect(err).toContain('bored-ci cannot list the tests of RSpec; use list: files, or a command that prints them.');
+    expect(err).toContain(
+      'bored-ci cannot list the suites of RSpec; use list: files or tests, or a command that prints them.',
+    );
   });
 });
