@@ -90,7 +90,7 @@ end
 local size = tonumber(ARGV[2])
 if ARGV[1] ~= 'fixed' then
   local done = redis.call('SCARD', KEYS[5])
-  local expected = tonumber(redis.call('HGET', KEYS[9], 'workers') or '0')
+  local expected = tonumber(redis.call('HGET', KEYS[9], 'workers') or redis.call('HGET', KEYS[9], 'jobs') or '0')
   local active = math.max(redis.call('SCARD', KEYS[4]) - done, expected - done, 1)
   local share = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
   local overhead = redis.call('HGET', KEYS[9], 'overhead')
@@ -278,8 +278,9 @@ export class ValkeyQueue implements Queue {
   // Registers a worker and starts its heartbeat, returning its id.
   async register(info: WorkerInfo, heartbeatSeconds: number): Promise<string> {
     const id = String(await this.client.incr(this.key('sequence')));
-    await this.client
-      .multi()
+    const multi = this.client.multi();
+    if (info.jobs !== undefined) multi.hset(this.key('options'), 'jobs', info.jobs);
+    await multi
       .hset(this.key('worker', id), 'job', info.job, 'runner', info.runner, 'status', 'running', 'started', Date.now())
       .sadd(this.key('workers'), id)
       .set(this.key('heartbeat', id), 1, 'EX', heartbeatSeconds)

@@ -110,6 +110,22 @@ describe('ValkeyQueue', () => {
     expect(await q.take(first, batching)).toHaveLength(6);
   });
 
+  it("counts the jobs of the first worker's matrix, unless the coordinator has a number of workers", async () => {
+    const tasks = Array.from({ length: 40 }, (_, index) => `t${index}`);
+    const batching = { kind: 'auto', max: 50 } as const;
+    const q = queue();
+    await q.fill(tasks, { batching, retries: 0 });
+    const first = await q.register({ ...info, jobs: 4 }, 30);
+    expect(await q.options()).toEqual({ batching, retries: 0 });
+    expect(await q.take(first, batching)).toHaveLength(5);
+    const set = queue();
+    await set.fill(tasks, { batching, retries: 0, workers: 2 });
+    expect(await set.take(await set.register({ ...info, jobs: 4 }, 30), batching)).toHaveLength(10);
+    const alone = queue();
+    await alone.fill(tasks, { batching, retries: 0 });
+    expect(await alone.take(await alone.register(info, 30), batching)).toHaveLength(20);
+  });
+
   it('gives the first worker of several a time batch that is its share of the estimated time', async () => {
     const q = queue();
     const batching = { kind: 'time', max: 10 } as const;
