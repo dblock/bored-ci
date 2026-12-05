@@ -65,6 +65,6 @@ describe('cli bundle', () => {
     const project = await directory();
     await writeFile(join(project, 'go.mod'), 'module example.com/project\n');
     const { stdout } = await run(process.execPath, [resolve(entry), 'init', '--output', '-'], { cwd: project });
-    expect(stdout).toContain('run: go test');
+    expect(stdout).toContain('run: go\n');
   });
 });

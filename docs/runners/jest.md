@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: npx jest --listTests | sed "s|^$PWD/||" | sort
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -34,8 +34,10 @@ jobs:
       - run: npm ci
       - uses: dblock/bored-ci/worker@v0
         with:
-          run: npx jest --runTestsByPath
+          run: jest
 ```
+
+`list: files` is short for `list: npx jest --listTests | sed "s|^$PWD/||" | sort`, and `run: jest` for `run: npx jest --runTestsByPath`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: jest:files` names it where a project has several.
 
 `jest --listTests` prints absolute paths, so `sed` makes them relative to the repository, which keeps the summary short. `--runTestsByPath` runs exactly the files given, rather than treating them as patterns that may match others. Each batch starts Node and Jest again, which can instead start [once](#loading-once).
 

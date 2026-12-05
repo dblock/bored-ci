@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: find test -name '*_test.rb' | sort
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -29,8 +29,10 @@ jobs:
           bundler-cache: true
       - uses: dblock/bored-ci/worker@v0
         with:
-          run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
+          run: minitest
 ```
+
+`list: files` is short for `list: find test -name '*_test.rb' | sort`, and `run: minitest` for `run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: minitest:files` names it where a project has several.
 
 Test files require `minitest/autorun`, usually through a `test_helper`, which runs their tests when Ruby exits. Each batch starts a new Ruby process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a test file, or load it [once](#loading-once). Ruby exits with an error when any test fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
 
@@ -55,8 +57,8 @@ A slow test file keeps one worker busy while the others run out of work, since a
 ```yaml
 - uses: dblock/bored-ci/coordinator@v0
   with:
-    list: grep -H -o 'def test_[A-Za-z0-9_?!]*' $(find test -name '*_test.rb' | sort) | sed 's/:def /:/'
+    list: tests
     workers: 3
 ```
 
-This lists tests written as `def test_name`; for tests declared another way, such as Rails' `test "name"`, print the names that Minitest gives them. A worker loads a test file the first time a batch names one of its tests, and runs only the tests that the batch names. The adapter reports each failed test on its own, and fails a task that names a test that its file does not define. Timings are then kept for each test, so the slowest tests run first.
+`list: tests` is short for `list: grep -H -o 'def test_[A-Za-z0-9_?!]*' $(find test -name '*_test.rb' | sort) | sed 's/:def /:/'`, and workers must use `serve: minitest`, since `run: minitest` requires files. It lists tests written as `def test_name`; for tests declared another way, such as Rails' `test "name"`, print the names that Minitest gives them. A worker loads a test file the first time a batch names one of its tests, and runs only the tests that the batch names. The adapter reports each failed test on its own, and fails a task that names a test that its file does not define. Timings are then kept for each test, so the slowest tests run first.

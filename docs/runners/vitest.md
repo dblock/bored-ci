@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: npx vitest list --filesOnly | sort
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -34,8 +34,10 @@ jobs:
       - run: npm ci
       - uses: dblock/bored-ci/worker@v0
         with:
-          run: npx vitest run
+          run: vitest
 ```
+
+`list: files` is short for `list: npx vitest list --filesOnly | sort`, and `run: vitest` for `run: npx vitest run`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: vitest:files` names it where a project has several.
 
 `vitest list --filesOnly` prints the test files relative to the project. `vitest run` treats each file it is given as a filter that matches every test file whose path contains it, so `a.test.ts` also runs `b/a.test.ts`; the adapter below runs exactly the files given. Each batch starts Node, Vitest and its Vite server again, which can instead start [once](#loading-once).
 

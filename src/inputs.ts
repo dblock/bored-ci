@@ -1,3 +1,4 @@
+import { runCommand as namedRunCommand } from './runners.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
@@ -72,14 +73,15 @@ export const ADAPTERS: Record<string, string> = {
 };
 
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
-// serve starts one once that speaks the serve protocol. A serve input that names an adapter, with or without arguments
+// serve starts one once that speaks the serve protocol. A run input that is the id of a test runner runs its usual
+// command. A serve input that names an adapter, with or without arguments
 // for it, runs that adapter.
 export function parseRunner(run: string, serve: string): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
     throw new Error('Set exactly one of the run and serve inputs, not both or neither.');
   }
-  if (runCommand !== '') return { kind: 'run', command: runCommand };
+  if (runCommand !== '') return { kind: 'run', command: namedRunCommand(runCommand) };
   const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
   const adapter = Object.hasOwn(ADAPTERS, name) ? ADAPTERS[name] : undefined;
   return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -29,7 +29,9 @@ jobs:
           go-version-file: go.mod
       - uses: dblock/bored-ci/worker@v0
         with:
-          run: go test
+          run: go
 ```
+
+`list: files` is short for `list: find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u`, and `run: go` for `run: go test`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: go:files` names it where a project has several.
 
 Tasks are package directories, such as `./internal/queue`, which `go test` takes as arguments. The coordinator needs no Go, since `find` lists them; with Go set up in the coordinator, `go list ./...` lists every package instead, including those without tests.

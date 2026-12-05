@@ -19,12 +19,23 @@ async function defaultBranch(cwd: string): Promise<string> {
   return remote?.replace(/^origin\//, '') ?? (await git(cwd, 'branch', '--show-current')) ?? 'main';
 }
 
-async function chooseRunner(id: string | undefined, context: Context): Promise<{ runner: Runner; reason: string }> {
-  if (id !== undefined) return { runner: option(() => findRunner(id)), reason: `Using ${findRunner(id).name}.` };
+async function chooseRunner(
+  id: string | undefined,
+  context: Context,
+): Promise<{ runner: Runner; reason: string; qualified: boolean }> {
   const detected = await detectRunners(context.cwd);
   const [only] = detected;
+  if (id !== undefined) {
+    const runner = option(() => findRunner(id));
+    // The coordinator detects the runner as here, so list: files works only when it finds this runner alone.
+    return { runner, reason: `Using ${runner.name}.`, qualified: detected.length !== 1 || only?.runner !== runner };
+  }
   if (detected.length === 1 && only) {
-    return { runner: only.runner, reason: `Detected ${only.runner.name} (${only.files.join(' and ')}).` };
+    return {
+      runner: only.runner,
+      reason: `Detected ${only.runner.name} (${only.files.join(' and ')}).`,
+      qualified: false,
+    };
   }
   throw new UsageError(
     detected.length === 0
@@ -58,9 +69,9 @@ Options:
   async run(values, context) {
     const workers = integer('workers', values.workers as string, 1);
     const batching = batch(values.batch as string);
-    const { runner, reason } = await chooseRunner(values.runner as string | undefined, context);
+    const { runner, reason, qualified } = await chooseRunner(values.runner as string | undefined, context);
     const branch = (values.branch as string | undefined) ?? (await defaultBranch(context.cwd));
-    const text = workflow(runner, { workers, batch: (values.batch as string).trim(), branch });
+    const text = workflow(runner, { workers, batch: (values.batch as string).trim(), branch, qualified });
     const output = values.output as string;
     if (output === '-') {
       context.out(text);

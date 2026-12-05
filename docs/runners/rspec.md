@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: find spec -name '*_spec.rb' | sort
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -29,8 +29,10 @@ jobs:
           bundler-cache: true
       - uses: dblock/bored-ci/worker@v0
         with:
-          run: bundle exec rspec
+          run: rspec
 ```
+
+`list: files` is short for `list: find spec -name '*_spec.rb' | sort`, and `run: rspec` for `run: bundle exec rspec`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: rspec:files` names it where a project has several.
 
 The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a spec file, or load it [once](#loading-once). `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
 

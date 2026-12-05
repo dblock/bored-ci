@@ -97,7 +97,9 @@ describe('Server', () => {
 
 describe('parseRunner', () => {
   it('takes exactly one of run and serve', () => {
-    expect(parseRunner(' rspec ', '')).toEqual({ kind: 'run', command: 'rspec' });
+    expect(parseRunner(' rake test ', '')).toEqual({ kind: 'run', command: 'rake test' });
+    expect(parseRunner(' rspec ', '')).toEqual({ kind: 'run', command: 'bundle exec rspec' });
+    expect(parseRunner('rspec --fail-fast', '')).toEqual({ kind: 'run', command: 'rspec --fail-fast' });
     expect(parseRunner('', 'ruby serve.rb')).toEqual({ kind: 'serve', command: 'ruby serve.rb' });
     expect(parseRunner('', ' rspec ')).toEqual({
       kind: 'serve',
