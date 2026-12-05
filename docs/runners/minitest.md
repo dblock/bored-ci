@@ -1,0 +1,49 @@
+# Minitest
+
+The coordinator lists test files, and each worker requires a batch of them with Ruby, which runs their tests when it exits:
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dblock/bored-ci/coordinator@v0
+        with:
+          list: find test -name '*_test.rb' | sort
+
+  worker:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: dblock/bored-ci/worker@v0
+        with:
+          run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
+```
+
+Test files require `minitest/autorun`, usually through a `test_helper`, which runs their tests when Ruby exits. Each batch starts a new Ruby process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a test file, or load it [once](#loading-once). Ruby exits with an error when any test fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
+
+## Loading Once
+
+With `serve: minitest` instead of `run`, each worker loads the application once and runs every batch in the same process, using the adapter that comes with the worker:
+
+```yaml
+- uses: dblock/bored-ci/worker@v0
+  with:
+    serve: minitest
+```
+
+The adapter runs `bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`, with `test` and `lib` on the load path, and `serve: minitest --seed 1` passes its arguments, such as `--seed`, `--name` or `--exclude`, to every batch. To run it elsewhere, such as in a subdirectory, write the command out, as in `serve: cd app && bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`. Tasks are test files or directories of `_test.rb` files. The adapter reports the test files that failed, so a failing test no longer fails the whole batch; a test file that does not load fails every time it runs, and an error outside tests fails the whole batch.
+
+Each test file loads once per worker, the first time a batch holds it, and a batch runs only the test classes that its files defined, so a test file retried on the same worker runs its tests again without loading it again. Batches share the process, so state that a test leaves behind, such as globals or constants, carries over to the next batch, and `Minitest.after_run` hooks run when the adapter exits, not after each batch. Rails projects that run `rails test` need its setup, such as fixtures and the test database, loaded by their `test_helper`, as it usually is.

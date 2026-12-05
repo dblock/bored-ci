@@ -1,32 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Server } from '../src/serve.js';
+import { adapter, hasGem, rubyEnv as env, serveFixture } from './adapters.js';
 
-const gemfile = resolve('demo/Gemfile');
-const adapter = resolve('worker/adapters/rspec.rb');
-const env = { ...process.env, BUNDLE_GEMFILE: gemfile };
+const rspec = adapter('rspec.rb');
 
-function hasRSpec(): boolean {
-  try {
-    execFileSync('bundle', ['exec', 'ruby', '-e', 'require "rspec/core"'], { env, stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// The Unit Tests workflow installs the demo's gems, so these run there; locally they need Ruby and bundle install in demo.
-describe.skipIf(!hasRSpec())('the RSpec adapter', () => {
-  async function server(args = '') {
-    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-rspec-'));
-    await cp(resolve('test/fixtures/rspec'), dir, { recursive: true });
-    const lines: string[] = [];
-    const s = new Server(`bundle exec ruby '${adapter}' ${args}`, { cwd: dir, env, log: (line) => lines.push(line) });
-    return { server: s, lines, loads: async () => Number(await readFile(join(dir, 'loads'), 'utf8')) };
-  }
+describe.skipIf(!hasGem('rspec/core'))('the RSpec adapter', () => {
+  const server = (args = '') => serveFixture('rspec', `bundle exec ruby '${rspec}' ${args}`, env);
 
   it('runs every batch in one process and replies with the spec files that failed', async () => {
     const { server: s, lines, loads } = await server();
@@ -57,7 +36,7 @@ describe.skipIf(!hasRSpec())('the RSpec adapter', () => {
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {
-    expect(() => execFileSync('bundle', ['exec', 'ruby', adapter], { env, stdio: 'pipe' })).toThrow(
+    expect(() => execFileSync('bundle', ['exec', 'ruby', rspec], { env, stdio: 'pipe' })).toThrow(
       /Run this adapter with the serve input of the bored-ci worker/,
     );
   });

@@ -51,20 +51,24 @@ export function parseTimings(value: string): string | undefined {
 
 export type Runner = { kind: 'run' | 'serve'; command: string };
 
+// The adapters that come with the worker, in the BORED_CI_ADAPTERS directory, and the commands that run them.
+export const ADAPTERS: Record<string, string> = {
+  rspec: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"',
+  minitest: 'bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"',
+};
+
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
-// serve starts one once that speaks the serve protocol. A serve input of rspec, with or without arguments for it, runs
-// the RSpec adapter that comes with the worker, in the BORED_CI_ADAPTERS directory.
+// serve starts one once that speaks the serve protocol. A serve input that names an adapter, with or without arguments
+// for it, runs that adapter.
 export function parseRunner(run: string, serve: string): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
     throw new Error('Set exactly one of the run and serve inputs, not both or neither.');
   }
   if (runCommand !== '') return { kind: 'run', command: runCommand };
-  const rspec = /^rspec(\s.*)?$/s.exec(serveCommand);
-  return {
-    kind: 'serve',
-    command: rspec ? `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"${rspec[1] ?? ''}` : serveCommand,
-  };
+  const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
+  const adapter = Object.hasOwn(ADAPTERS, name) ? ADAPTERS[name] : undefined;
+  return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };
 }
 
 // Parses how workers prove that they belong to the run before they reach the queue.

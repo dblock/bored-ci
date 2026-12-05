@@ -50,7 +50,7 @@ jobs:
 
 The `list` command prints one task per line, and the `run` command runs a batch of them, which are appended to it as arguments, so tasks can be test files for any test runner. A worker job fails when any of its tests fail; the coordinator job fails only when the tests could not all run, and writes a summary of every worker, failed test and flaky test to the run. See [Failures](docs/failures.md) for how bored-ci handles failed and flaky tests, lost and late workers, and a coordinator that cannot start, and [Security](docs/security.md) for how it keeps others out of the queue.
 
-There are complete examples for [RSpec](docs/runners/rspec.md), [Jest](docs/runners/jest.md), [pytest](docs/runners/pytest.md) and [Go](docs/runners/go.md).
+There are complete examples for [RSpec](docs/runners/rspec.md), [Minitest](docs/runners/minitest.md), [Jest](docs/runners/jest.md), [pytest](docs/runners/pytest.md) and [Go](docs/runners/go.md).
 
 The coordinator advertises its queue through a workflow artifact. Once the queue answers through the tunnel, the coordinator uploads an artifact named `<name>-endpoint-<run attempt>`, such as `bored-ci-endpoint-1`, that holds the kind of store and its public host and port, and keeps it for a day. Workers in the same run look for that artifact every 5 seconds for up to `wait` seconds, then connect to the address in it, so they need no token and no input naming the address. When the coordinator fails before then, the artifact holds its error instead, and when every task has a final result, it uploads `<name>-done-<run attempt>` so that workers that start later have nothing to do; see [Failures](docs/failures.md).
 
@@ -77,12 +77,12 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 ### Worker
 
-| Input   | Default    | Description                                                                                                                                                                                                     |
-| ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run`   |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line.                                                                                                            |
-| `serve` |            | A bash command that starts a runner once and feeds it every batch, which speaks the [serve protocol](DESIGN.md#serve), or `rspec` for [RSpec](docs/runners/rspec.md#loading-once); set either `run` or `serve`. |
-| `wait`  | `600`      | How long to wait for the coordinator to publish its queue, in seconds.                                                                                                                                          |
-| `name`  | `bored-ci` | The name of the coordinator's queue.                                                                                                                                                                            |
+| Input   | Default    | Description                                                                                                                                                                                                                                                                                                                            |
+| ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`   |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line.                                                                                                                                                                                                                                   |
+| `serve` |            | A bash command that starts a runner once and feeds it every batch, which speaks the [serve protocol](DESIGN.md#serve), or the name of an adapter that comes with the worker: `rspec` for [RSpec](docs/runners/rspec.md#loading-once) or `minitest` for [Minitest](docs/runners/minitest.md#loading-once); set either `run` or `serve`. |
+| `wait`  | `600`      | How long to wait for the coordinator to publish its queue, in seconds.                                                                                                                                                                                                                                                                 |
+| `name`  | `bored-ci` | The name of the coordinator's queue.                                                                                                                                                                                                                                                                                                   |
 
 It sets the `tasks` output to the number of tasks it ran.
 
