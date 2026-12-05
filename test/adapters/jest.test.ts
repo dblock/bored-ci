@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Server } from '../src/serve.js';
-import { adapter } from './adapters.js';
+import { Server } from '../../src/serve.js';
+import { adapter } from './helpers.js';
 
 const jest = adapter('jest.mjs');
 // In place, so that the fixture resolves Jest from the repository's node_modules.

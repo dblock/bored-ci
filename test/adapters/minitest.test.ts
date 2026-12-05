@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { adapter, hasGem, rubyEnv as env, serveFixture } from './adapters.js';
+import { adapter, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
 
 const minitest = adapter('minitest.rb');
 
-describe.skipIf(!hasGem('minitest'))('the Minitest adapter', () => {
+describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', () => {
   const server = (args = '') => serveFixture('minitest', `bundle exec ruby '${minitest}' ${args}`, env);
 
   it('runs every batch in one process and replies with the test files that failed', async () => {

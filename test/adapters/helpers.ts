@@ -2,12 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Server } from '../src/serve.js';
+import { Server } from '../../src/serve.js';
 
-// The demo's gems, which the Unit Tests workflow installs, also hold the gems for the tests of the Ruby adapters.
-export const rubyEnv = { ...process.env, BUNDLE_GEMFILE: resolve('demo/Gemfile') };
+// The tests of the Ruby adapters run with the gems of BUNDLE_GEMFILE, which the Adapters workflow sets for each, or
+// else with the demo's gems.
+export const rubyEnv = { ...process.env, BUNDLE_GEMFILE: process.env.BUNDLE_GEMFILE || resolve('demo/Gemfile') };
 
-// Whether Ruby can load a library with the demo's gems; locally the Ruby adapter tests need bundle install in demo.
+// Whether Ruby can load a library with those gems; locally the Ruby adapter tests need bundle install in demo, and they
+// skip without it, but not in CI, where a missing gem fails them.
 export function hasGem(library: string): boolean {
   try {
     execFileSync('bundle', ['exec', 'ruby', '-e', `require "${library}"`], { env: rubyEnv, stdio: 'ignore' });

@@ -1,0 +1,42 @@
+name: Ruby Adapters
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  adapter:
+    name: ${{ matrix.entry.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { name: RSpec, test: rspec, ruby: '4.0', bundle: demo }
+          - { name: Minitest 6, test: minitest, ruby: '4.0', bundle: demo }
+          - { name: Minitest 5, test: minitest, ruby: '3.4', bundle: test/bundles/minitest-5 }
+    env:
+      # The tests of the Ruby adapters run with the gems of this bundle.
+      BUNDLE_GEMFILE: ${{ github.workspace }}/${{ matrix.entry.bundle }}/Gemfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.entry.ruby }}
+          bundler-cache: true
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run Tests
+        run: npm run test:adapters -- test/adapters/${{ matrix.entry.test }}.test.ts

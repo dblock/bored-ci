@@ -12,7 +12,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - `src/cli.ts` is the `bored-ci` command, with a module per subcommand in `src/cli`; `src/runners.ts` holds the workflow recipe for each test runner. `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time; change both together, as tests compare them. `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
 - `docs` holds the user documentation: failure handling, a page for each store in `docs/stores` and tunnel in `docs/tunnels`, and examples for test runners in `docs/runners`; add a page with each new store or tunnel.
-- `test` holds the Vitest tests, `bench` the queue benchmark, `demo` the RSpec specs that the `Test` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
+- `test` holds the Vitest tests, `bench` the queue benchmark, `test/adapters` the tests of the adapters in `worker/adapters`, `demo` the RSpec specs that the `Demo` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
 
 ## Invariants
 
@@ -36,7 +36,7 @@ npm test
 npm run build
 ```
 
-`npm test` needs a Valkey server (see CONTRIBUTING) and reports coverage. Add behavioral tests for new behavior and errors, aim for full coverage of `src` outside the action entry points, and explain any remaining gap in the pull request.
+`npm test` needs a Valkey server (see CONTRIBUTING) and reports coverage. After changing an adapter, also run `npm run test:adapters`, which needs `bundle install` in `demo` for the Ruby adapters; add a job for a new adapter to the `Ruby Adapters` or `Node Adapters` workflow. Add behavioral tests for new behavior and errors, aim for full coverage of `src` outside the action entry points, and explain any remaining gap in the pull request.
 
 ## Pull Requests
 

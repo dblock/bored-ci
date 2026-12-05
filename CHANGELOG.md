@@ -16,6 +16,7 @@
 - [#33](https://github.com/dblock/bored-ci/pull/33): Add a Demo to the README, comparing bored-ci with parallel_tests-ci on the specs of Posebook - [@dblock](https://github.com/dblock).
 - [#29](https://github.com/dblock/bored-ci/pull/29): Add a Jest adapter for the worker `serve` input, `serve: jest`, which starts Jest once - [@dblock](https://github.com/dblock).
 - [#30](https://github.com/dblock/bored-ci/pull/30): Add a Vitest adapter for the worker `serve` input, `serve: vitest`, which starts Vitest and its Vite server once - [@dblock](https://github.com/dblock).
+- [#31](https://github.com/dblock/bored-ci/pull/31): Run the adapter tests, the demo and the benchmark in workflows of their own, and test the Minitest adapter against Minitest 5 - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)
