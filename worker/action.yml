@@ -8,7 +8,7 @@ inputs:
   run:
     description: >-
       A bash command that runs a batch of tasks, which are appended to it as arguments and also given in
-      BORED_CI_TASKS, one per line, or the name of a test runner for its usual command, rspec, minitest, jest, vitest, pytest or go; set either run or serve.
+      BORED_CI_TASKS, one per line, or the name of a test runner for its usual command, rspec, minitest, jest, vitest, pytest, go or cargo; set either run or serve.
     required: false
   serve:
     description: >-

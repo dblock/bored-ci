@@ -1,0 +1,12 @@
+name: Cargo
+detect:
+  - exists: [Cargo.toml]
+list:
+  files: "cargo test --tests -- --list --format terse | sed -n 's/: test$//p' | sort -u"
+  tests: "cargo test --tests -- --list --format terse | sed -n 's/: test$//p' | sort -u"
+run: cargo test --tests -- --exact
+setup:
+  coordinator:
+    - uses: Swatinem/rust-cache@v2
+  worker:
+    - uses: Swatinem/rust-cache@v2
