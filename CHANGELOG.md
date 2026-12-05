@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (Next)
+## 0.2.0 (2026/12/05)
 
 - [#17](https://github.com/dblock/bored-ci/pull/17): Publish a `bored-ci` npm package with a command that prints its version and usage and no dependencies, released with the actions - [@dblock](https://github.com/dblock).
 - [#18](https://github.com/dblock/bored-ci/pull/18): Add `bored-ci init`, which detects a project's test runner and writes a workflow that runs its tests across worker jobs - [@dblock](https://github.com/dblock).
@@ -19,7 +19,6 @@
 - [#31](https://github.com/dblock/bored-ci/pull/31): Run the adapter tests, the demo and the benchmark in workflows of their own, and test the Minitest adapter against Minitest 5 - [@dblock](https://github.com/dblock).
 - [#36](https://github.com/dblock/bored-ci/pull/36): When re-running only failed jobs, workers replay the failed tasks after waiting `replay` seconds for a coordinator - [@dblock](https://github.com/dblock).
 - [#37](https://github.com/dblock/bored-ci/pull/37): Add a coordinator `bail` input and a `bored-ci run --bail` option, which stop taking tasks after that many fail - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.1.0 (2026/12/04)
 
