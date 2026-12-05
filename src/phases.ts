@@ -8,7 +8,8 @@ export interface Phase {
   finished: number;
 }
 
-// Times consecutive phases: each one lasts from the end of the one before it, or from when the stopwatch started.
+// Times phases: lap times consecutive ones, each from the end of the lap before it or from when the stopwatch started,
+// and time times work that runs alongside others.
 export class Stopwatch {
   readonly phases: Phase[] = [];
   private last: number;
@@ -21,6 +22,15 @@ export class Stopwatch {
     const finished = this.now();
     this.phases.push({ name, started: this.last, finished });
     this.last = finished;
+  }
+
+  async time<T>(name: string, work: Promise<T>): Promise<T> {
+    const started = this.now();
+    try {
+      return await work;
+    } finally {
+      this.phases.push({ name, started, finished: this.now() });
+    }
   }
 }
 

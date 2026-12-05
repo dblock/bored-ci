@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 import type { Endpoint } from '../client.js';
 
@@ -25,11 +26,42 @@ export function parsePort(output: string): number {
   return Number(match[1]);
 }
 
-// Starts a container with its port published on a random local port, reachable only from this machine.
-export async function startContainer(image: string, port: number): Promise<Container> {
+// Finds a local port that nothing listens on, for a container whose address must be known before it starts.
+export function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+// Pulls an image, which starting a container otherwise does when the machine does not have it.
+export async function pullImage(image: string): Promise<void> {
+  await docker('pull', '--quiet', image);
+}
+
+// Starts a container with its port published on a local port, a random one unless given, reachable only from this
+// machine.
+export async function startContainer(image: string, port: number, localPort?: number): Promise<Container> {
   const container = `bored-ci-${randomBytes(4).toString('hex')}`;
-  await docker('run', '--detach', '--rm', '--name', container, '--publish', `127.0.0.1::${port}`, image);
-  return { container, host: '127.0.0.1', port: parsePort(await docker('port', container, `${port}/tcp`)) };
+  await docker(
+    'run',
+    '--detach',
+    '--rm',
+    '--name',
+    container,
+    '--publish',
+    `127.0.0.1:${localPort ?? ''}:${port}`,
+    image,
+  );
+  return {
+    container,
+    host: '127.0.0.1',
+    port: localPort ?? parsePort(await docker('port', container, `${port}/tcp`)),
+  };
 }
 
 export async function stopContainer(container: Container): Promise<void> {

@@ -268,7 +268,8 @@ describe('ValkeyQueue', () => {
     const alive = await q.register(info, 30);
     expect(await q.batches()).toEqual([]);
     const batch = await q.take(alive, fixed(2));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Longer than the 50 milliseconds that the batch must take, since timers and the store's clock round differently.
+    await new Promise((resolve) => setTimeout(resolve, 75));
     await q.complete(alive, batch, batch, 1);
     expect(await q.take(lost, fixed(2))).toEqual(['a']);
     await new Promise((resolve) => setTimeout(resolve, 1_100));
