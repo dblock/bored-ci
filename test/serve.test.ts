@@ -10,6 +10,7 @@ const RUNNER = `
 const fs = require('node:fs');
 const mode = process.env.MODE ?? '';
 if (mode === 'early') process.exit(2);
+if (mode === 'never') return setInterval(() => {}, 1000);
 fs.writeFileSync('started', String((Number(fs.existsSync('started') && fs.readFileSync('started', 'utf8')) || 0) + 1));
 fs.writeSync(3, mode === 'wrong' ? 'hello\\n' : 'ready\\n');
 if (mode === 'hang') setInterval(() => {}, 1000);
@@ -83,6 +84,17 @@ describe('Server', () => {
       'The serve command wrote "hello" instead of ready.',
     );
   });
+
+  it('stops a runner that is not ready yet, so that it does not outlive the worker', async () => {
+    const { server, lines } = await setup('never');
+    const start = server.start();
+    start.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await server.stop()).toBeUndefined();
+    await expect(start).rejects.toThrow('The serve command was stopped before it was ready.');
+    expect(await server.stop()).toBeUndefined();
+    expect(lines).toEqual([]);
+  }, 10_000);
 
   it('returns the exit status of the runner, and stops one that does not exit', async () => {
     const status = await setup('status');

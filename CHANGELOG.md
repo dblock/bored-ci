@@ -24,6 +24,7 @@
 - [#62](https://github.com/dblock/bored-ci/pull/62): Default the coordinator's `standby` input to `0`, so that no worker waits for the slowest one; set it to `1` to keep a worker for the tasks of a lost one - [@dblock](https://github.com/dblock).
 - [#63](https://github.com/dblock/bored-ci/pull/63): Run the Alpine image of Valkey, half the download, so that the coordinator's store starts sooner - [@dblock](https://github.com/dblock).
 - [#64](https://github.com/dblock/bored-ci/pull/64): Let the coordinator's `store` input name a whole image, such as `valkey=public.ecr.aws/valkey/valkey:9.2-alpine`, to pull it from another registry - [@dblock](https://github.com/dblock).
+- [#65](https://github.com/dblock/bored-ci/pull/65): Stop a worker's `serve` runner that is still starting when the worker finishes, such as one that starts after the coordinator is done, instead of hanging until the job times out - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

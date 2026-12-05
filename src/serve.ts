@@ -49,6 +49,8 @@ interface Running {
 // A runner that speaks the serve protocol, started with bash from the serve command.
 export class Server {
   private running?: Running;
+  // The runner from when it starts until it is ready, so that it can be stopped before it is.
+  private starting?: Running;
 
   constructor(
     private readonly command: string,
@@ -72,7 +74,10 @@ export class Server {
       child.on('close', (code, signal) => resolve(code ?? (signal ? 128 : 1)));
     });
     const running = { child, replies: new Lines(child.stdio[3] as Readable), exited };
+    this.starting = running;
     const line = await running.replies.next();
+    if (this.starting !== running) throw new Error('The serve command was stopped before it was ready.');
+    this.starting = undefined;
     if (line?.trim() === 'ready') {
       this.running = running;
       return;
@@ -103,8 +108,16 @@ export class Server {
   }
 
   // Closes the runner's standard input and waits for it to exit, stopping it after graceMs, and returns its exit
-  // status, if it was running.
+  // status, if it was running. A runner that is still starting has run nothing, and would otherwise become ready and
+  // wait for batches that never come, so it is stopped at once.
   async stop(graceMs = 60_000): Promise<number | undefined> {
+    const starting = this.starting;
+    if (starting) {
+      this.starting = undefined;
+      kill(starting.child);
+      await starting.exited;
+      return undefined;
+    }
     const running = this.running;
     if (!running) return undefined;
     this.running = undefined;
