@@ -45,7 +45,7 @@ async function main(name: string): Promise<void> {
   const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);
   const bail = parseInteger('bail', core.getInput('bail') || '0', 0);
-  const standby = parseStandby(core.getInput('standby') || '1', workers);
+  const standby = parseStandby(core.getInput('standby') || '0', workers);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));

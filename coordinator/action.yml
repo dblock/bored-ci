@@ -28,7 +28,7 @@ inputs:
     default: '0'
   standby:
     description: How many workers stand by when the queue is empty, for the tasks of workers that are lost, while the others exit; 0 lets every worker exit, and the number of workers keeps them all until every task is done.
-    default: '1'
+    default: '0'
   timeout:
     description: How long to wait for all workers to finish before failing, in seconds.
     default: '1800'
