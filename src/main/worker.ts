@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { message, type Endpoint } from '../client.js';
+import { message, sleep, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
 import {
   CoordinatorFailedError,
@@ -172,7 +172,7 @@ async function join(
     while (!(await registry.isReady(group))) {
       if (Date.now() >= deadline)
         throw new Error(`The coordinator did not fill the ${group} queue within 120 seconds.`);
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await sleep(250);
     }
   } finally {
     registry.close();

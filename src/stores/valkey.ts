@@ -1,6 +1,6 @@
 import { Valkey } from 'iovalkey';
 import type { Endpoint } from '../client.js';
-import { message } from '../client.js';
+import { message, sleep } from '../client.js';
 import { estimates, type BatchTime, type Timings } from '../timings.js';
 import {
   batchLimit,
@@ -52,7 +52,7 @@ export async function waitForPing(client: Valkey, timeoutMs: number, intervalMs 
     } finally {
       clearTimeout(timer);
     }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await sleep(intervalMs);
   }
 }
 

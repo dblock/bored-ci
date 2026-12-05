@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import { createInterface } from 'node:readline';
 import { PassThrough, type Readable } from 'node:stream';
+import { exitStatus } from './commands.js';
 
 // The serve protocol, between a worker and a runner that it starts once and feeds batches. The runner reads the
 // batches on its standard input, each a JSON array of tasks on one line, and writes its replies on file descriptor 3,
@@ -85,7 +86,7 @@ export class Server {
     child.stdin!.on('error', () => {});
     const exited = new Promise<number>((resolve) => {
       child.on('error', () => resolve(127));
-      child.on('close', (code, signal) => resolve(code ?? (signal ? 128 : 1)));
+      child.on('close', (code, signal) => resolve(exitStatus(code, signal)));
     });
     // A runner that exits without connecting has no more to say.
     if (listener) void exited.then(() => listener.close());

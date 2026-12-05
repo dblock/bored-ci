@@ -1,6 +1,7 @@
 import { spawn, type SpawnOptions } from 'node:child_process';
 
-// Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without blank lines.
+// Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without
+// blank lines.
 export async function listTasks(command: string, cwd?: string): Promise<string[]> {
   const child = spawn('bash', ['-eo', 'pipefail', '-c', command], { cwd, stdio: ['ignore', 'pipe', 'inherit'] });
   let output = '';
@@ -45,9 +46,14 @@ function spawnRun(command: string, tasks: string[], options: SpawnOptions) {
   });
 }
 
+// The exit status of a process that closed: its code, or 128 when a signal ended it.
+export function exitStatus(code: number | null, signal: NodeJS.Signals | null): number {
+  return code ?? (signal ? 128 : 1);
+}
+
 function exit(child: ReturnType<typeof spawn>): Promise<number> {
   return new Promise((resolve, reject) => {
     child.on('error', reject);
-    child.on('close', (code, signal) => resolve(code ?? (signal ? 128 : 1)));
+    child.on('close', (code, signal) => resolve(exitStatus(code, signal)));
   });
 }
