@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A coordinator and three workers run the RSpec specs in demo end to end, through the public tunnels.
+  # A coordinator and three workers run the RSpec specs in demo end to end, through the public tunnels; one of the
+  # workers uses the action at the root of the repository.
   coordinator:
     name: Coordinator
     runs-on: ubuntu-latest
@@ -38,7 +39,7 @@ jobs:
           timeout: 900
 
   worker:
-    name: Worker ${{ matrix.entry.worker }}
+    name: ${{ matrix.entry.name }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -48,9 +49,9 @@ jobs:
       fail-fast: false
       matrix:
         entry:
-          - { worker: 1 }
-          - { worker: 2 }
-          - { worker: 3 }
+          - { name: Worker 1, action: worker }
+          - { name: Worker 2, action: worker }
+          - { name: Root Action Worker, action: root }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -65,6 +66,12 @@ jobs:
           bundler-cache: true
           working-directory: demo
       - name: Work
+        if: matrix.entry.action == 'worker'
         uses: ./worker
+        with:
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
+      - name: Work with the Root Action
+        if: matrix.entry.action == 'root'
+        uses: ./
         with:
           serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

@@ -3,6 +3,7 @@
 ## 0.3.1 (Next)
 
 - [#67](https://github.com/dblock/bored-ci/pull/67): Test the serve runner, runner file, store and command-line branches that no test reached - [@dblock](https://github.com/dblock).
+- [#73](https://github.com/dblock/bored-ci/pull/73): Run fewer jobs in CI: the action at the root of the repository runs as a worker of the `Demo` workflow, in place of a `Root Action Demo` workflow, and the `Benchmark` workflow runs only on demand, rather than on every push and pull request - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.3.0 (2026/12/05)

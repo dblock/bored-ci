@@ -119,15 +119,13 @@ describe('the root action', () => {
     expect(root.runs).toEqual({ using: 'node24', main: 'dist/index.mjs' });
   });
 
-  it('runs in a demo workflow that differs from the one of the two actions only in the action it uses', () => {
-    const workflow = (path: string) => readFileSync(new URL(`../.github/workflows/${path}`, import.meta.url), 'utf8');
-    const jobs = (text: string) => (parse(text) as { jobs: unknown }).jobs;
-    const demo = workflow('demo.yml');
-    expect(demo).toContain('uses: ./coordinator');
-    expect(demo).toContain('uses: ./worker');
-    expect(jobs(workflow('demo-root.yml'))).toEqual(
-      jobs(demo.replace(/uses: \.\/(coordinator|worker)$/gm, 'uses: ./')),
-    );
+  it('runs in the demo workflow as a worker, with what the worker action is given', () => {
+    type Step = { uses?: string; with?: Record<string, string> };
+    const demo = readFileSync(new URL('../.github/workflows/demo.yml', import.meta.url), 'utf8');
+    const { steps } = (parse(demo) as { jobs: { worker: { steps: Step[] } } }).jobs.worker;
+    const given = (uses: string) => steps.filter((step) => step.uses === uses).map((step) => step.with);
+    expect(given('./')).toHaveLength(1);
+    expect(given('./')).toEqual(given('./worker'));
   });
 });
 
