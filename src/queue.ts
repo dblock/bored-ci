@@ -56,8 +56,9 @@ export interface Queue {
   heartbeat(id: string, heartbeatSeconds: number): Promise<void>;
   // Takes the next batch for a worker, retried tasks first, one at a time.
   take(id: string, batching: Batching): Promise<string[]>;
-  // Records the result of a batch, ignoring tasks that are no longer the worker's.
-  complete(id: string, tasks: string[], passed: boolean, retries: number): Promise<void>;
+  // Records the result of a batch, in which the given tasks failed and the others passed, ignoring tasks that are no
+  // longer the worker's.
+  complete(id: string, tasks: string[], failed: string[], retries: number): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.
   finish(id: string): Promise<string[]>;
   failedTasks(id: string): Promise<string[]>;

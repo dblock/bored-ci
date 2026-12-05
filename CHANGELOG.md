@@ -9,6 +9,7 @@
 - [#21](https://github.com/dblock/bored-ci/pull/21): Add `bored-ci status`, which prints the results of a workflow run from a results artifact that the coordinator now uploads - [@dblock](https://github.com/dblock).
 - [#23](https://github.com/dblock/bored-ci/pull/23): Run the slowest tasks first and size auto batches by time, from timings of earlier runs kept in the Actions cache - [@dblock](https://github.com/dblock).
 - [#24](https://github.com/dblock/bored-ci/pull/24): Size auto batches by count again and add `batch: time` to size them by estimated time, while both still run the slowest tasks first - [@dblock](https://github.com/dblock).
+- [#25](https://github.com/dblock/bored-ci/pull/25): Add a worker `serve` input, which starts a runner once and feeds it every batch, and record each task of a batch as passed or failed - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)

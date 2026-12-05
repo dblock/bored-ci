@@ -75,7 +75,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
               context.out(`[${runner}] ${passed ? 'passed' : 'failed'}: ${batch.join(' ')}\n`);
               if (!passed || values.verbose)
                 context.out(output.endsWith('\n') || output === '' ? output : `${output}\n`);
-              return passed;
+              return passed ? [] : batch;
             },
           });
         }),

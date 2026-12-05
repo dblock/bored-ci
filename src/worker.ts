@@ -3,7 +3,8 @@ import { message } from './client.js';
 
 export interface WorkOptions {
   info: WorkerInfo;
-  run: (tasks: string[]) => Promise<boolean>;
+  // Runs a batch, returning the tasks in it that failed.
+  run: (tasks: string[]) => Promise<string[]>;
   heartbeatSeconds: number;
   heartbeatIntervalMs: number;
   pollMs: number;
@@ -33,8 +34,8 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
     for (;;) {
       const batch = await queue.take(id, batching);
       if (batch.length > 0) {
-        const passed = await run(batch);
-        await queue.complete(id, batch, passed, retries);
+        const failed = await run(batch);
+        await queue.complete(id, batch, failed, retries);
         batch.forEach((task) => ran.add(task));
         continue;
       }

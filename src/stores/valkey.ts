@@ -117,20 +117,25 @@ redis.call('HSET', KEYS[8], ARGV[3], now())
 return tasks
 `;
 
-// Records the result of a batch. A task counts only if it is still in the worker's in-flight list: a lost worker's
-// tasks have already been put back on the queue, so a late result from it is ignored. A failed task goes on the retry
+// Records the result of a batch, given its failed tasks and then all of its tasks. A task counts only if it is still
+// in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
+// it is ignored. A failed task goes on the retry
 // list while it has retries left, and is complete when it passes or runs out of retries. The tasks that count, and the
 // milliseconds since the worker took them, go on the list of timed batches.
 const COMPLETE = `
-local passed = ARGV[1] == '1'
-local retries = tonumber(ARGV[2])
+local retries = tonumber(ARGV[1])
+local count = tonumber(ARGV[3])
+local failed = {}
+for i = 4, 3 + count do
+  failed[ARGV[i]] = true
+end
 local counted = {}
-for i = 4, #ARGV do
+for i = 4 + count, #ARGV do
   local t = ARGV[i]
   if redis.call('LREM', KEYS[1], 1, t) == 1 then
     table.insert(counted, t)
     redis.call('RPUSH', KEYS[6], t)
-    if passed then
+    if not failed[t] then
       local attempts = tonumber(redis.call('HGET', KEYS[3], t) or '0')
       redis.call('HSET', KEYS[2], t, attempts > 0 and 'flaky' or 'passed')
       redis.call('INCR', KEYS[5])
@@ -146,13 +151,13 @@ for i = 4, #ARGV do
     end
   end
 end
-local started = redis.call('HGET', KEYS[7], ARGV[3])
+local started = redis.call('HGET', KEYS[7], ARGV[2])
 if started and #counted > 0 then
   local time = redis.call('TIME')
   local ms = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000) - tonumber(started)
   redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted}))
 end
-redis.call('HDEL', KEYS[7], ARGV[3])
+redis.call('HDEL', KEYS[7], ARGV[2])
 return 1
 `;
 
@@ -267,7 +272,7 @@ export class ValkeyQueue implements Queue {
     )) as string[];
   }
 
-  async complete(id: string, tasks: string[], passed: boolean, retries: number): Promise<void> {
+  async complete(id: string, tasks: string[], failed: string[], retries: number): Promise<void> {
     if (tasks.length === 0) return;
     await this.client.eval(
       COMPLETE,
@@ -280,9 +285,10 @@ export class ValkeyQueue implements Queue {
       this.key('worker', id, 'tasks'),
       this.key('started'),
       this.key('batches'),
-      passed ? 1 : 0,
       retries,
       id,
+      failed.length,
+      ...failed,
       ...tasks,
     );
   }

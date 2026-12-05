@@ -18,7 +18,11 @@ describe('coordinate', () => {
     });
     await Promise.all(
       [1, 2].map((n) =>
-        work(q, { ...workOptions, info: { job: 'worker', runner: `${n}` }, run: async (batch) => batch[0] !== 'b' }),
+        work(q, {
+          ...workOptions,
+          info: { job: 'worker', runner: `${n}` },
+          run: async (batch) => batch.filter((task) => task === 'b'),
+        }),
       ),
     );
     expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 2 worker(s).' });
@@ -50,7 +54,7 @@ describe('coordinate', () => {
     const lines: string[] = [];
     const coordinating = coordinate(q, { timeoutMs: 10_000, signalSeconds: 1, log: (line) => lines.push(line) });
     await Promise.all(
-      [1, 2].map((n) => work(q, { ...workOptions, info: { job: 'worker', runner: `${n}` }, run: async () => true })),
+      [1, 2].map((n) => work(q, { ...workOptions, info: { job: 'worker', runner: `${n}` }, run: async () => [] })),
     );
     expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 2 worker(s).' });
     expect(lines.at(-1)).toBe('Completed 3 of 3 task(s); 2 of 2 worker(s) finished.');
@@ -60,7 +64,7 @@ describe('coordinate', () => {
     const q = queue();
     await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const idle = await q.register({ job: 'worker', runner: 'idle' }, 30);
-    await work(q, { ...workOptions, info: { job: 'worker', runner: 'busy' }, run: async () => true });
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'busy' }, run: async () => [] });
     const outcome = await coordinate(q, { timeoutMs: 1_000, signalSeconds: 1, log: () => {} });
     expect(outcome).toEqual({
       ok: false,
