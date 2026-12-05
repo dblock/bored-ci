@@ -96,17 +96,27 @@ export function queueKey(id: string, queue: string | undefined, separator: '/' |
   return queue === undefined ? id : `${id}${separator}${queue}`;
 }
 
-// What a worker hears when it joins a coordinator with the name of its queue: that the coordinator holds the queue, or
-// that it does not, with the queues it holds, because it has as many queues as it expects, or has finished.
-export type Joined = { joined: true } | { joined: false; reason: 'full' | 'finished'; queues: string[] };
+// The inputs with which the workers of a queue set its options in place of the coordinator's.
+export const SETTINGS = ['workers', 'batch', 'retries', 'bail', 'standby'] as const;
+
+// What the first worker of a queue gave for those inputs, as their text, without the ones it left unset.
+export type QueueSettings = Partial<Record<(typeof SETTINGS)[number], string>>;
+
+// What a worker hears when it joins a coordinator with the name of its queue: that the coordinator holds the queue,
+// with the settings of its first worker, or that it does not, with the queues it holds, because it has as many queues
+// as it expects, or has finished.
+export type Joined =
+  { joined: true; settings: QueueSettings } | { joined: false; reason: 'full' | 'finished'; queues: string[] };
 
 // The queues that workers ask a coordinator for by name, which it fills as it hears of them. Each kind of store in
 // src/stores implements it.
 export interface Registry {
   // Limits how many queues may join.
   limit(queues: number): Promise<void>;
-  // Asks for a queue, which the coordinator then fills.
-  join(queue: string): Promise<Joined>;
+  // Asks for a queue, which the coordinator then fills with the settings of the first worker to ask.
+  join(queue: string, settings?: QueueSettings): Promise<Joined>;
+  // The settings of the first worker of a queue that joined.
+  settings(queue: string): Promise<QueueSettings>;
   // The queues that workers have asked for.
   joined(): Promise<string[]>;
   // Tells workers that a queue is filled.

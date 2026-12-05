@@ -12,23 +12,19 @@ inputs:
     description: >-
       The file of a custom test runner, which the list, run and serve inputs then name like the ones that come with bored-ci, and which list: files uses. Looked for with or without .yml in the working directory, then in the root of the repository, then in .github/bored-ci/runners.
   workers:
-    description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
+    description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts. On a worker that names its queue with the queue input, workers, batch, retries, bail and standby set these for that queue alone, in place of the coordinator's, and every worker of a queue gives the same.
     required: false
   batch:
-    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, or a number for batches of that size.
-    default: auto
+    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, or a number for batches of that size; auto by default.
   timings:
     description: Run the slowest tasks first in auto and time batches, keep the slowest out of the same auto batch, and size time batches, from timings of earlier runs kept in the Actions cache; false turns this off, and another value replaces the bored-ci-timings prefix of their file.
     default: 'true'
   retries:
-    description: How many times to retry a failed task, possibly on another worker.
-    default: '0'
+    description: How many times to retry a failed task, possibly on another worker; 0 by default.
   bail:
-    description: Stop after this many tasks fail, after their retries; 0 runs every task.
-    default: '0'
+    description: Stop after this many tasks fail, after their retries; 0 runs every task, which is the default.
   standby:
-    description: How many workers stand by when the queue is empty, for the tasks of workers that are lost, while the others exit; 0 lets every worker exit, and the number of workers keeps them all until every task is done.
-    default: '0'
+    description: How many workers stand by when the queue is empty, for the tasks of workers that are lost, while the others exit; 0 lets every worker exit, and the number of workers keeps them all until every task is done; 0 by default.
   timeout:
     description: How long to wait for all workers to finish before failing, in seconds.
     default: '1800'

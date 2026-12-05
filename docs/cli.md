@@ -36,7 +36,7 @@ Listed 42 tasks with find spec -name '*_spec.rb' | sort from .github/workflows/b
 Each worker would run 14, 14, 14 tasks, if every task took as long.
 ```
 
-The estimate assumes that every task takes as long and that the workers start together, taking batches as the [Valkey](stores/valkey.md) store hands them out; real tasks vary, so treat it as a guide. The number of workers comes from the coordinator's `workers` input, else from a worker job's matrix with one list, such as `worker: [1, 2, 3]`.
+The estimate assumes that every task takes as long and that the workers start together, taking batches as the [Valkey](stores/valkey.md) store hands them out; real tasks vary, so treat it as a guide. The number of workers comes from the `workers` input of the workers that [set it for their queue](configuration.md#settings-of-a-queue), else from the coordinator's, else from a worker job's matrix with one list, such as `worker: [1, 2, 3]`; the batch comes from the workers' `batch` input before the coordinator's.
 
 | Option       | Default                                | Description                                                                                     |
 | ------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------- |

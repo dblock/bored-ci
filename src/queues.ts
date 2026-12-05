@@ -4,6 +4,8 @@ import type { Queue, Registry } from './queue.js';
 // A queue that the coordinator has connected to and filled, with what else it keeps about it.
 export interface Opened {
   queue: Queue;
+  // The number of workers to wait for in it, if it has one.
+  workers?: number;
 }
 
 // A queue that the coordinator heard from, by the name that its workers gave, or without one for the queue of workers
@@ -24,7 +26,6 @@ export interface QueuesOptions<T extends Opened> {
   expected?: number;
   // The number of tasks in each queue.
   tasks: number;
-  workers?: number;
   timeoutMs: number;
   pollMs?: number;
   signalSeconds?: number;
@@ -50,7 +51,7 @@ interface Running<T extends Opened> {
 // that name none counts once a worker registers with it, or at once when there are no tasks and nothing else to wait
 // for. One timeout bounds them all.
 export async function coordinateQueues<T extends Opened>(options: QueuesOptions<T>): Promise<QueuesOutcome<T>> {
-  const { registry, unnamed, open, expected, tasks, workers, timeoutMs, pollMs = 1_000, signalSeconds, log } = options;
+  const { registry, unnamed, open, expected, tasks, timeoutMs, pollMs = 1_000, signalSeconds, log } = options;
   const deadline = Date.now() + timeoutMs;
   const running = new Map<string | undefined, Running<T>>();
   const start = (name: string | undefined, opened: T): Running<T> => {
@@ -58,7 +59,7 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
       ...(name === undefined ? {} : { name }),
       opened,
       done: coordinate(opened.queue, {
-        workers,
+        workers: opened.workers,
         timeoutMs: Math.max(deadline - Date.now(), 0),
         ...(signalSeconds === undefined ? {} : { signalSeconds }),
         log: log(name),

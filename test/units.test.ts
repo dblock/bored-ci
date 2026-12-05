@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { message } from '../src/client.js';
+import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
 import {
@@ -100,10 +101,12 @@ describe('the root action', () => {
   it('has every input of the coordinator and the worker, with the same default, and no others', () => {
     for (const action of actions) {
       for (const [name, input] of Object.entries(action.inputs)) {
-        // The root describes list, run and name for both roles.
-        const description = ['list', 'run', 'name'].includes(name) ? expect.any(String) : input.description;
-        expect(root.inputs[name], name).toMatchObject({ description });
-        expect(root.inputs[name]?.default, name).toBe(input.default);
+        // The root describes list, run and name for both roles, and so the settings that a worker gives for its queue,
+        // which have no default there, as a worker tells one that is set from one that is not.
+        const both = ['list', 'run', 'name', ...SETTINGS].includes(name);
+        const settings = (SETTINGS as readonly string[]).includes(name);
+        expect(root.inputs[name], name).toMatchObject({ description: both ? expect.any(String) : input.description });
+        expect(root.inputs[name]?.default, name).toBe(settings ? undefined : input.default);
       }
     }
     const names = actions.flatMap((action) => Object.keys(action.inputs));
@@ -380,6 +383,14 @@ describe('git', () => {
 });
 
 describe('renderSummary', () => {
+  it('shows the settings of a queue when given them', () => {
+    const summary = { workers: [], results: {} };
+    expect(renderSummary(summary, 0, undefined, 'linux', 'batch 4, retries 0')).toBe(
+      '## bored-ci: linux\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n\nSettings: batch 4, retries 0.\n',
+    );
+    expect(renderSummary(summary, 0, undefined, 'linux')).not.toContain('Settings');
+  });
+
   it('shows a worker status that it does not know as it is', () => {
     const workers = [{ id: '1', job: 'worker', runner: 'r1', status: 'stopped', started: 0, tasks: ['a'] }];
     const summary = { workers, results: { a: 'passed' } } as unknown as Parameters<typeof renderSummary>[0];
