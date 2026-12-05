@@ -8,6 +8,15 @@ describe('ValkeyQueue', () => {
     await expect(queue().options()).rejects.toThrow('The queue has not been filled.');
   });
 
+  it('reports no progress before the queue is filled, and completes a batch without tasks', async () => {
+    const q = queue();
+    expect(await q.progress()).toEqual({ total: 0, completed: 0, done: 0, registered: 0 });
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
+    const id = await q.register(info, 30);
+    await q.complete(id, [], [], 0);
+    expect(await q.progress()).toEqual({ total: 1, completed: 0, done: 0, registered: 1 });
+  });
+
   it('stores options and replaces a previous queue', async () => {
     const q = queue();
     await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });

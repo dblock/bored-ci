@@ -19,7 +19,7 @@ import {
   RUNNERS,
   workflow,
 } from '../src/runners.js';
-import { loadRunners } from '../src/runner-files.js';
+import { defineRunners, loadRunners } from '../src/runner-files.js';
 import { capture, directory } from './helpers/cli.js';
 
 const exec = promisify(execFile);
@@ -158,6 +158,20 @@ describe('runners', () => {
     expect(() => loadRunners('test/fixtures/runners')).toThrow(/^test\/fixtures\/runners\/broken\.yml: /);
   });
 
+  it('are compiled into the code as JSON, from the runner files of a directory alone', async () => {
+    const cwd = await directory();
+    await writeFile(
+      join(cwd, 'mocha.yml'),
+      'name: Mocha\nrun: npx mocha\nsetup:\n  node:\n    uses: actions/setup-node@v6\n',
+    );
+    await writeFile(join(cwd, 'README.md'), '# Runners\n');
+    const { BORED_CI_RUNNERS, ...rest } = defineRunners(cwd);
+    expect(rest).toEqual({});
+    expect(JSON.parse(JSON.parse(BORED_CI_RUNNERS!) as string)).toEqual({
+      mocha: { name: 'Mocha', run: 'npx mocha', setup: { node: 'uses: actions/setup-node@v6\n' } },
+    });
+  });
+
   it('name adapters that come with the worker, and are all named by the inputs that take them', async () => {
     const worker = parse(await readFile('worker/action.yml', 'utf8')) as {
       inputs: Record<string, { description: string }>;
@@ -208,6 +222,7 @@ describe('runners', () => {
       ['mocha', { ...valid, detect: [] }, 'needs detect to be a list of rules'],
       ['mocha', { ...valid, detect: ['.mocharc.yml'] }, 'needs each rule of detect to be a mapping'],
       ['mocha', { ...valid, detect: [{ exists: [] }] }, 'needs detect.exists to be a list of files'],
+      ['mocha', { ...valid, detect: [{ exists: '.mocharc.yml' }] }, 'needs detect.exists to be a list of files'],
       ['mocha', { ...valid, detect: [{ exists: [1] }] }, 'needs each file of detect.exists to be text'],
       ['mocha', { ...valid, detect: [{ matches: '(' }] }, 'needs detect.matches to be a regular expression'],
       [
