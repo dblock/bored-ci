@@ -13,6 +13,15 @@ To run another tag of the image, add it to the `store` input of the coordinator:
     store: valkey:8.1
 ```
 
+To pull the image from another registry than Docker Hub, such as a mirror, or to run an image of your own, give the whole image after `valkey=`:
+
+```yaml
+- uses: dblock/bored-ci/coordinator@v0
+  with:
+    list: find spec -name '*_spec.rb'
+    store: valkey=public.ecr.aws/valkey/valkey:9.2-alpine
+```
+
 Workers need no input of their own: the coordinator publishes the kind of store with its address.
 
 ## Security

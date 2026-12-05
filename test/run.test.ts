@@ -128,6 +128,8 @@ describe('run', () => {
     const options = ['--list', 'seq 1', '--run', 'true'];
     expect((await run([...options, '--retries=-1'])).err).toMatch(/^--retries /);
     expect((await run([...options, '--bail=x'])).err).toMatch(/^--bail /);
-    expect((await run([...options, '--store', 'redis'])).err).toMatch(/^--store must be a kind or kind:tag/);
+    expect((await run([...options, '--store', 'redis'])).err).toMatch(
+      /^--store must be a kind, kind:tag or kind=image/,
+    );
   });
 });

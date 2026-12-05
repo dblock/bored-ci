@@ -36,7 +36,7 @@ inputs:
     description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
     default: bored-ci
   store:
-    description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1.
+    description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1, or with another image, such as valkey=public.ecr.aws/valkey/valkey:9.2-alpine.
     default: valkey
   auth:
     description: How workers prove that they belong to the run before they reach the queue, oidc for GitHub OIDC tokens, which takes the id-token permission and falls back to an open queue with a warning without it, or none for an open queue.
