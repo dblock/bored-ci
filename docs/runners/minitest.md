@@ -53,7 +53,7 @@ A task is one test, such as `test/user_test.rb:test_name`, so workers share the 
 - `serve: minitest --seed 1` passes its arguments, such as `--seed`, `--name` or `--exclude`, to every batch.
 - `serve: minitest` runs `bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`, with `test` and `lib` on the load path. To run it in a subdirectory, write the command out, as in `serve: cd app && bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`.
 
-Batches share one process, so what a test leaves behind, such as globals and constants, carries over to the next batch, and `Minitest.after_run` hooks run once, when the worker is done. Rails projects need the setup of `rails test`, such as fixtures and the test database, loaded by their `test_helper`, as it usually is.
+Batches share one process, so what a test leaves behind, such as globals and constants, carries over to the next batch, and `Minitest.after_run` hooks run once, when the worker is done, where one that fails fails the worker. Rails projects need the setup of `rails test`, such as fixtures and the test database, loaded by their `test_helper`, as it usually is.
 
 ## Test Files
 

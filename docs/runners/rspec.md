@@ -53,7 +53,7 @@ With `serve: rspec` instead of `run`, each worker loads RSpec and the applicatio
 
 The adapter runs `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`, and `serve: rspec --tag ~slow` passes its arguments to every batch. To run it elsewhere, such as in a subdirectory, write the command out, as in `serve: cd app && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`. It reports the spec files that failed, or the examples for tasks that name [single examples](#single-examples), so a failing example no longer fails the whole batch; a spec file that does not load, or an error outside examples, still does.
 
-Batches share the process, so state that a spec leaves behind, such as globals, constants or `before(:suite)` hooks, carries over to the next batch. `before(:suite)` hooks also run again for every batch. RSpec loads each batch's spec files again, so a spec file retried on the same worker redefines what it defines.
+Batches share the process, so state that a spec leaves behind, such as globals and constants, carries over to the next batch. Suite hooks run once for the worker, as they do for `rspec` with the whole suite, not for every batch: `before(:suite)` hooks run before the first batch, and one that fails fails the batch and runs again for the next, and `after(:suite)` hooks run when the worker is done, where one that fails fails the worker. RSpec loads each batch's spec files again, so a spec file retried on the same worker redefines what it defines.
 
 ## Single Examples
 

@@ -43,7 +43,8 @@ async function main(): Promise<void> {
     await runQueue(name, waitSeconds, replaySeconds, runner.command, server, ready);
   } finally {
     const status = await server?.stop();
-    if (status) core.warning(`The serve command exited with ${status} after the last batch.`);
+    // Such as when a hook that the runner runs once, after every batch, failed.
+    if (status) core.setFailed(`The serve command exited with ${status} after the last batch.`);
   }
 }
 

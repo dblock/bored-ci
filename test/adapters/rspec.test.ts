@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -74,6 +74,57 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     expect(await s.stop()).toBe(0);
     expect(lines).toEqual([]);
   }, 60_000);
+
+  describe('with suite hooks', () => {
+    const suite = async () => {
+      const served = await serveFixture('rspec-suite', `bundle exec ruby '${rspec}'`, env);
+      const hooks = async () => (await readFile(join(served.dir, 'hooks'), 'utf8')).trim().split('\n');
+      return { ...served, hooks };
+    };
+
+    it('runs them once for the worker, not for every batch', async () => {
+      const { server: s, hooks } = await suite();
+      // The after(:suite) hook empties what the before(:suite) hook does not fill, so a second run of it would fail.
+      expect(await s.run(['spec/first_spec.rb'])).toEqual([]);
+      expect(await s.run(['spec/second_spec.rb'])).toEqual([]);
+      // A hook that a spec file registers runs before the first batch with the file, and no more.
+      expect(await s.run(['spec/late_spec.rb', 'spec/first_spec.rb'])).toEqual([]);
+      expect(await s.run(['spec/late_spec.rb'])).toEqual([]);
+      expect(await hooks()).toEqual(['before', 'late']);
+      expect(await s.stop()).toBe(0);
+      expect(await hooks()).toEqual(['before', 'late', 'after']);
+    }, 60_000);
+
+    it('fails every batch while a before(:suite) hook fails, and runs it again for the next', async () => {
+      const { server: s, dir, hooks } = await suite();
+      await writeFile(join(dir, 'fail-before'), '');
+      expect(await s.run(['spec/first_spec.rb'])).toEqual(['spec/first_spec.rb']);
+      expect(await s.run(['spec/late_spec.rb', 'spec/second_spec.rb'])).toEqual([
+        'spec/late_spec.rb',
+        'spec/second_spec.rb',
+      ]);
+      await rm(join(dir, 'fail-before'));
+      expect(await s.run(['spec/late_spec.rb'])).toEqual([]);
+      expect(await s.run(['spec/first_spec.rb'])).toEqual([]);
+      expect(await s.stop()).toBe(0);
+      expect(await hooks()).toEqual(['before', 'before', 'before', 'late', 'after']);
+    }, 60_000);
+
+    it('exits with an error when an after(:suite) hook fails, since no batch is left to fail', async () => {
+      const { server: s, dir, hooks } = await suite();
+      await writeFile(join(dir, 'fail-after'), '');
+      expect(await s.run(['spec/first_spec.rb'])).toEqual([]);
+      expect(await s.stop()).toBe(1);
+      expect(await hooks()).toEqual(['before', 'after']);
+    }, 60_000);
+
+    it('runs none without a batch', async () => {
+      const { server: s, hooks } = await suite();
+      await s.start();
+      expect(await s.stop()).toBe(0);
+      await expect(hooks()).rejects.toThrow('ENOENT');
+    }, 60_000);
+  });
 
   it('refuses to run without file descriptor 3', () => {
     expect(() => execFileSync('bash', ['-c', `bundle exec ruby '${rspec}'`], { env, stdio: 'pipe' })).toThrow(
