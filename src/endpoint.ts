@@ -123,16 +123,24 @@ export async function coordinatorDone(
   }
 }
 
-// Waits for the coordinator to publish its endpoint, checking every interval until the timeout.
+// How long a worker waits before it checks again for the coordinator's endpoint, given how long it has waited: every
+// second in the first minute, when a coordinator that starts with the workers publishes, then every 5 seconds.
+export function pollInterval(waitedMs: number): number {
+  return waitedMs < 60_000 ? 1_000 : 5_000;
+}
+
+// Waits for the coordinator to publish its endpoint, checking every interval, a number or one given by how long it has
+// waited, until the timeout.
 export async function discoverEndpoint(
   name: string,
   timeoutMs: number,
-  intervalMs: number,
+  intervalMs: number | ((waitedMs: number) => number),
   log: (line: string) => void,
   client: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<Published> {
   const artifact = artifactName(name);
-  const deadline = Date.now() + timeoutMs;
+  const started = Date.now();
+  const deadline = started + timeoutMs;
   log(`Waiting for the coordinator to publish ${artifact}.`);
   for (;;) {
     try {
@@ -149,7 +157,8 @@ export async function discoverEndpoint(
         `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 1000)} second(s); check that a coordinator with the same name runs in this workflow.`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    const interval = typeof intervalMs === 'number' ? intervalMs : intervalMs(Date.now() - started);
+    await new Promise((resolve) => setTimeout(resolve, interval));
   }
 }
 

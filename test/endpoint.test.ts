@@ -3,6 +3,7 @@ import {
   coordinatorDone,
   CoordinatorFailedError,
   discoverEndpoint,
+  pollInterval,
   doneArtifactName,
   publishDone,
   publishEndpoint,
@@ -57,6 +58,19 @@ describe('publishEndpoint and discoverEndpoint', () => {
       'Waiting for the coordinator to publish queue-endpoint-1.',
       'Could not read queue-endpoint-1: The artifact service is unavailable.',
     ]);
+  });
+
+  it('check again after an interval that depends on how long the worker waited', async () => {
+    expect([0, 59_999, 60_000, 600_000].map(pollInterval)).toEqual([1_000, 1_000, 5_000, 5_000]);
+    const artifacts = new MemoryArtifacts();
+    const waited: number[] = [];
+    const interval = (ms: number): number => waited.push(ms) && 10;
+    const discovered = discoverEndpoint('queue', 5_000, interval, () => {}, artifacts.client());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
+    await expect(discovered).resolves.toMatchObject({ host: 'bore.pub', port: 41234 });
+    expect(waited.length).toBeGreaterThan(1);
+    expect(waited.at(-1)).toBeGreaterThan(waited[0]!);
   });
 
   it('fail at once with the error that the coordinator published', async () => {
