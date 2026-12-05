@@ -3,6 +3,11 @@ detect:
   - exists: [Gemfile, spec]
 list:
   files: find spec -name '*_spec.rb' | sort
+  tests: >-
+    bundle exec rspec --dry-run --format json --out /dev/fd/3 3>&1 >&2 |
+    ruby -rjson -e 'report = JSON.parse($stdin.read);
+    abort report["messages"].to_a.join("\n") unless report["summary"]["errors_outside_of_examples_count"].zero?;
+    puts report["examples"].map { |example| example["id"].delete_prefix("./") }'
 run: bundle exec rspec
 serve: bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
 setup:

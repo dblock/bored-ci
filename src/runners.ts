@@ -15,6 +15,8 @@ export interface Runner {
   // The list commands by strategy: files lists the test files, or what the runner takes in their place, and tests the
   // single tests, for a runner whose adapter runs them.
   list: Record<string, string>;
+  // The strategy that the recipe lists with, which is files unless the runner's file names another.
+  default: string;
   run: string;
   // The command that runs the runner's adapter in the BORED_CI_ADAPTERS directory, which the serve input names by the
   // runner's id, for a runner that has one.
@@ -75,7 +77,7 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
 
   if (!ID.test(id)) fail('needs a name of lowercase letters, digits and dashes');
   if (!isRecord(data)) return fail('needs to be a mapping');
-  fields(data, ['name', 'detect', 'list', 'run', 'serve', 'setup'], '');
+  fields(data, ['name', 'detect', 'list', 'default', 'run', 'serve', 'setup'], '');
 
   // A runner without rules is never detected, which suits a custom runner that a workflow names.
   const detect = data.detect ?? [];
@@ -104,6 +106,10 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
     list[strategy] = text(command, `list.${strategy}`);
   }
 
+  const strategy = data.default === undefined ? 'files' : text(data.default, 'default');
+  if (!Object.hasOwn(list, strategy))
+    fail(`needs default to be one of its list strategies, ${words(Object.keys(list), 'or')}`);
+
   const setup = data.setup ?? {};
   if (!isRecord(setup)) return fail('needs setup to be a mapping');
   fields(setup, ['coordinator', 'worker'], 'setup.');
@@ -115,6 +121,7 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
     id,
     name: text(data.name, 'name'),
     list,
+    default: strategy,
     run: text(data.run, 'run'),
     ...(data.serve === undefined ? {} : { serve: text(data.serve, 'serve') }),
     coordinator: steps('coordinator'),
@@ -246,10 +253,9 @@ export interface RecipeOptions {
 }
 
 // Renders the jobs of a workflow that runs a runner's tests across workers, as in docs/runners.
-// It lists single tests when the runner can, which spread over the workers better than files do, and then serves when
-// the runner can, since single tests are what an adapter runs.
+// It lists with the runner's default strategy, and serves when that is not files and the runner can, since tasks other
+// than files, such as single tests, are what an adapter runs.
 export function recipe(runner: Runner, { workers, batch, qualified, custom }: RecipeOptions): string {
-  const tests = Object.hasOwn(runner.list, 'tests');
   const input = custom === undefined ? '' : `          runner: ${custom}\n`;
   const matrix = Array.from({ length: workers }, (_, index) => index + 1).join(', ');
   return `permissions:
@@ -263,7 +269,7 @@ jobs:
       - uses: actions/checkout@v7
 ${runner.coordinator}      - uses: dblock/bored-ci/coordinator@v0
         with:
-${input}          list: ${qualified ? `${runner.id}:` : ''}${tests ? 'tests' : 'files'}
+${input}          list: ${qualified ? `${runner.id}:` : ''}${runner.default}
 ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
   worker:
     runs-on: ubuntu-latest
@@ -275,7 +281,7 @@ ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
       - uses: actions/checkout@v7
 ${runner.worker}      - uses: dblock/bored-ci/worker@v0
         with:
-${input}          ${tests && runner.serve !== undefined ? 'serve' : 'run'}: ${runner.id}
+${input}          ${runner.default !== 'files' && runner.serve !== undefined ? 'serve' : 'run'}: ${runner.id}
 `;
 }
 

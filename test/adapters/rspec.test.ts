@@ -1,5 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findRunner } from '../../src/runners.js';
 import { adapter, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
 
 const rspec = adapter('rspec.rb');
@@ -14,6 +18,13 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     expect(await s.run(['spec/fail_spec.rb:4'])).toEqual([]);
     expect(await s.run(['spec/pass_spec.rb', 'spec/nested'])).toEqual(['spec/nested']);
     expect(await s.run(['./spec/pass_spec.rb'])).toEqual([]);
+    // Tasks that name examples by id fail one by one, and a task that names a group fails with any of its examples.
+    expect(await s.run(['spec/fail_spec.rb[1:1]', 'spec/fail_spec.rb[1:2]', 'spec/pass_spec.rb[1:1]'])).toEqual([
+      'spec/fail_spec.rb[1:2]',
+    ]);
+    expect(await s.run(['spec/fail_spec.rb[1:1]', 'spec/nested/tagged_spec.rb[1]'])).toEqual([
+      'spec/nested/tagged_spec.rb[1]',
+    ]);
     expect(await s.stop()).toBe(0);
     expect(await loads()).toBe(1);
     expect(lines).toEqual([]);
@@ -33,6 +44,22 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     const { server: s } = await server('--tag ~slow');
     expect(await s.run(['spec/nested/tagged_spec.rb'])).toEqual([]);
     await s.stop();
+  }, 60_000);
+
+  it('lists the examples of a project by id, and fails when a spec file does not load', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-rspec-list-'));
+    await cp(resolve('test/fixtures/rspec'), dir, { recursive: true });
+    const list = (): string =>
+      execFileSync('bash', ['-c', findRunner('rspec').list.tests!], { cwd: dir, env, stdio: 'pipe' }).toString();
+    expect(list).toThrow(/An error occurred while loading .\/spec\/broken_spec.rb/);
+    await rm(join(dir, 'spec/broken_spec.rb'));
+    expect(list().split('\n').filter(Boolean)).toEqual([
+      'spec/fail_spec.rb[1:1]',
+      'spec/fail_spec.rb[1:2]',
+      'spec/nested/tagged_spec.rb[1:1]',
+      'spec/nested/tagged_spec.rb[1:2]',
+      'spec/pass_spec.rb[1:1]',
+    ]);
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {

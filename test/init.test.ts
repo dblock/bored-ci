@@ -58,20 +58,21 @@ describe('runners', () => {
     }
   });
 
-  it('list single tests in their recipes when they can, and then serve when they can', () => {
+  it('list with their default strategy in their recipes, and then serve when they can', () => {
     const minitest = recipe(findRunner('minitest'), { workers: 2, batch: 'auto', qualified: true });
     expect(minitest).toContain('          list: minitest:tests\n');
     expect(minitest).toContain('          serve: minitest\n');
+    expect(findRunner('rspec')).toMatchObject({ default: 'files', list: { tests: expect.any(String) } });
     const rspec = recipe(findRunner('rspec'), { workers: 2, batch: 'auto' });
     expect(rspec).toContain('          list: files\n');
     expect(rspec).toContain('          run: rspec\n');
-    const list = { files: 'ls', tests: 'cat tests' };
-    const pytest = recipe(defineRunner('pytest', { name: 'pytest', list, run: 'pytest' }), {
-      workers: 2,
-      batch: 'auto',
-    });
+    const data = { name: 'pytest', list: { files: 'ls', tests: 'cat tests' }, run: 'pytest', default: 'tests' };
+    const pytest = recipe(defineRunner('pytest', data), { workers: 2, batch: 'auto' });
     expect(pytest).toContain('          list: tests\n');
     expect(pytest).toContain('          run: pytest\n');
+    expect(() => defineRunner('pytest', { ...data, default: 'suites' })).toThrow(
+      'The runner in runners/pytest.yml needs default to be one of its list strategies, files or tests.',
+    );
   });
 
   it('name the list commands of the runner that a project uses as files and tests', async () => {
