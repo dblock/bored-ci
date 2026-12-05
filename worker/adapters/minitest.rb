@@ -29,7 +29,8 @@ replies.sync = true
 Minitest.class_variable_set(:@@installed_at_exit, true)
 # Test files require their helpers from test and lib, as rake test and rails test let them.
 %w[lib test].reverse_each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) if File.directory?(dir) }
-Minitest.load_plugins
+# Plugins load as Minitest loads them: Minitest 5 loads every one it finds as it runs, and Minitest 6 leaves them to the
+# project, where loading them all would change a run, as minitest/sprint does by adding to the load path.
 
 # Collects the tests that failed in a batch, as the names of their class and test, and limits the test classes that a
 # batch names single tests of to those tests.

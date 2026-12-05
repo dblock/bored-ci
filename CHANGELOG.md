@@ -2,6 +2,7 @@
 
 ## 0.4.1 (Next)
 
+- [#86](https://github.com/dblock/bored-ci/pull/86): Fix `serve: minitest` loading every Minitest plugin it finds with Minitest 6, which loads only those that the project asks for: its `sprint` plugin added `test`, `lib` and `.` to the load path, and tests that passed with `rake test` failed - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.4.0 (2026/12/05)
