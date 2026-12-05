@@ -9,7 +9,7 @@ import {
   previousResults,
 } from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
-import { adaptersDirectory, parseInteger, parseName, parseRunner } from '../inputs.js';
+import { adaptersDirectory, parseInteger, parseName, parseOptionalInteger, parseRunner } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
 import { Server } from '../serve.js';
 import { findStore } from '../stores/index.js';
@@ -47,6 +47,7 @@ async function runQueue(
   server: Server | undefined,
   ready: Promise<void> | undefined,
 ): Promise<void> {
+  const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
   const runBatch = (tasks: string[]): Promise<string[]> =>
     core.group(tasks.join(' '), async () => (server ? server.run(tasks) : (await runTasks(run, tasks)) ? [] : tasks));
   // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
@@ -87,7 +88,11 @@ async function runQueue(
   try {
     await ready;
     const result = await work(queue, {
-      info: { job: process.env.GITHUB_JOB ?? '', runner: process.env.RUNNER_NAME ?? '' },
+      info: {
+        job: process.env.GITHUB_JOB ?? '',
+        runner: process.env.RUNNER_NAME ?? '',
+        ...(jobs === undefined ? {} : { jobs }),
+      },
       run: (tasks) => {
         ran += tasks.length;
         return runBatch(tasks);

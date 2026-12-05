@@ -25,6 +25,9 @@ inputs:
   name:
     description: The name of the coordinator's queue.
     default: bored-ci
+  jobs:
+    description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
+    default: ${{ strategy.job-total }}
 outputs:
   tasks:
     description: The number of tasks this worker ran.

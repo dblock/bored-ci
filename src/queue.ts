@@ -27,6 +27,8 @@ export interface QueueOptions {
 export interface WorkerInfo {
   job: string;
   runner: string;
+  // The number of jobs in the worker's matrix, which batches count as workers when the coordinator was given no number.
+  jobs?: number;
 }
 
 export interface Worker extends WorkerInfo {

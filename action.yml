@@ -9,7 +9,7 @@ inputs:
     description: A bash command that prints the tasks to distribute, one per line, such as spec files; setting it makes the job the coordinator.
     required: false
   workers:
-    description: The number of worker jobs, which auto and time batches count from the start, so that the first worker to start does not take batches sized for one worker, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
+    description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
     required: false
   batch:
     description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, or a number for batches of that size.
@@ -55,6 +55,9 @@ inputs:
   replay:
     description: How long to wait for a coordinator when re-running only failed jobs before replaying the failed tasks, in seconds.
     default: '60'
+  jobs:
+    description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
+    default: ${{ strategy.job-total }}
 outputs:
   endpoint:
     description: The public host and port of the queue, from the coordinator.
