@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (Next)
+
+- Your contribution here.
+
 ## 0.2.0 (2026/12/05)
 
 - [#17](https://github.com/dblock/bored-ci/pull/17): Publish a `bored-ci` npm package with a command that prints its version and usage and no dependencies, released with the actions - [@dblock](https://github.com/dblock).
