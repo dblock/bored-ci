@@ -2,7 +2,13 @@ import { fileURLToPath } from 'node:url';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { runTasks } from '../commands.js';
-import { coordinatorDone, CoordinatorFailedError, discoverEndpoint, previousResults } from '../endpoint.js';
+import {
+  coordinatorDone,
+  CoordinatorFailedError,
+  discoverEndpoint,
+  pollInterval,
+  previousResults,
+} from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
 import { parseInteger, parseName, parseRunner } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
@@ -50,7 +56,7 @@ async function runQueue(
   const previous = attempt > 1 ? await previousResults(name, attempt, core.info) : undefined;
   let endpoint;
   try {
-    endpoint = await discoverEndpoint(name, (previous ? replaySeconds : waitSeconds) * 1000, 5_000, core.info);
+    endpoint = await discoverEndpoint(name, (previous ? replaySeconds : waitSeconds) * 1000, pollInterval, core.info);
   } catch (error) {
     if (!previous || error instanceof CoordinatorFailedError) throw error;
     core.info(
