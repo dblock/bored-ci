@@ -48,6 +48,16 @@ describe('startContainer', () => {
     await expect(pullImage('bored-ci/does-not-exist:none')).rejects.toThrow('docker pull failed');
   });
 
+  it('reports that docker cannot run at all', async () => {
+    const path = process.env.PATH;
+    process.env.PATH = '';
+    try {
+      await expect(pullImage('valkey/valkey')).rejects.toThrow(/^docker pull failed\.$/);
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
   it('reports a docker failure', async () => {
     await expect(startContainer('bored-ci/does-not-exist:none', 6379)).rejects.toThrow('docker run failed');
   });

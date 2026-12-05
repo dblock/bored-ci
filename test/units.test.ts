@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -16,7 +19,7 @@ import {
   parseRole,
   parseTimings,
 } from '../src/inputs.js';
-import { describeBatch } from '../src/cli/options.js';
+import { describeBatch, git } from '../src/cli/options.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -226,6 +229,13 @@ describe('waitForPing', () => {
     client.disconnect();
   });
 
+  it('keeps asking until Valkey answers', async () => {
+    const answers = [Promise.reject(new Error('Starting.')), Promise.resolve('LOADING'), Promise.resolve('PONG')];
+    const client = { ping: () => answers.shift() } as unknown as Parameters<typeof waitForPing>[0];
+    await expect(waitForPing(client, 5_000, 10)).resolves.toBeUndefined();
+    expect(answers).toEqual([]);
+  });
+
   it('closes the connection when the queue does not answer', async () => {
     await expect(connectValkey({ host: '127.0.0.1', port: 1 }, 'test', 200)).rejects.toThrow(
       'Valkey did not answer within 0s:',
@@ -339,7 +349,36 @@ describe('endpoint', () => {
   });
 });
 
+describe('connect', () => {
+  it('retries a dropped connection every two seconds at most, and gives up after 30 attempts', () => {
+    const client = connect({ host: '127.0.0.1', port: 1 });
+    const retry = client.options.retryStrategy!;
+    expect([1, 3, 4, 30, 31].map((times) => retry(times))).toEqual([500, 1_500, 2_000, 2_000, null]);
+    client.disconnect();
+  });
+});
+
+describe('git', () => {
+  it('returns what git prints, or undefined when it prints nothing or fails', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'bored-ci-git-'));
+    try {
+      expect(await git(cwd, 'rev-parse', '--show-toplevel')).toBeUndefined();
+      execFileSync('git', ['init', '--quiet', '--initial-branch', 'trunk'], { cwd });
+      expect(await git(cwd, 'branch', '--show-current')).toBe('trunk');
+      expect(await git(cwd, 'tag')).toBeUndefined();
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('renderSummary', () => {
+  it('shows a worker status that it does not know as it is', () => {
+    const workers = [{ id: '1', job: 'worker', runner: 'r1', status: 'stopped', started: 0, tasks: ['a'] }];
+    const summary = { workers, results: { a: 'passed' } } as unknown as Parameters<typeof renderSummary>[0];
+    expect(renderSummary(summary, 1)).toContain('| 1 | worker | r1 | 1 | 0 |  | stopped |');
+  });
+
   it('lists workers, failed and flaky tasks', () => {
     const markdown = renderSummary(
       {

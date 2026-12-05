@@ -20,6 +20,8 @@ lines.on('line', (line) => {
   if (tasks.includes('crash')) process.exit(3);
   if (tasks.includes('garbage')) return fs.writeSync(3, 'nope\\n');
   if (tasks.includes('object')) return fs.writeSync(3, '{"failed":[]}\\n');
+  if (tasks.includes('twice')) return fs.writeSync(3, '[]\\n"late"\\n');
+  if (tasks.includes('quit')) return fs.writeSync(3, '[]\\n') && process.exit(4);
   console.log('ran ' + tasks.join(' ') + ' with ' + process.env.BORED_CI_SERVE);
   fs.writeSync(3, JSON.stringify([...tasks.filter((task) => task.startsWith('fail')), 'unknown']) + '\\n');
 });
@@ -74,6 +76,46 @@ describe('Server', () => {
       'The serve command replied "nope" to a batch, so every task in it failed; it starts again for the next batch.',
       'The serve command replied "{"failed":[]}" to a batch, so every task in it failed; it starts again for the next batch.',
     ]);
+  });
+
+  it('fails the batch after one that got two replies, and starts the runner again', async () => {
+    const { server, lines, started } = await setup();
+    expect(await server.run(['twice'])).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await server.run(['a'])).toEqual(['a']);
+    expect(await server.run(['b'])).toEqual([]);
+    expect(await started()).toBe(2);
+    await server.stop();
+    expect(lines).toEqual([
+      'The serve command replied ""late"" to a batch, so every task in it failed; it starts again for the next batch.',
+    ]);
+  });
+
+  it('fails every task of a batch that finds the runner gone, and starts it again for the next', async () => {
+    const { server, lines, started } = await setup();
+    expect(await server.run(['quit'])).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(await server.run(['a'])).toEqual(['a']);
+    expect(await server.run(['b'])).toEqual([]);
+    expect(await started()).toBe(2);
+    await server.stop();
+    expect(lines).toEqual([
+      'The serve command exited with 4 during a batch, so every task in it failed; it starts again for the next batch.',
+    ]);
+  });
+
+  it('runs the runner with the environment of the worker unless given another', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
+    await writeFile(join(dir, 'runner.cjs'), RUNNER);
+    const server = new Server('node runner.cjs', { cwd: dir, log: () => {} });
+    expect(await server.run(['a', 'fail-b'])).toEqual(['fail-b']);
+    expect(await server.stop()).toBe(0);
+  });
+
+  it('fails to start a runner that cannot be started at all', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
+    const server = new Server('node runner.cjs', { cwd: join(dir, 'missing'), log: () => {} });
+    await expect(server.start()).rejects.toThrow('The serve command exited with 127 before it was ready.');
   });
 
   it('fails to start a runner that exits or writes anything but ready first', async () => {

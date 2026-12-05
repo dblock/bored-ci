@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { statusCommand } from '../src/cli/status.js';
 import { publishResults, type Results } from '../src/endpoint.js';
 import { MemoryArtifacts } from './helpers/artifacts.js';
@@ -64,7 +64,20 @@ async function github(run: object | number = RUN, published: Record<string, Resu
 
 const ENV = { GH_TOKEN: 'secret' };
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('status', () => {
+  it('reads the run from GitHub when nothing stands in for it', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      return new Response('{}', { status: 404 });
+    });
+    const { code, err } = await capture(['status', 'https://github.com/o/r/actions/runs/7'], await directory(), ENV);
+    expect({ code, err }).toEqual({ code: 1, err: 'Could not find run 7 in o/r.\n' });
+    expect(urls).toEqual(['https://api.github.com/repos/o/r/actions/runs/7']);
+  });
+
   it('prints the results of a run attempt from its URL', async () => {
     const { artifacts, requests, commands } = await github(RUN, { '1': RESULTS });
     const url = 'https://github.com/o/r/actions/runs/7/attempts/1';
