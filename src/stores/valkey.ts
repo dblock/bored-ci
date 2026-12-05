@@ -185,6 +185,22 @@ redis.call('HDEL', KEYS[7], ARGV[2])
 return 1
 `;
 
+// Lets as many workers as the standby option says, one without it, stand by for tasks that come back from lost workers,
+// which each does until it stops asking, and keeps every worker whose own tasks are being retried, since it runs them
+// again or its job fails with them.
+const STANDBY = `
+for _, t in ipairs(redis.call('LRANGE', KEYS[2], 0, -1)) do
+  if redis.call('HGET', KEYS[3], t) == 'retrying' then return 1 end
+end
+local time = redis.call('TIME')
+local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+local limit = tonumber(redis.call('HGET', KEYS[4], 'standby') or '1')
+if not redis.call('ZSCORE', KEYS[1], ARGV[1]) and redis.call('ZCARD', KEYS[1]) >= limit then return 0 end
+redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]) * 1000, ARGV[1])
+return 1
+`;
+
 // Puts a lost worker's in-flight tasks back at the front of the queue, in order, adding their estimates back to the
 // time left, and marks the worker lost and done. Its batch is never timed, since a late report finds no tasks to count.
 const REQUEUE = `
@@ -235,11 +251,12 @@ export class ValkeyQueue implements Queue {
     if (tasks.length > 0) multi.rpush(this.key('queue'), ...tasks);
     multi.set(this.key('total'), tasks.length);
     multi.set(this.key('completed'), 0);
-    const { batching, retries, workers, bail } = options;
+    const { batching, retries, workers, bail, standby } = options;
     const size = batching.kind === 'fixed' ? batching.size : batching.max;
     multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
     if (workers !== undefined) multi.hset(this.key('options'), 'workers', workers);
     if (bail !== undefined && bail > 0) multi.hset(this.key('options'), 'bail', bail);
+    if (standby !== undefined) multi.hset(this.key('options'), 'standby', standby);
     const estimated = timings && estimates(tasks, timings);
     if (timings && estimated) {
       const ms = Object.fromEntries(
@@ -380,6 +397,20 @@ export class ValkeyQueue implements Queue {
   async drained(): Promise<boolean> {
     const { total, completed, stopped } = await this.progress();
     return completed >= total || stopped !== undefined;
+  }
+
+  async standby(id: string, seconds: number): Promise<boolean> {
+    const waits = await this.client.eval(
+      STANDBY,
+      4,
+      this.key('standby'),
+      this.key('worker', id, 'tasks'),
+      this.key('results'),
+      this.key('options'),
+      id,
+      seconds,
+    );
+    return waits === 1;
   }
 
   async waitForSignal(seconds: number): Promise<string | undefined> {

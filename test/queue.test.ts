@@ -139,6 +139,35 @@ describe('ValkeyQueue', () => {
     expect(await q.take(first, batching)).toEqual(['a']);
   });
 
+  it('lets one worker stand by, then another when it stops asking, and every worker with a task that is retried', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: fixed(1), retries: 1 });
+    const [first, second, third] = [await q.register(info, 30), await q.register(info, 30), await q.register(info, 30)];
+    expect(await q.standby(first, 1)).toBe(true);
+    expect(await q.standby(first, 1)).toBe(true);
+    expect(await q.standby(second, 1)).toBe(false);
+    expect(await q.take(third, fixed(1))).toEqual(['a']);
+    await q.complete(third, ['a'], ['a'], 1);
+    expect(await q.standby(third, 1)).toBe(true);
+    expect(await q.standby(second, 1)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await q.standby(second, 1)).toBe(true);
+    expect(await q.standby(first, 1)).toBe(false);
+  });
+
+  it('lets as many workers stand by as the standby option says', async () => {
+    const none = queue();
+    await none.fill(['a'], { batching: fixed(1), retries: 0, standby: 0 });
+    expect(await none.standby(await none.register(info, 30), 1)).toBe(false);
+    const two = queue();
+    await two.fill(['a'], { batching: fixed(1), retries: 0, standby: 2 });
+    const ids = [await two.register(info, 30), await two.register(info, 30), await two.register(info, 30)];
+    expect(await two.standby(ids[0]!, 1)).toBe(true);
+    expect(await two.standby(ids[1]!, 1)).toBe(true);
+    expect(await two.standby(ids[2]!, 1)).toBe(false);
+    expect(await two.standby(ids[0]!, 1)).toBe(true);
+  });
+
   it('is drained at once when there are no tasks', async () => {
     const q = queue();
     await q.fill([], { batching: fixed(4), retries: 0 });

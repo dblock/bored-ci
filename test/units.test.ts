@@ -12,6 +12,7 @@ import {
   parseInteger,
   parseName,
   parseOptionalInteger,
+  parseStandby,
   parseRole,
   parseTimings,
 } from '../src/inputs.js';
@@ -124,6 +125,16 @@ describe('the root action', () => {
     expect(jobs(workflow('demo-root.yml'))).toEqual(
       jobs(demo.replace(/uses: \.\/(coordinator|worker)$/gm, 'uses: ./')),
     );
+  });
+});
+
+describe('parseStandby', () => {
+  it('accepts none, and at most the number of workers when that is known', () => {
+    expect(parseStandby('0', undefined)).toBe(0);
+    expect(parseStandby('5', undefined)).toBe(5);
+    expect(parseStandby('3', 3)).toBe(3);
+    expect(() => parseStandby('4', 3)).toThrow('Input standby must be at most the number of workers, 3, not "4".');
+    expect(() => parseStandby('one', 3)).toThrow('Input standby must be a whole number of at least 0, not "one".');
   });
 });
 

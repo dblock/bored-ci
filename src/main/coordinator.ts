@@ -6,7 +6,15 @@ import { coordinate } from '../coordinator.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
 import { orderByTimings, recordTimings, type Cache } from '../history.js';
-import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger, parseTimings } from '../inputs.js';
+import {
+  parseAuth,
+  parseBatch,
+  parseInteger,
+  parseName,
+  parseOptionalInteger,
+  parseStandby,
+  parseTimings,
+} from '../inputs.js';
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
@@ -31,6 +39,7 @@ async function main(name: string): Promise<void> {
   const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);
   const bail = parseInteger('bail', core.getInput('bail') || '0', 0);
+  const standby = parseStandby(core.getInput('standby') || '1', workers);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
@@ -58,7 +67,11 @@ async function main(name: string): Promise<void> {
     core.info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 60_000);
     queues.push(queue);
-    await queue.fill(tasks, { batching, retries, bail, ...(workers === undefined ? {} : { workers }) }, timings);
+    await queue.fill(
+      tasks,
+      { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) },
+      timings,
+    );
 
     // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
     // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
