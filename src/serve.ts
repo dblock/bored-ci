@@ -3,6 +3,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { createInterface } from 'node:readline';
 import { PassThrough, type Readable } from 'node:stream';
 import { exitStatus } from './commands.js';
+import { eachLine } from './processes.js';
 
 // The serve protocol, between a worker and a runner that it starts once and feeds batches. The runner reads the
 // batches on its standard input, each a JSON array of tasks on one line, and writes its replies on file descriptor 3,
@@ -17,6 +18,9 @@ export interface ServerOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   log: (line: string) => void;
+  // Takes what the runner prints, line by line, for a worker that starts several and marks whose each line is; without
+  // it the runner prints where the worker does.
+  output?: (line: string) => void;
   // Where the runner replies: on file descriptor 3, or on a connection to the address in BORED_CI_REPLIES, which is
   // the default on Windows.
   replies?: 'descriptor' | 'socket';
@@ -70,6 +74,8 @@ export class Server {
     if (this.running) return;
     const socket = (this.options.replies ?? (WINDOWS ? 'socket' : 'descriptor')) === 'socket';
     const listener = socket ? await listen() : undefined;
+    const { output } = this.options;
+    const print = output ? 'pipe' : 'inherit';
     const child = spawn('bash', ['-eo', 'pipefail', '-c', this.command], {
       cwd: this.options.cwd,
       env: {
@@ -77,16 +83,18 @@ export class Server {
         BORED_CI_SERVE: '1',
         ...(listener && { BORED_CI_REPLIES: listener.address }),
       },
-      stdio: listener ? ['pipe', 'inherit', 'inherit'] : ['pipe', 'inherit', 'inherit', 'pipe'],
+      stdio: listener ? ['pipe', print, print] : ['pipe', print, print, 'pipe'],
       // In a process group of its own, so that stopping it stops whatever it started; on Windows, where there are
       // none, stopping it stops the processes under it instead.
       detached: !WINDOWS,
     });
     // A runner that exits closes its standard input, and writing a batch to it then fails, which its reply reports.
     child.stdin!.on('error', () => {});
+    // Everything that the runner printed is passed on before it counts as exited.
+    const printed = output ? eachLine([child.stdout, child.stderr], output) : Promise.resolve();
     const exited = new Promise<number>((resolve) => {
       child.on('error', () => resolve(127));
-      child.on('close', (code, signal) => resolve(exitStatus(code, signal)));
+      child.on('close', (code, signal) => void printed.then(() => resolve(exitStatus(code, signal))));
     });
     // A runner that exits without connecting has no more to say.
     if (listener) void exited.then(() => listener.close());

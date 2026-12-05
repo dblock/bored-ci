@@ -42,6 +42,10 @@ inputs:
     description: Stop the worker's queue after this many tasks fail, in place of the coordinator's bail input for that queue.
   standby:
     description: How many workers of the worker's queue stand by when it is empty, in place of the coordinator's standby input for that queue.
+  processes:
+    description: >-
+      In how many processes the worker runs its run or serve command at once, each taking batches from the queue, to use every core of a runner: a number, or auto for one fewer than the cores of the runner. Each process gets its number in BORED_CI_PROCESS, from 1, and how many there are in BORED_CI_PROCESSES.
+    default: '1'
   jobs:
     description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
     default: ${{ strategy.job-total }}

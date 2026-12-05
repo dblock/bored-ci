@@ -27,7 +27,7 @@ ${WORKFLOW_HELP}  --tasks             Print only the tasks, one per line.
 `,
   options: { ...WORKFLOW_OPTIONS, tasks: { type: 'boolean', default: false } },
   async run(values, context) {
-    const { settings, list: command, workers, batching } = await resolveSettings(values, context.cwd);
+    const { settings, list: command, workers, processes, batching } = await resolveSettings(values, context.cwd);
     const tasks = await listTasks(command, context.cwd);
     if (values.tasks) {
       context.out(tasks.map((task) => `${task}\n`).join(''));
@@ -36,9 +36,9 @@ ${WORKFLOW_HELP}  --tasks             Print only the tasks, one per line.
     const source = values.list === undefined ? ` from ${settings!.path}` : '';
     context.out(`Listed ${plural(tasks.length, 'task')} with ${command}${source}.\n`);
     if (tasks.length === 0) return 0;
-    const { batches, tasks: counts } = plan(tasks.length, workers, batching);
+    const { batches, tasks: counts } = plan(tasks.length, workers, batching, processes);
     context.out(
-      `${plural(workers, 'worker')} with batch ${describeBatch(batching)} would take ${plural(batches.length, 'batch', 'batches')} of ${describeSizes(batches.map(({ size }) => size))} tasks, in that order.\n` +
+      `${plural(workers, 'worker')}${processes > 1 ? ` in ${processes} processes each` : ''} with batch ${describeBatch(batching)} would take ${plural(batches.length, 'batch', 'batches')} of ${describeSizes(batches.map(({ size }) => size))} tasks, in that order.\n` +
         `Each worker would run ${counts.join(', ')} tasks, if every task took as long.\n`,
     );
     return 0;

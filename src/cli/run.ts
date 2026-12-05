@@ -7,6 +7,7 @@ import { renderText } from '../summary.js';
 import { work } from '../worker.js';
 import { UsageError, type Command } from './command.js';
 import { describeBatch, integer, option, plural } from './options.js';
+import { processEnv } from '../processes.js';
 import { resolveSettings, WORKFLOW_HELP, WORKFLOW_OPTIONS } from './workflow.js';
 
 export const run: Command = {
@@ -32,7 +33,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
     verbose: { type: 'boolean', default: false },
   },
   async run(values, context) {
-    const { name, settings, list, custom, workers, batching } = await resolveSettings(values, context.cwd);
+    const { name, settings, list, custom, workers, processes, batching } = await resolveSettings(values, context.cwd);
     const command = (values.run as string | undefined) ?? settings?.inputs.run;
     if (command === undefined) {
       throw new UsageError(
@@ -50,7 +51,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
       return 0;
     }
     context.out(
-      `Running ${plural(tasks.length, 'task')} on ${plural(workers, 'worker')} with batch ${describeBatch(batching)} and ${plural(retries, 'retry', 'retries')}.\n`,
+      `Running ${plural(tasks.length, 'task')} on ${plural(workers, 'worker')}${processes > 1 ? ` in ${processes} processes each` : ''} with batch ${describeBatch(batching)} and ${plural(retries, 'retry', 'retries')}.\n`,
     );
     const container = await startContainer(store.image, store.kind.port);
     const queues: Queue[] = [];
@@ -69,15 +70,15 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
         Array.from({ length: workers }, async (_, index) => {
           const runner = `worker ${index + 1}`;
           await work(await connect(), {
-            info: { job: 'local', runner },
+            info: { job: 'local', runner, ...(processes > 1 && { processes }) },
             heartbeatSeconds: 60,
             heartbeatIntervalMs: 10_000,
             pollMs: 200,
             log: () => {},
-            run: async (batch) => {
+            run: async (batch, process) => {
               const { passed, output } = await captureTasks(runCommand(command, custom), batch, {
                 cwd: context.cwd,
-                env,
+                env: processEnv(env, process, processes),
               });
               context.out(`[${runner}] ${passed ? 'passed' : 'failed'}: ${batch.join(' ')}\n`);
               if (!passed || values.verbose)

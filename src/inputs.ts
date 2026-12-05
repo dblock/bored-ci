@@ -1,5 +1,6 @@
 import { adapterCommand, customRunner, runCommand as namedRunCommand, type Runner as TestRunner } from './runners.js';
 import { existsSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
 import { AUTO_BATCH_MAX, type Batching } from './queue.js';
@@ -30,6 +31,19 @@ export function parseStandby(value: string, workers: number | undefined): number
 // Parses an optional integer input, which is undefined when empty.
 export function parseOptionalInteger(name: string, value: string, min: number): number | undefined {
   return value.trim() === '' ? undefined : parseInteger(name, value, min);
+}
+
+// Parses the processes input, in how many processes a worker runs batches at once: one when empty, a number, or auto
+// for one fewer than the cores of the runner, which leaves one for the worker and whatever the tests start, and at
+// least one.
+export function parseProcesses(value: string, cores = availableParallelism()): number {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed === '') return 1;
+  if (trimmed === 'auto') return Math.max(cores - 1, 1);
+  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) {
+    throw new Error(`Input processes must be auto or a whole number of at least 1, not "${value}".`);
+  }
+  return Number(trimmed);
 }
 
 // Parses the batch input: auto for batches that shrink as the queue empties and stop early when their tasks are slow,

@@ -17,10 +17,12 @@ import {
   parseCustomRunner,
   parseOptionalInteger,
   parseOptionalName,
+  parseProcesses,
   parseRunner,
 } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
 import { queueKey, type QueueSettings } from '../queue.js';
+import { processEnv, tagged } from '../processes.js';
 import { disagreement, parseSettings } from '../settings.js';
 import { Server } from '../serve.js';
 import { findStore, type StoreKind } from '../stores/index.js';
@@ -35,29 +37,49 @@ async function main(): Promise<void> {
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
   const replaySeconds = parseInteger('replay', core.getInput('replay'), 0);
+  const count = parseProcesses(core.getInput('processes'));
+  if (count > 1) core.info(`This worker runs batches in ${count} processes.`);
+  // Each process knows which one it is, and with several, each line that one prints or that is about it says so.
+  const processes = Array.from({ length: count }, (_, index): Process => {
+    const say = count > 1 ? (line: string) => core.info(tagged(index + 1, line)) : core.info;
+    return { env: processEnv(process.env, index + 1, count), say, ...(count > 1 && { output: say }) };
+  });
   // A runner that starts once loads while the worker waits for the queue, and every batch then skips its start-up.
-  const server =
+  const servers =
     runner.kind === 'serve'
-      ? new Server(runner.command, {
-          // The adapters in worker/adapters, which the bundled action finds from where it runs.
-          env: { ...process.env, BORED_CI_ADAPTERS: adaptersDirectory(import.meta.url) },
-          log: core.info,
-        })
+      ? processes.map(
+          ({ env, say, output }) =>
+            new Server(runner.command, {
+              // The adapters in worker/adapters, which the bundled action finds from where it runs.
+              env: { ...env, BORED_CI_ADAPTERS: adaptersDirectory(import.meta.url) },
+              log: say,
+              ...(output && { output }),
+            }),
+        )
       : undefined;
-  const ready = server?.start();
+  const ready = servers && Promise.all(servers.map((server) => server.start())).then(() => undefined);
   ready?.catch(() => {});
   try {
-    await runQueue({ id, group, settings, waitSeconds, replaySeconds, run: runner.command, server, ready });
+    await runQueue({ id, group, settings, waitSeconds, replaySeconds, run: runner.command, processes, servers, ready });
   } finally {
-    const status = await server?.stop();
+    const statuses = await Promise.all((servers ?? []).map((server) => server.stop()));
     // Such as when a hook that the runner runs once, after every batch, failed.
+    const status = statuses.find((exited) => exited);
     if (status) core.setFailed(`The serve command exited with ${status} after the last batch.`);
   }
 }
 
+// One of the processes that a worker runs batches in: its environment, how to log about it, and where what it prints
+// goes when the worker has several.
+interface Process {
+  env: NodeJS.ProcessEnv;
+  say: (line: string) => void;
+  output?: (line: string) => void;
+}
+
 // What a worker runs: the queue that it names, if any, of the coordinator with an id, with the settings it gives for
-// it, how long it waits for the coordinator, or for one to replay the failed tasks of, and its run command, or else
-// the runner that it started and when that is ready.
+// it, how long it waits for the coordinator, or for one to replay the failed tasks of, the processes that it runs
+// batches in, and its run command, or else the runner that it started for each process and when they are ready.
 interface Job {
   id: string;
   group: string | undefined;
@@ -65,14 +87,27 @@ interface Job {
   waitSeconds: number;
   replaySeconds: number;
   run: string;
-  server: Server | undefined;
+  processes: Process[];
+  servers: Server[] | undefined;
   ready: Promise<void> | undefined;
 }
 
-async function runQueue({ id, group, settings, waitSeconds, replaySeconds, run, server, ready }: Job): Promise<void> {
+async function runQueue(job: Job): Promise<void> {
+  const { id, group, settings, waitSeconds, replaySeconds, run, processes, servers, ready } = job;
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
-  const runBatch = (tasks: string[]): Promise<string[]> =>
-    core.group(tasks.join(' '), async () => (server ? server.run(tasks) : (await runTasks(run, tasks)) ? [] : tasks));
+  const runBatch = async (tasks: string[], process = 1): Promise<string[]> => {
+    const { env, say, output } = processes[process - 1]!;
+    const batch = async () => {
+      if (servers) return servers[process - 1]!.run(tasks);
+      return (await runTasks(run, tasks, { env, ...(output && { output }) })) ? [] : tasks;
+    };
+    // Batches that run at once cannot each have a group in the log, so each says when it starts and what failed in it.
+    if (processes.length === 1) return core.group(tasks.join(' '), batch);
+    say(`Running ${tasks.join(' ')}.`);
+    const failed = await batch();
+    if (failed.length > 0) say(`${failed.length} task(s) failed: ${failed.join(', ')}.`);
+    return failed;
+  };
   // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
   // does run, the worker replays the tasks that failed in that coordinator's attempt.
   const attempt = Number(process.env.GITHUB_RUN_ATTEMPT ?? '1');
@@ -124,10 +159,11 @@ async function runQueue({ id, group, settings, waitSeconds, replaySeconds, run, 
         job: process.env.GITHUB_JOB ?? '',
         runner: process.env.RUNNER_NAME ?? '',
         ...(jobs === undefined ? {} : { jobs }),
+        ...(processes.length > 1 && { processes: processes.length }),
       },
-      run: (tasks) => {
+      run: (tasks, process) => {
         ran += tasks.length;
-        return runBatch(tasks);
+        return runBatch(tasks, process);
       },
       heartbeatSeconds: 30,
       heartbeatIntervalMs: 10_000,
