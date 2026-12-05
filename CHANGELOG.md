@@ -8,6 +8,7 @@
 - [#71](https://github.com/dblock/bored-ci/pull/71): Fix `serve: rspec` running `before(:suite)` and `after(:suite)` hooks for every batch, and `serve: minitest` never running `Minitest.after_run` hooks: they now run once for the worker, and a `serve` command that exits with an error after the last batch fails the worker - [@dblock](https://github.com/dblock).
 - [#68](https://github.com/dblock/bored-ci/pull/68): Let one coordinator serve several groups of workers that each run every task, such as one for each operating system, with the worker's `queue` input and the coordinator's `queues` input, and let workers find a coordinator by its `id` with their `coordinator` input - [@dblock](https://github.com/dblock).
 - [#77](https://github.com/dblock/bored-ci/pull/77): Let the queues of a coordinator differ: workers that name their `queue` set its `workers`, `batch`, `retries`, `bail` and `standby` in place of the coordinator's, and a worker whose settings differ from those of its queue's first worker fails at once - [@dblock](https://github.com/dblock).
+- [#81](https://github.com/dblock/bored-ci/pull/81): Simplify the Valkey store: one helper connects queues and the registry, the scripts share one server clock, and stores are looked up in one place - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.3.0 (2026/12/05)

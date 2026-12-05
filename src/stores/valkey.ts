@@ -2,19 +2,20 @@ import { Valkey } from 'iovalkey';
 import type { Endpoint } from '../client.js';
 import { message } from '../client.js';
 import { estimates, type BatchTime, type Timings } from '../timings.js';
-import type {
-  Batching,
-  Progress,
-  Joined,
-  Queue,
-  QueueOptions,
-  QueueSettings,
-  Registry,
-  Summary,
-  TaskResult,
-  Worker,
-  WorkerInfo,
-  WorkerStatus,
+import {
+  batchLimit,
+  type Batching,
+  type Progress,
+  type Joined,
+  type Queue,
+  type QueueOptions,
+  type QueueSettings,
+  type Registry,
+  type Summary,
+  type TaskResult,
+  type Worker,
+  type WorkerInfo,
+  type WorkerStatus,
 } from '../queue.js';
 
 // Connects to Valkey, retrying for a while when the connection drops, such as when the tunnel reconnects.
@@ -55,8 +56,8 @@ export async function waitForPing(client: Valkey, timeoutMs: number, intervalMs 
   }
 }
 
-// Connects to Valkey at an endpoint and waits until it answers, returning the queue with the given name.
-export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs: number): Promise<Queue> {
+// Connects to Valkey at an endpoint and waits until it answers.
+async function connectAndWait(endpoint: Endpoint, timeoutMs: number): Promise<Valkey> {
   const client = connect(endpoint);
   try {
     await waitForPing(client, timeoutMs);
@@ -64,20 +65,27 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
     client.disconnect();
     throw error;
   }
-  return new ValkeyQueue(client, name);
+  return client;
 }
 
-// Connects to Valkey at an endpoint and waits until it answers, returning the registry of the coordinator with an id.
-export async function connectValkeyRegistry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<Registry> {
-  const client = connect(endpoint);
-  try {
-    await waitForPing(client, timeoutMs);
-  } catch (error) {
-    client.disconnect();
-    throw error;
-  }
-  return new ValkeyRegistry(client, id);
+// Connects to the queue with the given name in Valkey at an endpoint, once it answers.
+export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs: number): Promise<Queue> {
+  return new ValkeyQueue(await connectAndWait(endpoint, timeoutMs), name);
 }
+
+// Connects to the registry of the coordinator with an id in Valkey at an endpoint, once it answers.
+export async function connectValkeyRegistry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<Registry> {
+  return new ValkeyRegistry(await connectAndWait(endpoint, timeoutMs), id);
+}
+
+// The server's time in milliseconds, for the scripts that time batches and standing by, so that the clocks of the
+// workers do not matter.
+const NOW = `
+local function now()
+  local time = redis.call('TIME')
+  return tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+end
+`;
 
 // Adds a queue to those that joined, in one step with the checks that it may: a queue that joined before always may,
 // and a new one may not once the coordinator finished or has as many queues as it expects. A new queue keeps the
@@ -179,10 +187,9 @@ export class ValkeyRegistry implements Registry {
 // takes that share of the estimated time left, but never less than the overhead of a batch, taking tasks from the front
 // of the queue while they fit in it, at least one and at most the largest batch; without estimates it is an auto batch.
 // It records when the worker took the batch, in the server's time, so that reporting it can time it.
-const TAKE = `
-local function now()
-  local time = redis.call('TIME')
-  return string.format('%d', tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000))
+const TAKE = `${NOW}
+local function started()
+  redis.call('HSET', KEYS[8], ARGV[3], string.format('%d', now()))
 end
 if redis.call('EXISTS', KEYS[10]) == 1 then
   return {}
@@ -190,7 +197,7 @@ end
 local task = redis.call('LPOP', KEYS[1])
 if task then
   redis.call('RPUSH', KEYS[3], task)
-  redis.call('HSET', KEYS[8], ARGV[3], now())
+  started()
   return {task}
 end
 local size = tonumber(ARGV[2])
@@ -236,17 +243,17 @@ for _, t in ipairs(tasks) do
     redis.call('DECRBY', KEYS[7], estimate)
   end
 end
-redis.call('HSET', KEYS[8], ARGV[3], now())
+started()
 return tasks
 `;
 
 // Records the result of a batch, given its failed tasks and then all of its tasks. A task counts only if it is still
 // in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
-// it is ignored. A failed task goes on the retry
-// list while it has retries left, and is complete when it passes or runs out of retries. The tasks that count, and the
-// milliseconds since the worker took them, go on the list of timed batches. Once bail tasks have finally failed, the
-// queue stops: it empties the queue and the retry list and records how many tasks failed, so that workers take no more.
-const COMPLETE = `
+// it is ignored. A failed task goes on the retry list while it has retries left, and is complete when it passes or runs
+// out of retries. The tasks that count, and the milliseconds since the worker took them, go on the list of timed
+// batches. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
+// many tasks failed, so that workers take no more.
+const COMPLETE = `${NOW}
 local retries = tonumber(ARGV[1])
 local count = tonumber(ARGV[3])
 local failed = {}
@@ -283,8 +290,7 @@ for i = 4 + count, #ARGV do
 end
 local started = redis.call('HGET', KEYS[7], ARGV[2])
 if started and #counted > 0 then
-  local time = redis.call('TIME')
-  local ms = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000) - tonumber(started)
+  local ms = now() - tonumber(started)
   redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted, worker = ARGV[2]}))
 end
 redis.call('HDEL', KEYS[7], ARGV[2])
@@ -294,16 +300,15 @@ return 1
 // Lets as many workers as the standby option says, one without it, stand by for tasks that come back from lost workers,
 // which each does until it stops asking, and keeps every worker whose own tasks are being retried, since it runs them
 // again or its job fails with them.
-const STANDBY = `
+const STANDBY = `${NOW}
 for _, t in ipairs(redis.call('LRANGE', KEYS[2], 0, -1)) do
   if redis.call('HGET', KEYS[3], t) == 'retrying' then return 1 end
 end
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
-redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+local time = now()
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', time)
 local limit = tonumber(redis.call('HGET', KEYS[4], 'standby') or '1')
 if not redis.call('ZSCORE', KEYS[1], ARGV[1]) and redis.call('ZCARD', KEYS[1]) >= limit then return 0 end
-redis.call('ZADD', KEYS[1], now + tonumber(ARGV[2]) * 1000, ARGV[1])
+redis.call('ZADD', KEYS[1], time + tonumber(ARGV[2]) * 1000, ARGV[1])
 return 1
 `;
 
@@ -358,8 +363,7 @@ export class ValkeyQueue implements Queue {
     multi.set(this.key('total'), tasks.length);
     multi.set(this.key('completed'), 0);
     const { batching, retries, workers, bail, standby } = options;
-    const size = batching.kind === 'fixed' ? batching.size : batching.max;
-    multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
+    multi.hset(this.key('options'), 'batching', batching.kind, 'batch', batchLimit(batching), 'retries', retries);
     if (workers !== undefined) multi.hset(this.key('options'), 'workers', workers);
     if (bail !== undefined && bail > 0) multi.hset(this.key('options'), 'bail', bail);
     if (standby !== undefined) multi.hset(this.key('options'), 'standby', standby);
@@ -430,7 +434,7 @@ export class ValkeyQueue implements Queue {
       this.key('options'),
       this.key('stopped'),
       batching.kind,
-      batching.kind === 'fixed' ? batching.size : batching.max,
+      batchLimit(batching),
       id,
     )) as string[];
   }

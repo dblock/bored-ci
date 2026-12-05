@@ -24,11 +24,16 @@ export const STORES: Record<string, StoreKind> = {
   },
 };
 
+const KINDS = Object.keys(STORES).join(', ');
+
+function lookup(name: string): StoreKind | undefined {
+  return Object.hasOwn(STORES, name) ? STORES[name] : undefined;
+}
+
 // Finds a kind of store by name, such as the one in the endpoint that the coordinator publishes.
 export function findStore(name: string): StoreKind {
-  const kind = Object.hasOwn(STORES, name) ? STORES[name] : undefined;
-  if (!kind)
-    throw new Error(`bored-ci has no store named "${name}"; the stores are ${Object.keys(STORES).join(', ')}.`);
+  const kind = lookup(name);
+  if (!kind) throw new Error(`bored-ci has no store named "${name}"; the stores are ${KINDS}.`);
   return kind;
 }
 
@@ -46,8 +51,8 @@ export function parseStore(value: string): StoreSpec {
   const trimmed = value.trim();
   const equals = trimmed.indexOf('=');
   const [name = '', tag, ...rest] = (equals < 0 ? trimmed : trimmed.slice(0, equals)).split(':');
-  const kind = Object.hasOwn(STORES, name) ? STORES[name] : undefined;
-  if (!kind) throw invalid(`the kinds are ${Object.keys(STORES).join(', ')}`);
+  const kind = lookup(name);
+  if (!kind) throw invalid(`the kinds are ${KINDS}`);
   if (equals >= 0) {
     const image = trimmed.slice(equals + 1);
     // A registry, a path, and a tag or a digest, which never start with a dash, as an option of docker would.
