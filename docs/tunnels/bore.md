@@ -19,4 +19,4 @@ The coordinator downloads bore 0.6.0 into the runner's tool cache, runs `bore lo
 
 ## Running a Server
 
-Run `bore server` on a host that runners can reach, with bore's control port, 7835, open, along with the ports it hands out to tunnels, which `--min-port` and `--max-port` limit. bored-ci does not send a secret, so the server must not require one. bore tunnels do not expire, so they suit runs longer than the 60 minutes of free [Pinggy](pinggy.md) tunnels.
+Run `bore server` on a host that runners can reach. Open bore's control port, 7835, and the ports it hands out to tunnels, which `--min-port` and `--max-port` limit. bored-ci does not send a secret, so the server must not require one. bore tunnels do not expire, so they suit runs longer than the 60 minutes of free [Pinggy](pinggy.md) tunnels.

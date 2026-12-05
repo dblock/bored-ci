@@ -4,7 +4,7 @@ bored-ci keeps failed tests apart from an incomplete run. A worker job fails whe
 
 ## Failed Tests
 
-A worker with the `run` command reports the whole batch as passed or failed from the command's exit status, since bored-ci cannot tell which of the tasks in it failed. With `retries` at `0`, every task in a failed batch fails. A worker with the `serve` command reports each task, since its runner replies with the tasks that failed; every task in a batch fails only when the runner exits during the batch or replies with anything else, and the worker then starts it again for the next batch. Larger batches mark more tasks as failed for one failing test; the default `batch: auto` takes at most 10 tasks, and fewer near the end of the run.
+A worker with the `run` command reports the whole batch as passed or failed from the command's exit status, since bored-ci cannot tell which of the tasks in it failed. With `retries` at `0`, every task in a failed batch fails. A worker with the `serve` command reports each task, since its runner replies with the tasks that failed; every task in a batch fails only when the runner exits during the batch or replies with anything else, and the worker then restarts it for the next batch. Larger batches mark more tasks as failed for one failing test; the default `batch: auto` takes at most 10 tasks, and fewer near the end of the run.
 
 With `retries` above `0`, each task of a failed batch is retried on its own, possibly on another worker, before any task not yet run. A task that then passes is flaky, and one that fails every retry fails. So `retries: 1` also finds which task in a failed batch failed, at the cost of marking the others in that batch as flaky.
 
@@ -34,4 +34,4 @@ The coordinator fails when the workers have not finished within `timeout` second
 
 ## Running Jobs Again
 
-Each run attempt has its own queue. Re-running only failed jobs does not run a coordinator that passed again. Instead, workers wait `replay` seconds for a coordinator, then run the tasks that failed in the last attempt whose coordinator finished, in one batch and without a queue. Each worker replays every failed task, because the results do not say which worker ran which. Re-running all jobs runs the coordinator again, and workers join its queue if it publishes within `replay` seconds.
+Each run attempt has its own queue. Re-running only failed jobs does not re-run a coordinator that passed. Instead, workers wait `replay` seconds for a coordinator, then run the tasks that failed in the last attempt whose coordinator finished, in one batch and without a queue. Each worker replays every failed task, because the results do not say which worker ran which. Re-running all jobs runs the coordinator again, and workers join its queue if it publishes within `replay` seconds.

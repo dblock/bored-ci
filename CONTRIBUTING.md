@@ -20,7 +20,7 @@ npm run build
 ```
 
 - `npm test` runs the tests and reports line and branch coverage in `coverage`; the `Test` workflow uploads it to [Coveralls](https://coveralls.io/github/dblock/bored-ci).
-- `npm run test:adapters` runs the tests of the adapters in [`worker/adapters`](worker/adapters), which need no Valkey server but need the test runners that they adapt: Jest and Vitest come with the development dependencies, and the RSpec and Minitest tests use the gems in `demo`, so run `bundle install` there first, or skip without them outside CI. `npm run test:adapters -- test/adapters/minitest.test.ts` runs one, and `BUNDLE_GEMFILE` picks other gems, such as `test/bundles/minitest-5/Gemfile` for Minitest 5.
+- `npm run test:adapters` runs the tests of the adapters in [`worker/adapters`](worker/adapters), which need no Valkey server, only the test runners that they adapt. Jest and Vitest come with the development dependencies. The RSpec and Minitest tests use the gems in `demo`, so run `bundle install` there first; outside CI, they skip without the gems. `npm run test:adapters -- test/adapters/minitest.test.ts` runs one, and `BUNDLE_GEMFILE` picks other gems, such as `test/bundles/minitest-5/Gemfile` for Minitest 5.
 - `npm run lint` type-checks, runs ESLint and Prettier on the code, and runs ESLint on the Markdown with `eslint.config.markdown.mjs`: title-case headings, one source line per paragraph, spelling, links to missing files, and pages that neither README nor AGENTS links to. Add real words that the spelling check rejects to [`.spellcheck.txt`](.spellcheck.txt). `npm run format` fixes what it can.
 - `npm run build` bundles each action and the `bored-ci` command into its `dist` directory, which Git ignores; the `Package` workflow checks that the build succeeds, then installs the packed npm package in an empty project and runs `bored-ci --version`. The `Demo` workflow builds the actions before they use them, and releases add the bundles in a build commit, as [RELEASING](RELEASING.md) describes.
 - [`scripts/logo.ts`](scripts/logo.ts) draws the logo in [`assets/logo.svg`](assets/logo.svg); run `npm run logo` after changing it, since a test fails when the two differ.
@@ -29,7 +29,7 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 ## Tests
 
-Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a bore server on the same machine, so it needs to reach GitHub releases. Command tests call `cli` in temporary directories, and one runs the built bundle as the package `bin`. The adapter tests in `test/adapters` start each adapter with the worker's serve protocol against fixture projects in `test/fixtures`; the `Ruby Adapters` workflow runs each Ruby adapter in a job of its own, with the Ruby and gems that it needs, and against both Minitest 6 and 5, and the `Node Adapters` workflow runs the Jest and Vitest adapters. The action entry points in `src/main` run only end to end in the `Demo` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnels. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.
+Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a local bore server, so it needs to reach GitHub releases. Command tests call `cli` in temporary directories, and one runs the built bundle as the package `bin`. The adapter tests in `test/adapters` start each adapter with the worker's serve protocol against fixture projects in `test/fixtures`; the `Ruby Adapters` workflow runs each Ruby adapter in its own job, with the Ruby and gems that it needs, against both Minitest 6 and 5, and the `Node Adapters` workflow runs the Jest and Vitest adapters. The action entry points in `src/main` run only end to end in the `Demo` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnels. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.
 
 ## Benchmarks
 
@@ -37,13 +37,13 @@ Tests live in `test` and run with Vitest against a real Valkey server and real D
 
 ## Continuous Integration
 
-The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. Each workflow cancels its superseded pull request runs, but never cancels runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
+The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. Each workflow cancels its superseded pull request runs, but never runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
 
 ## Pull Requests
 
 - Work on a topic branch named `<username>/<topic>`. Split larger changes into small pull requests stacked on each other, each based on the one below it, with one coherent commit each; amend and force-push your own branch with `--force-with-lease` to keep it that way.
 - Run the validation above before every push, and update README, DESIGN, the pages in `docs` and the inputs tables when behavior or inputs change.
 - Add a line to [CHANGELOG](CHANGELOG.md) for each feature, improvement or fix, linking the pull request.
-- Pull requests merge by rebase only; `main` requires pull requests and rejects force pushes and deletion. Delete merged branches and their worktrees.
+- Pull requests merge by rebase only; `main` rejects force pushes and deletion, and changes reach it through pull requests, except the commits of the release workflow. Delete merged branches and their worktrees.
 
 See [RELEASING](RELEASING.md) to release.

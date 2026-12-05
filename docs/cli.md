@@ -27,7 +27,7 @@ The workflow is a starting point: adjust its setup steps, such as the Ruby, Node
 
 ## List
 
-`bored-ci list` runs the list command and estimates how workers would split the tasks, to help choose the number of workers and the batch size. It reads the list command, `batch` and the number of workers from the coordinator in `.github/workflows`, which options override.
+`bored-ci list` runs the list command and estimates how workers would split the tasks, to help choose the number of workers and the batch size. It reads the list command, `batch` and the number of workers from the coordinator in `.github/workflows`; options override them.
 
 ```console
 $ npx bored-ci list
