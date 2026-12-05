@@ -6,7 +6,7 @@ import type { Endpoint } from './client.js';
 import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
 import type { Timings } from './timings.js';
-import { message } from './client.js';
+import { message, sleep } from './client.js';
 
 const FILE = 'endpoint.json';
 
@@ -197,7 +197,7 @@ export async function discoverEndpoint(
       );
     }
     const interval = typeof intervalMs === 'number' ? intervalMs : intervalMs(Date.now() - started);
-    await new Promise((resolve) => setTimeout(resolve, interval));
+    await sleep(interval);
   }
 }
 

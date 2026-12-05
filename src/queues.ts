@@ -1,3 +1,4 @@
+import { sleep } from './client.js';
 import { coordinate, type Outcome } from './coordinator.js';
 import type { Queue, Registry } from './queue.js';
 
@@ -105,6 +106,6 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
           : {}),
       };
     }
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
+    await sleep(pollMs);
   }
 }

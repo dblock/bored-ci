@@ -64,8 +64,8 @@ export interface Summary {
 }
 
 export interface Queue {
-  // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there are
-  // timings.
+  // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there
+  // are timings.
   fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void>;
   options(): Promise<QueueOptions>;
   // Registers a worker and starts its heartbeat, returning its id.

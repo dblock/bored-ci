@@ -55,8 +55,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Makes a runner of the data in a runner file, runners/<id>.yml unless it is a custom runner, or fails with what is wrong
-// with it.
+// Makes a runner of the data in a runner file, runners/<id>.yml unless it is a custom runner, or fails with what is
+// wrong with it.
 export function defineRunner(id: string, data: unknown, source = `runners/${id}.yml`): Runner {
   const fail = (problem: string): never => {
     throw new Error(`The runner in ${source} ${problem}.`);
@@ -175,8 +175,12 @@ function known(custom?: Runner): Runner[] {
   return [...RUNNERS.filter((runner) => runner.id !== custom.id), custom].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+function lookup(id: string, custom?: Runner): Runner | undefined {
+  return known(custom).find((runner) => runner.id === id);
+}
+
 export function findRunner(id: string, custom?: Runner): Runner {
-  const runner = known(custom).find((candidate) => candidate.id === id);
+  const runner = lookup(id, custom);
   if (!runner) throw new Error(`bored-ci has no runner named "${id}"; the runners are ${runnerIds(custom)}.`);
   return runner;
 }
@@ -219,7 +223,7 @@ export async function listCommand(list: string, cwd: string, custom?: Runner): P
 
 // The command that runs a runner's adapter, for a serve input that starts with the id of a runner that has one.
 export function adapterCommand(id: string, custom?: Runner): string | undefined {
-  return known(custom).find((runner) => runner.id === id)?.serve;
+  return lookup(id, custom)?.serve;
 }
 
 function words(all: string[], last: string): string {
@@ -239,7 +243,7 @@ async function onlyRunner(strategy: string, cwd: string): Promise<Runner> {
 
 // The command that the run input runs: the input itself, unless it is the id of a runner, which names its run command.
 export function runCommand(run: string, custom?: Runner): string {
-  return known(custom).find((runner) => runner.id === run.trim())?.run ?? run;
+  return lookup(run.trim(), custom)?.run ?? run;
 }
 
 export interface RecipeOptions {

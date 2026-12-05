@@ -40,6 +40,26 @@ function tasksWith(summary: Summary, result: TaskResult): string[] {
     .sort();
 }
 
+// What every rendering of a summary says: the line that counts the tasks, the lists of failed and flaky tasks that are
+// not empty, and for each worker how many of its tasks failed and how long it ran, once it finished.
+function outline(summary: Summary, total: number) {
+  const failed = tasksWith(summary, 'failed');
+  const flaky = tasksWith(summary, 'flaky');
+  const lists: [string, string[]][] = [
+    ['Failed', failed],
+    ['Flaky', flaky],
+  ];
+  return {
+    counts: `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
+    lists: lists.filter(([, list]) => list.length > 0),
+    workers: summary.workers.map((worker) => ({
+      worker,
+      failed: worker.tasks.filter((task) => summary.results[task] === 'failed').length,
+      time: worker.finished === undefined ? undefined : duration(worker.finished - worker.started),
+    })),
+  };
+}
+
 // Renders the coordinator's job summary as Markdown, with the timings that it learned, if any, under the name of the
 // queue when the coordinator holds several, and with the settings of the queue, if given.
 export function renderSummary(
@@ -49,33 +69,22 @@ export function renderSummary(
   name?: string,
   settings?: string,
 ): string {
-  const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, ''];
-  const failed = tasksWith(summary, 'failed');
-  const flaky = tasksWith(summary, 'flaky');
-  lines.push(
-    `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
-    '',
-  );
+  const { counts, lists, workers } = outline(summary, total);
+  const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, '', counts, ''];
   if (settings !== undefined) lines.push(`Settings: ${settings}.`, '');
-  if (summary.workers.length > 0) {
+  if (workers.length > 0) {
     lines.push(
       '| Worker | Job | Runner | Tasks | Failed | Duration | Status |',
       '| --- | --- | --- | --- | --- | --- | --- |',
     );
-    for (const worker of summary.workers) {
-      const workerFailed = worker.tasks.filter((task) => summary.results[task] === 'failed').length;
-      const time = worker.finished === undefined ? '' : duration(worker.finished - worker.started);
+    for (const { worker, failed, time = '' } of workers) {
       lines.push(
-        `| ${worker.id} | ${worker.job} | ${worker.runner} | ${worker.tasks.length} | ${workerFailed} | ${time} | ${STATUS[worker.status] ?? worker.status} |`,
+        `| ${worker.id} | ${worker.job} | ${worker.runner} | ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status} |`,
       );
     }
     lines.push('');
   }
-  for (const [title, list] of [
-    ['Failed', failed],
-    ['Flaky', flaky],
-  ] as const) {
-    if (list.length === 0) continue;
+  for (const [title, list] of lists) {
     lines.push(`### ${title}`, '', ...list.map((task) => `- ${code(task)}`), '');
   }
   if (timings) {
@@ -87,24 +96,14 @@ export function renderSummary(
 
 // Renders a summary as plain text for a terminal, with the timings that the coordinator learned, if any.
 export function renderText(summary: Summary, total: number, timings?: Timings): string {
-  const failed = tasksWith(summary, 'failed');
-  const flaky = tasksWith(summary, 'flaky');
-  const lines = [
-    `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
-  ];
-  for (const worker of summary.workers) {
-    const workerFailed = worker.tasks.filter((task) => summary.results[task] === 'failed').length;
-    const time = worker.finished === undefined ? '' : ` in ${duration(worker.finished - worker.started)}`;
+  const { counts, lists, workers } = outline(summary, total);
+  const lines = [counts];
+  for (const { worker, failed, time } of workers) {
     lines.push(
-      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s), ${workerFailed} failed${time}, ${worker.status}.`,
+      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s), ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}.`,
     );
   }
-  for (const [title, list] of [
-    ['Failed', failed],
-    ['Flaky', flaky],
-  ] as const) {
-    if (list.length > 0) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));
-  }
+  for (const [title, list] of lists) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));
   if (timings) {
     lines.push(timingsLine(timings), ...slowest(timings).map((task) => `  ${seconds(timings.tasks[task]!)} ${task}`));
   }

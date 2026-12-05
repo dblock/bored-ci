@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
 import { AUTO_BATCH_MAX, type Batching } from './queue.js';
 
+// What names a coordinator or a queue, and prefixes the keys of timings: characters that are valid in the keys of a
+// store, in the names of artifacts and in cache keys, whose prefix a colon ends.
+const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
 // Parses an integer input, with an error that names the input.
 export function parseInteger(name: string, value: string, min: number): number {
   const trimmed = value.trim();
@@ -28,9 +32,9 @@ export function parseOptionalInteger(name: string, value: string, min: number): 
   return value.trim() === '' ? undefined : parseInteger(name, value, min);
 }
 
-// Parses the batch input: auto for batches that shrink as the queue empties and stop early when their tasks are slow, time for batches that shrink by the
-// estimated time of their tasks, either followed by :<max> to change the largest of them, or a number for batches of
-// that size.
+// Parses the batch input: auto for batches that shrink as the queue empties and stop early when their tasks are slow,
+// time for batches that shrink by the estimated time of their tasks, either followed by :<max> to change the largest of
+// them, or a number for batches of that size.
 export function parseBatch(value: string): Batching {
   const trimmed = value.trim();
   const shrinking = /^(auto|time)(?::(\d+))?$/.exec(trimmed);
@@ -54,7 +58,7 @@ export function parseTimings(value: string): string | undefined {
   const trimmed = value.trim();
   if (trimmed === '' || trimmed.toLowerCase() === 'true') return TIMINGS_PREFIX;
   if (trimmed.toLowerCase() === 'false') return undefined;
-  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(trimmed)) {
+  if (!NAME.test(trimmed)) {
     throw new Error(
       `Input timings must be true, false, or a prefix that starts with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
     );
@@ -66,8 +70,8 @@ export type Runner = { kind: 'run' | 'serve'; command: string };
 
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
 // serve starts one once that speaks the serve protocol. A run input that is the id of a test runner runs its usual
-// command. A serve input that names a test runner with an adapter, with or
-// without arguments for it, runs that adapter. The test runners include a custom one.
+// command. A serve input that names a test runner with an adapter, with or without arguments for it, runs that adapter.
+// The test runners include a custom one.
 export function parseRunner(run: string, serve: string, custom?: TestRunner): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
@@ -113,7 +117,7 @@ export function parseAuth(value: string): Auth {
 // another input that names a coordinator or a queue.
 export function parseName(value: string, input = 'name'): string {
   const trimmed = value.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(trimmed)) {
+  if (!NAME.test(trimmed)) {
     throw new Error(
       `Input ${input} must start with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
     );

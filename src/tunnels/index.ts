@@ -4,7 +4,8 @@ import type { Tunnel } from './process.js';
 
 export type { Tunnel } from './process.js';
 
-// A kind of tunnel: the server it uses unless the tunnel input names one, how long its tunnels last, and how to open one.
+// A kind of tunnel: the server it uses unless the tunnel input names one, how long its tunnels last, and how to open
+// one.
 export interface TunnelKind {
   name: string;
   server: string;
