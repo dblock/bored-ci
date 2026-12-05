@@ -30,12 +30,22 @@ export interface StoreSpec {
   image: string;
 }
 
-// Reads the store input, a kind such as `valkey`, or a kind and a tag of its image such as `valkey:8.1`.
+// Reads the store input: a kind such as `valkey`, a kind and a tag of its image such as `valkey:8.1`, or a kind and
+// another image for it, such as `valkey=ghcr.io/valkey-io/valkey:9.2`, for a registry other than Docker Hub.
 export function parseStore(value: string): StoreSpec {
-  const invalid = (reason: string) => new Error(`Input store must be a kind or kind:tag, not "${value}"; ${reason}.`);
-  const [name = '', tag, ...rest] = value.trim().split(':');
+  const invalid = (reason: string) =>
+    new Error(`Input store must be a kind, kind:tag or kind=image, not "${value}"; ${reason}.`);
+  const trimmed = value.trim();
+  const equals = trimmed.indexOf('=');
+  const [name = '', tag, ...rest] = (equals < 0 ? trimmed : trimmed.slice(0, equals)).split(':');
   const kind = Object.hasOwn(STORES, name) ? STORES[name] : undefined;
   if (!kind) throw invalid(`the kinds are ${Object.keys(STORES).join(', ')}`);
+  if (equals >= 0) {
+    const image = trimmed.slice(equals + 1);
+    // A registry, a path, and a tag or a digest, which never start with a dash, as an option of docker would.
+    if (tag !== undefined || !/^[a-zA-Z0-9][\w.:/@-]{0,254}$/.test(image)) throw invalid('the image is not valid');
+    return { kind, image };
+  }
   // Docker tags are up to 128 letters, digits, underscores, periods and dashes, not starting with a period or dash.
   if (tag !== undefined && (rest.length > 0 || !/^\w[\w.-]{0,127}$/.test(tag))) throw invalid('the tag is not valid');
   return { kind, image: `${kind.image}:${tag ?? kind.tag}` };

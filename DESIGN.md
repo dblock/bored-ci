@@ -10,7 +10,7 @@ In a later attempt without a coordinator, workers replay the failed tasks from t
 
 ## Stores
 
-The coordinator and workers use the queue only through the `Queue` interface in `src/queue.ts`. Each kind of store is a module in `src/stores` that implements it, registered in `src/stores/index.ts` with the image and tag the coordinator runs, the port that image listens on, and how to connect. The `store` input names a kind, optionally with another tag of its image, such as `valkey:8.1`; any image runs in a container through `src/stores/container.ts`. [Valkey](docs/stores/valkey.md) is the only store so far.
+The coordinator and workers use the queue only through the `Queue` interface in `src/queue.ts`. Each kind of store is a module in `src/stores` that implements it, registered in `src/stores/index.ts` with the image and tag the coordinator runs, the port that image listens on, and how to connect. The `store` input names a kind, optionally with another tag of its image, such as `valkey:8.1`, or a whole image, such as `valkey=public.ecr.aws/valkey/valkey:9.2-alpine`; any image runs in a container through `src/stores/container.ts`. [Valkey](docs/stores/valkey.md) is the only store so far.
 
 ## Queue
 

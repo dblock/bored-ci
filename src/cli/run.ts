@@ -20,7 +20,7 @@ Options:
   --run <command>     The run command (default the worker's run input).
 ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (default the coordinator's, else 0).
   --bail <n>          How many tasks may fail before workers stop taking tasks (default the coordinator's, else 0 for none).
-  --store <store>     The store, such as valkey or valkey:8.1 (default the coordinator's, else valkey).
+  --store <store>     The store, such as valkey, valkey:8.1 or valkey=<image> (default the coordinator's, else valkey).
   --verbose           Print the output of every batch, not only of those that fail.
 `,
   options: {

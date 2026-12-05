@@ -242,10 +242,29 @@ describe('parseStore', () => {
     expect(parseStore('valkey:8.1-alpine')).toEqual({ kind: STORES.valkey, image: 'valkey/valkey:8.1-alpine' });
   });
 
+  it('runs another image, such as one from another registry', () => {
+    for (const image of [
+      'public.ecr.aws/valkey/valkey:9.2-alpine',
+      'localhost:5000/valkey',
+      'ghcr.io/valkey-io/valkey@sha256:0123abcd',
+    ]) {
+      expect(parseStore(` valkey=${image} `)).toEqual({ kind: STORES.valkey, image });
+    }
+  });
+
+  it('rejects images that Docker would not accept', () => {
+    for (const value of ['valkey=', 'valkey=--privileged', 'valkey=a b', 'valkey=a=b', 'valkey:9.2=valkey/valkey']) {
+      expect(() => parseStore(value)).toThrow(
+        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the image is not valid.`,
+      );
+    }
+    expect(() => parseStore('redis=redis:8')).toThrow('the kinds are valkey.');
+  });
+
   it('rejects other kinds', () => {
     for (const value of ['redis', '', 'toString', 'valkey/valkey:9.2']) {
       expect(() => parseStore(value)).toThrow(
-        `Input store must be a kind or kind:tag, not "${value}"; the kinds are valkey.`,
+        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the kinds are valkey.`,
       );
     }
   });
@@ -253,7 +272,7 @@ describe('parseStore', () => {
   it('rejects tags that Docker would not accept', () => {
     for (const value of ['valkey:', 'valkey:-x', 'valkey:a:b', 'valkey:a/b']) {
       expect(() => parseStore(value)).toThrow(
-        `Input store must be a kind or kind:tag, not "${value}"; the tag is not valid.`,
+        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the tag is not valid.`,
       );
     }
   });
