@@ -133,14 +133,16 @@ async function main(name: string): Promise<void> {
     stopwatch.lap('summary');
     const { phases } = stopwatch;
     core.info(`The coordinator spent its time on: ${renderPhases(phases)}.`);
-    await publishResults(name, { total: tasks.length, ...summary, timings: learned, phases, busy }).catch(
-      (error: unknown) => core.warning(`Could not publish the results: ${message(error)}`),
-    );
-    if (outcome.ok) {
-      // Workers that start after this find the queue gone, so tell them first that there is nothing left to do.
-      await publishDone(name).catch((error: unknown) => core.warning(message(error)));
-      core.info(outcome.message);
-    } else core.setFailed(outcome.message);
+    // Workers that start after this find the queue gone, so tell them that there is nothing left to do, while the
+    // results upload, before the queue goes away.
+    await Promise.all([
+      publishResults(name, { total: tasks.length, ...summary, timings: learned, phases, busy }).catch(
+        (error: unknown) => core.warning(`Could not publish the results: ${message(error)}`),
+      ),
+      outcome.ok ? publishDone(name).catch((error: unknown) => core.warning(message(error))) : undefined,
+    ]);
+    if (outcome.ok) core.info(outcome.message);
+    else core.setFailed(outcome.message);
   } finally {
     await Promise.allSettled([starting, opening]);
     queues.forEach((queue) => queue.close());
