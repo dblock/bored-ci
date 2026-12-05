@@ -18,6 +18,22 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     expect(lines).toEqual([]);
   }, 60_000);
 
+  it('runs single tests of a file and replies with those that failed', async () => {
+    const { server: s, loads } = await server();
+    expect(await s.run(['test/fail_test.rb:test_passes', 'test/pass_test.rb:test_passes'])).toEqual([]);
+    expect(await s.run(['test/fail_test.rb:test_fails', 'test/fail_test.rb:test_passes'])).toEqual([
+      'test/fail_test.rb:test_fails',
+    ]);
+    expect(await s.run(['test/fail_test.rb:test_passes', 'test/fail_test.rb'])).toEqual(['test/fail_test.rb']);
+    expect(await s.run(['test/pass_test.rb:test_missing', 'test/broken_test.rb:test_passes'])).toEqual([
+      'test/pass_test.rb:test_missing',
+      'test/broken_test.rb:test_passes',
+    ]);
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    await s.stop();
+    expect(await loads()).toBe(1);
+  }, 60_000);
+
   it('fails only a test file that does not load, every time it runs', async () => {
     const { server: s } = await server();
     expect(await s.run(['test/pass_test.rb', 'test/broken_test.rb'])).toEqual(['test/broken_test.rb']);
