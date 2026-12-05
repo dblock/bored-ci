@@ -278,6 +278,7 @@ describe('ValkeyQueue', () => {
     await q.complete(alive, await q.take(alive, fixed(2)), [], 1);
     const batches = await q.batches();
     expect(batches.map(({ tasks }) => tasks)).toEqual([['a', 'b'], ['b'], ['a', 'c']]);
+    expect(batches.map(({ worker }) => worker)).toEqual([alive, alive, alive]);
     expect(batches[0]!.seconds).toBeGreaterThanOrEqual(0.05);
     await q.complete(alive, ['c'], [], 1);
     expect(await q.batches()).toHaveLength(3);

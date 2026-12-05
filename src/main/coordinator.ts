@@ -20,6 +20,7 @@ import {
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer, type Container } from '../stores/container.js';
+import { busySeconds, renderPhases, Stopwatch } from '../phases.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
 import { parseTunnel, type Tunnel } from '../tunnels/index.js';
@@ -36,6 +37,7 @@ const log = { info: (line: string) => core.info(line), warning: (line: string) =
 let published = false;
 
 async function main(name: string): Promise<void> {
+  const stopwatch = new Stopwatch();
   const input = core.getInput('list', { required: true });
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const list = await listCommand(input, process.cwd(), custom);
@@ -62,6 +64,8 @@ async function main(name: string): Promise<void> {
   core.info(`Found ${listed.length} task(s).`);
   const { tasks, timings } = timed ? await orderByTimings(timed, listed, cache, log) : { tasks: listed };
 
+  stopwatch.lap('list');
+
   let container: Container | undefined;
   let tunnel: Tunnel | undefined;
   let gate: Gate | undefined;
@@ -77,6 +81,7 @@ async function main(name: string): Promise<void> {
       { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) },
       timings,
     );
+    stopwatch.lap('store');
 
     // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
     // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
@@ -95,19 +100,26 @@ async function main(name: string): Promise<void> {
       await passage.check();
     }
     queues.push(await store.kind.connect(passage ?? tunnel, name, 60_000));
+    stopwatch.lap('tunnel');
     const endpoint = `${tunnel.host}:${tunnel.port}`;
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', tasks.length);
     await publishEndpoint(name, store.kind.name, tunnel, oidc ? 'oidc' : 'none');
     published = true;
+    stopwatch.lap('publish');
 
     const outcome = await coordinate(queue, { workers, timeoutMs: timeoutSeconds * 1000, log: core.info });
+    stopwatch.lap('run');
     const summary = await queue.summary();
+    const busy = busySeconds(await queue.batches().catch(() => []));
     const learned = timed ? await recordTimings(timed, queue, listed, timings, cache, log) : undefined;
     await core.summary.addRaw(renderSummary(summary, tasks.length, learned)).write();
-    await publishResults(name, { total: tasks.length, ...summary, timings: learned }).catch((error: unknown) =>
-      core.warning(`Could not publish the results: ${message(error)}`),
+    stopwatch.lap('summary');
+    const { phases } = stopwatch;
+    core.info(`The coordinator spent its time on: ${renderPhases(phases)}.`);
+    await publishResults(name, { total: tasks.length, ...summary, timings: learned, phases, busy }).catch(
+      (error: unknown) => core.warning(`Could not publish the results: ${message(error)}`),
     );
     if (outcome.ok) {
       // Workers that start after this find the queue gone, so tell them first that there is nothing left to do.

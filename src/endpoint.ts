@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import type { Endpoint } from './client.js';
+import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
 import type { Timings } from './timings.js';
 import { message } from './client.js';
@@ -27,10 +28,13 @@ export function resultsArtifactName(name: string, attempt = process.env.GITHUB_R
 export const RESULTS_FILE = 'results.json';
 
 // What the results artifact holds: the number of tasks, the queue's summary, and the timings that the coordinator
-// learned from the run, if any.
+// learned from the run, if any; and, to show where a run spends its time, the phases of the coordinator's work and the
+// seconds that each worker spent on batches, by its id.
 export interface Results extends Summary {
   total: number;
   timings?: Timings;
+  phases?: Phase[];
+  busy?: Record<string, number>;
 }
 
 // The coordinator failed before workers could connect, so waiting longer will not help.

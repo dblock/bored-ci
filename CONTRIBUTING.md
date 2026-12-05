@@ -39,6 +39,8 @@ Tests live in `test` and run with Vitest against a real Valkey server and real D
 
 [`bench/queue.bench.ts`](bench/queue.bench.ts) measures filling, draining and summarizing the queue against a local Valkey server with Vitest benchmarks, which run on tinybench. Run it with `npm run bench`, given the same Valkey server as the tests, and compare the table before and after a change to the queue or its Lua scripts, quoting both in the pull request. The `Benchmark` workflow runs it once and writes the table to the job summary; it does not fail on slower numbers, since shared runners vary too much.
 
+The same workflow measures a whole run: a coordinator and three workers run 60 tasks that sleep a second each, through the default store, tunnel and authentication, and the `Workflow Report` job writes where the time went to its summary with [`bench/workflow/report.ts`](bench/workflow/report.ts). It compares the wall time of those jobs with the 20 seconds that the tasks need when split evenly, and breaks the rest down from the timestamps of the jobs and their steps, the phases of the coordinator and each worker's time on batches, which the coordinator publishes in its results artifact. Compare several runs before drawing conclusions, since one run on shared runners says little.
+
 ## Continuous Integration
 
 The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. Each workflow cancels its superseded pull request runs, but never runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
