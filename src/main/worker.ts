@@ -3,16 +3,35 @@ import { message } from '../client.js';
 import { runTasks } from '../commands.js';
 import { coordinatorDone, discoverEndpoint } from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
-import { parseInteger, parseName } from '../inputs.js';
+import { parseInteger, parseName, parseRunner } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
+import { Server } from '../serve.js';
 import { findStore } from '../stores/index.js';
 import { work } from '../worker.js';
 
 async function main(): Promise<void> {
   const name = parseName(core.getInput('name'));
-  const run = core.getInput('run', { required: true });
+  const runner = parseRunner(core.getInput('run'), core.getInput('serve'));
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
+  // A runner that starts once loads while the worker waits for the queue, and every batch then skips its start-up.
+  const server = runner.kind === 'serve' ? new Server(runner.command, { log: core.info }) : undefined;
+  const ready = server?.start();
+  ready?.catch(() => {});
+  try {
+    await runQueue(name, waitSeconds, runner.command, server, ready);
+  } finally {
+    const status = await server?.stop();
+    if (status) core.warning(`The serve command exited with ${status} after the last batch.`);
+  }
+}
 
+async function runQueue(
+  name: string,
+  waitSeconds: number,
+  run: string,
+  server: Server | undefined,
+  ready: Promise<void> | undefined,
+): Promise<void> {
   const endpoint = await discoverEndpoint(name, waitSeconds * 1000, 5_000, core.info);
   if (await coordinatorDone(name)) return nothingLeft();
   const store = findStore(endpoint.store);
@@ -34,11 +53,14 @@ async function main(): Promise<void> {
   }
   let ran = 0;
   try {
+    await ready;
     const result = await work(queue, {
       info: { job: process.env.GITHUB_JOB ?? '', runner: process.env.RUNNER_NAME ?? '' },
       run: (tasks) => {
         ran += tasks.length;
-        return core.group(tasks.join(' '), () => runTasks(run, tasks));
+        return core.group(tasks.join(' '), async () =>
+          server ? server.run(tasks) : (await runTasks(run, tasks)) ? [] : tasks,
+        );
       },
       heartbeatSeconds: 30,
       heartbeatIntervalMs: 10_000,

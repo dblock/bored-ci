@@ -154,8 +154,8 @@ describe('recordTimings', () => {
     const batching = { kind: 'auto', max: 10 } as const;
     await q.fill(['a', 'b'], { batching, retries: 0 });
     const id = await q.register({ job: 'worker', runner: 'r1' }, 30);
-    await q.complete(id, await q.take(id, batching), true, 0);
-    await q.complete(id, await q.take(id, batching), true, 0);
+    await q.complete(id, await q.take(id, batching), [], 0);
+    await q.complete(id, await q.take(id, batching), [], 0);
     const learned = await recordTimings('bored-ci-timings-unit', q, ['a', 'b'], undefined, cache, log, path);
     expect(Object.keys(learned!.tasks)).toEqual(['a', 'b']);
     expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(learned);

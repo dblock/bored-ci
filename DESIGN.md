@@ -22,6 +22,15 @@ Each store keeps the queue in its own way behind the `Queue` interface; [Valkey]
 
 Test failures fail only worker jobs, where their output is; the coordinator fails only for coordination problems, so a red coordinator means the run is incomplete. [Failures](docs/failures.md) describes each case.
 
+## Serve
+
+The `run` command starts the test runner for every batch, which pays its start-up, such as loading the application, each time. The `serve` command starts a runner once per worker, which then runs every batch, and reports each task's result.
+
+- **Protocol.** The worker writes each batch to the runner's standard input as a JSON array of tasks on one line, since tasks may hold spaces. The runner replies on file descriptor 3, so its standard output and error stay test output: `ready` once it can take a batch, then for each batch a JSON array of the tasks in it that failed. Tasks not in the batch are ignored. The worker closes standard input when the queue is done and waits for the runner to exit, stopping it after 60 seconds; its exit status is then only a warning.
+- **Start-up.** The runner starts while the worker waits for the coordinator, and the worker takes its first batch only once it is ready, so its start-up is not timed as part of that batch. It runs with `BORED_CI_SERVE=1`, in a process group of its own, so that stopping it stops whatever it started.
+- **Failures.** A runner that exits or writes anything but `ready` first fails the worker. One that exits during a batch or replies with anything else fails every task of the batch, and starts again for the next. There is no timeout for a batch, as with `run`.
+- **Results.** `COMPLETE` takes the failed tasks of the batch with the batch, and passes or retries each task on its own.
+
 ## Performance
 
 Taking a batch and reporting it are one round trip each, so a worker pays two round trips per batch through the tunnel, plus a heartbeat every 10 seconds. Against a local Valkey server, the queue's own cost is under half a millisecond per batch (see `npm run bench` in [CONTRIBUTING](CONTRIBUTING.md#benchmarks)), so the tunnel's latency and the tests themselves dominate. Larger batches cut round trips in proportion, but balance work coarsely at the end of the run, when a worker can be left running a large batch while the others have nothing left. So by default, `batch: auto`, each batch takes a share of the queue that leaves each worker still running about two more batches: the remaining tasks divided by twice the workers registered and not yet done, rounded up, at most 10 or the number given as `auto:<n>`, and at least one. Batches start large and shrink to one task as the queue empties. The `TAKE` script computes the size in the same step that takes the batch, by time instead when tasks have [timings](#timings). A number instead of `auto` takes batches of that size.

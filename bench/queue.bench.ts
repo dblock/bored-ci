@@ -27,7 +27,7 @@ async function fresh(count: number, batching: Batching = fixed(1)): Promise<void
 async function drain(batching: Batching): Promise<void> {
   const id = await queue.register(info, 30);
   for (let batch = await queue.take(id, batching); batch.length > 0; batch = await queue.take(id, batching)) {
-    await queue.complete(id, batch, true, 1);
+    await queue.complete(id, batch, [], 1);
   }
   await queue.finish(id);
 }

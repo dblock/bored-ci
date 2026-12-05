@@ -49,6 +49,18 @@ export function parseTimings(value: string): string | undefined {
   return trimmed;
 }
 
+export type Runner = { kind: 'run' | 'serve'; command: string };
+
+// Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
+// serve starts one once that speaks the serve protocol.
+export function parseRunner(run: string, serve: string): Runner {
+  const [runCommand, serveCommand] = [run.trim(), serve.trim()];
+  if ((runCommand === '') === (serveCommand === '')) {
+    throw new Error('Set exactly one of the run and serve inputs, not both or neither.');
+  }
+  return runCommand === '' ? { kind: 'serve', command: serveCommand } : { kind: 'run', command: runCommand };
+}
+
 // Parses how workers prove that they belong to the run before they reach the queue.
 export function parseAuth(value: string): Auth {
   const trimmed = value.trim();

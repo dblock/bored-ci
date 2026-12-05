@@ -8,8 +8,14 @@ inputs:
   run:
     description: >-
       A bash command that runs a batch of tasks, which are appended to it as arguments and also given in
-      BORED_CI_TASKS, one per line.
-    required: true
+      BORED_CI_TASKS, one per line; set either run or serve.
+    required: false
+  serve:
+    description: >-
+      A bash command that starts a runner once, which reads each batch on its standard input as a JSON array of tasks
+      on a line and replies on file descriptor 3, first with ready and then with a JSON array of the failed tasks of
+      each batch; set either run or serve.
+    required: false
   wait:
     description: How long to wait for the coordinator to publish its queue, in seconds.
     default: '600'

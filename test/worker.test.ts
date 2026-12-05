@@ -13,7 +13,7 @@ describe('work', () => {
     const run = async (batch: string[]) => {
       batches.push(batch);
       await new Promise((resolve) => setTimeout(resolve, 10));
-      return true;
+      return [];
     };
     const results = await Promise.all(
       [1, 2, 3].map((n) => work(q, { ...options, info: { job: 'worker', runner: `runner-${n}` }, run })),
@@ -30,7 +30,7 @@ describe('work', () => {
     const result = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'runner' },
-      run: async (batch) => batch[0] === 'pass',
+      run: async (batch) => batch.filter((task) => task === 'fail'),
     });
     expect(result.tasks).toEqual(['pass', 'fail']);
     expect(result.failed).toEqual(['fail']);
@@ -44,7 +44,7 @@ describe('work', () => {
     const result = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'runner' },
-      run: async () => ++attempts > 1,
+      run: async (batch) => (++attempts > 1 ? [] : batch),
     });
     expect(attempts).toBe(2);
     expect(result.failed).toEqual([]);
@@ -56,7 +56,7 @@ describe('work', () => {
     await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
     await q.take(lost, fixed(1));
-    const running = work(q, { ...options, info: { job: 'worker', runner: 'alive' }, run: async () => true });
+    const running = work(q, { ...options, info: { job: 'worker', runner: 'alive' }, run: async () => [] });
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(await q.requeueLost()).toEqual([lost]);
     const result = await running;
@@ -73,7 +73,7 @@ describe('work', () => {
       info: { job: 'worker', runner: 'runner' },
       run: async () => {
         await new Promise((resolve) => setTimeout(resolve, 1_500));
-        return (await q.requeueLost()).length === 0;
+        return (await q.requeueLost()).length === 0 ? [] : ['slow'];
       },
     });
     expect(result.failed).toEqual([]);
@@ -91,7 +91,7 @@ describe('work', () => {
       ...options,
       info: { job: 'worker', runner: 'runner' },
       log: (line) => lines.push(line),
-      run: () => new Promise((resolve) => setTimeout(() => resolve(true), 150)),
+      run: () => new Promise((resolve) => setTimeout(() => resolve([]), 150)),
     });
     expect(lines).toContain('Could not send a heartbeat: Connection lost.');
   });

@@ -84,7 +84,7 @@ describe('plan', () => {
         const id = ids[worker - 1]!;
         const tasks = await q.take(id, batching);
         expect(tasks, `${total} tasks on ${workers} workers`).toHaveLength(size);
-        await q.complete(id, tasks, true, 0);
+        await q.complete(id, tasks, [], 0);
       }
       expect(await q.drained()).toBe(true);
     }
