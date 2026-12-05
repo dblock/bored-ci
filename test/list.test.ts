@@ -152,8 +152,6 @@ describe('describeSizes', () => {
     expect((await capture(['list', '--list', 'files', '--tasks'], cwd)).out).toBe('spec/a_spec.rb\nspec/b_spec.rb\n');
     const { code, err } = await capture(['list', '--list', 'tests', '--tasks'], cwd);
     expect(code).toBe(1);
-    expect(err).toContain(
-      'bored-ci cannot list the single tests of RSpec; use list: files, or a command that prints them.',
-    );
+    expect(err).toContain('bored-ci cannot list the tests of RSpec; use list: files, or a command that prints them.');
   });
 });

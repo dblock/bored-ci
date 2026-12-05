@@ -1,0 +1,20 @@
+name: pytest
+detect:
+  - exists: [pytest.ini]
+  - exists: [conftest.py]
+  - file: pyproject.toml
+    mentions: \bpytest\b
+  - file: requirements.txt
+    mentions: \bpytest\b
+  - file: setup.cfg
+    mentions: \bpytest\b
+list:
+  files: find tests -name 'test_*.py' | sort
+run: pytest
+setup:
+  worker:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.x'
+        cache: pip
+    - run: pip install -r requirements.txt

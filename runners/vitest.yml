@@ -1,0 +1,20 @@
+name: Vitest
+detect:
+  - matches: ^vitest\.config\.(js|ts|mjs|cjs|mts|cts)$
+  - file: package.json
+    mentions: '"vitest"\s*:'
+list:
+  files: npx vitest list --filesOnly | sort
+run: npx vitest run
+serve: node "$BORED_CI_ADAPTERS/vitest.mjs"
+setup:
+  coordinator:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci
+  worker:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci

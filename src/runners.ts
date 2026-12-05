@@ -1,17 +1,22 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// A test runner with a recipe for a workflow, as in docs/runners: the steps that set it up, the list command that the
-// coordinator runs and the run command that the workers run. The list input names these commands as files and tests,
-// and the run input by the runner's id.
+// The test runners in the runners directory, a file each, which the build compiles in as JSON: see scripts/runners.ts.
+declare const BORED_CI_RUNNERS: string;
+
+// A test runner with a recipe for a workflow, as in docs/runners: the steps that set it up, the list commands that the
+// coordinator runs and the run command that the workers run. The list input names its list commands by their strategy,
+// such as files and tests, and the run input names its run command by the runner's id.
 export interface Runner {
   id: string;
   name: string;
-  // Lists the test files, or what the runner takes in their place.
-  list: string;
-  // Lists single tests, for a runner whose adapter runs them.
-  tests?: string;
+  // The list commands by strategy: files lists the test files, or what the runner takes in their place, and tests the
+  // single tests, for a runner whose adapter runs them.
+  list: Record<string, string>;
   run: string;
+  // The command that runs the runner's adapter in the BORED_CI_ADAPTERS directory, which the serve input names by the
+  // runner's id, for a runner that has one.
+  serve?: string;
   // Steps after checkout that the coordinator needs to run the list command, as indented YAML.
   coordinator: string;
   // Steps after checkout that the workers need to run the run command, as indented YAML.
@@ -19,6 +24,10 @@ export interface Runner {
   // The files that show that a project uses this runner, or undefined when it does not.
   detect(cwd: string): Promise<string[] | undefined>;
 }
+
+// One way to detect a runner from a project's root directory: all of the files in exists are there, a file whose name
+// matches a regular expression is, or a file mentions a regular expression.
+type Rule = { exists: string[] } | { matches: RegExp } | { file: string; mentions: RegExp };
 
 async function entries(cwd: string): Promise<Set<string>> {
   try {
@@ -36,105 +45,93 @@ async function mentions(path: string, word: RegExp): Promise<boolean> {
   }
 }
 
-const RUBY = `      - uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-`;
+const ID = /^[a-z][a-z0-9-]*$/;
 
-const NODE = `      - uses: actions/setup-node@v7
-        with:
-          cache: npm
-      - run: npm ci
-`;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
-export const RUNNERS: Runner[] = [
-  {
-    id: 'rspec',
-    name: 'RSpec',
-    list: "find spec -name '*_spec.rb' | sort",
-    run: 'bundle exec rspec',
-    coordinator: '',
-    worker: RUBY,
+// Makes a runner of the data in runners/<id>.yml, or fails with what is wrong with it.
+export function defineRunner(id: string, data: unknown): Runner {
+  const fail = (problem: string): never => {
+    throw new Error(`The runner in runners/${id}.yml ${problem}.`);
+  };
+  const text = (value: unknown, field: string): string =>
+    typeof value === 'string' && value.trim() !== '' ? value : fail(`needs ${field} to be text`);
+  const pattern = (value: unknown, field: string): RegExp => {
+    try {
+      return new RegExp(text(value, field));
+    } catch {
+      return fail(`needs ${field} to be a regular expression`);
+    }
+  };
+  const fields = (value: Record<string, unknown>, known: string[], where: string): void => {
+    const unknown = Object.keys(value).find((key) => !known.includes(key));
+    if (unknown !== undefined) fail(`has an unknown ${where}${unknown}`);
+  };
+
+  if (!ID.test(id)) fail('needs a name of lowercase letters, digits and dashes');
+  if (!isRecord(data)) return fail('needs to be a mapping');
+  fields(data, ['name', 'detect', 'list', 'run', 'serve', 'setup'], '');
+
+  if (!Array.isArray(data.detect) || data.detect.length === 0) fail('needs detect to be a list of rules');
+  const rules = (data.detect as unknown[]).map((rule): Rule => {
+    if (!isRecord(rule)) return fail('needs each rule of detect to be a mapping');
+    const keys = Object.keys(rule).sort().join(' and ');
+    if (keys === 'exists') {
+      const files = Array.isArray(rule.exists) ? rule.exists : [];
+      if (files.length === 0) fail('needs detect.exists to be a list of files');
+      return { exists: files.map((file) => text(file, 'each file of detect.exists')) };
+    }
+    if (keys === 'matches') return { matches: pattern(rule.matches, 'detect.matches') };
+    if (keys === 'file and mentions') {
+      return { file: text(rule.file, 'detect.file'), mentions: pattern(rule.mentions, 'detect.mentions') };
+    }
+    return fail('needs each rule of detect to have exists, matches, or file and mentions');
+  });
+
+  if (!isRecord(data.list) || data.list.files === undefined) return fail('needs list.files');
+  const list: Record<string, string> = {};
+  for (const [strategy, command] of Object.entries(data.list)) {
+    if (!ID.test(strategy)) fail(`needs the list strategy "${strategy}" to be lowercase letters, digits and dashes`);
+    list[strategy] = text(command, `list.${strategy}`);
+  }
+
+  const setup = data.setup ?? {};
+  if (!isRecord(setup)) return fail('needs setup to be a mapping');
+  fields(setup, ['coordinator', 'worker'], 'setup.');
+  // The steps of a recipe are six spaces in.
+  const steps = (job: string): string =>
+    setup[job] === undefined ? '' : text(setup[job], `setup.${job}`).replace(/^(?=.)/gm, '      ');
+
+  return {
+    id,
+    name: text(data.name, 'name'),
+    list,
+    run: text(data.run, 'run'),
+    ...(data.serve === undefined ? {} : { serve: text(data.serve, 'serve') }),
+    coordinator: steps('coordinator'),
+    worker: steps('worker'),
     async detect(cwd) {
       const found = await entries(cwd);
-      return found.has('Gemfile') && found.has('spec') ? ['Gemfile', 'spec'] : undefined;
-    },
-  },
-  {
-    id: 'minitest',
-    name: 'Minitest',
-    list: "find test -name '*_test.rb' | sort",
-    tests: "grep -H -o 'def test_[A-Za-z0-9_?!]*' $(find test -name '*_test.rb' | sort) | sed 's/:def /:/'",
-    run: "bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'",
-    coordinator: '',
-    worker: RUBY,
-    async detect(cwd) {
-      const found = await entries(cwd);
-      return found.has('Gemfile') && found.has('test') ? ['Gemfile', 'test'] : undefined;
-    },
-  },
-  {
-    id: 'jest',
-    name: 'Jest',
-    list: 'npx jest --listTests | sed "s|^$PWD/||" | sort',
-    run: 'npx jest --runTestsByPath',
-    coordinator: NODE,
-    worker: NODE,
-    async detect(cwd) {
-      const config = [...(await entries(cwd))].find((file) => /^jest\.config\.(js|ts|mjs|cjs|json)$/.test(file));
-      if (config) return [config];
-      return (await mentions(join(cwd, 'package.json'), /"jest"\s*:/)) ? ['package.json'] : undefined;
-    },
-  },
-  {
-    id: 'vitest',
-    name: 'Vitest',
-    list: 'npx vitest list --filesOnly | sort',
-    run: 'npx vitest run',
-    coordinator: NODE,
-    worker: NODE,
-    async detect(cwd) {
-      const config = [...(await entries(cwd))].find((file) => /^vitest\.config\.(js|ts|mjs|cjs|mts|cts)$/.test(file));
-      if (config) return [config];
-      return (await mentions(join(cwd, 'package.json'), /"vitest"\s*:/)) ? ['package.json'] : undefined;
-    },
-  },
-  {
-    id: 'pytest',
-    name: 'pytest',
-    list: "find tests -name 'test_*.py' | sort",
-    run: 'pytest',
-    coordinator: '',
-    worker: `      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.x'
-          cache: pip
-      - run: pip install -r requirements.txt
-`,
-    async detect(cwd) {
-      const found = await entries(cwd);
-      for (const file of ['pytest.ini', 'conftest.py']) if (found.has(file)) return [file];
-      for (const file of ['pyproject.toml', 'requirements.txt', 'setup.cfg']) {
-        if (await mentions(join(cwd, file), /\bpytest\b/)) return [file];
+      for (const rule of rules) {
+        if ('exists' in rule) {
+          if (rule.exists.every((file) => found.has(file))) return rule.exists;
+        } else if ('matches' in rule) {
+          const file = [...found].sort().find((name) => rule.matches.test(name));
+          if (file !== undefined) return [file];
+        } else if (await mentions(join(cwd, rule.file), rule.mentions)) {
+          return [rule.file];
+        }
       }
       return undefined;
     },
-  },
-  {
-    id: 'go',
-    name: 'Go',
-    list: String.raw`find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u`,
-    run: 'go test',
-    coordinator: '',
-    worker: `      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-`,
-    async detect(cwd) {
-      return (await entries(cwd)).has('go.mod') ? ['go.mod'] : undefined;
-    },
-  },
-];
+  };
+}
+
+export const RUNNERS: Runner[] = Object.entries(JSON.parse(BORED_CI_RUNNERS) as Record<string, unknown>).map(
+  ([id, data]) => defineRunner(id, data),
+);
 
 export function findRunner(id: string): Runner {
   const runner = RUNNERS.find((candidate) => candidate.id === id);
@@ -143,8 +140,10 @@ export function findRunner(id: string): Runner {
 }
 
 export function runnerIds(): string {
-  const ids = RUNNERS.map((runner) => runner.id);
-  return `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`;
+  return words(
+    RUNNERS.map((runner) => runner.id),
+    'and',
+  );
 }
 
 export interface Detected {
@@ -162,20 +161,27 @@ export async function detectRunners(cwd: string): Promise<Detected[]> {
   return detected;
 }
 
-// The command that the list input runs: the input itself, unless it names a strategy, files for the test files or tests
-// for the single tests of the runner that the project in a directory uses, or of the runner named before a colon, as in
-// minitest:tests.
+// The command that the list input runs: the input itself, unless it names a strategy, such as files for the test files
+// or tests for the single tests, of the runner that the project in a directory uses, or of the runner named before a
+// colon, as in minitest:tests. A word that is no strategy of any runner is a command.
 export async function listCommand(list: string, cwd: string): Promise<string> {
-  const [, id, strategy] = /^(?:([a-z]+):)?(files|tests)$/.exec(list.trim()) ?? [];
+  const [, id, strategy] = /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)$/.exec(list.trim()) ?? [];
   if (strategy === undefined) return list;
+  if (id === undefined && !RUNNERS.some((runner) => Object.hasOwn(runner.list, strategy))) return list;
   const runner = id === undefined ? await onlyRunner(strategy, cwd) : findRunner(id);
-  if (strategy === 'files') return runner.list;
-  if (runner.tests === undefined) {
-    throw new Error(
-      `bored-ci cannot list the single tests of ${runner.name}; use list: files, or a command that prints them.`,
-    );
-  }
-  return runner.tests;
+  if (Object.hasOwn(runner.list, strategy)) return runner.list[strategy]!;
+  throw new Error(
+    `bored-ci cannot list the ${strategy} of ${runner.name}; use list: ${words(Object.keys(runner.list), 'or')}, or a command that prints them.`,
+  );
+}
+
+// The command that runs a runner's adapter, for a serve input that starts with the id of a runner that has one.
+export function adapterCommand(id: string): string | undefined {
+  return RUNNERS.find((runner) => runner.id === id)?.serve;
+}
+
+function words(all: string[], last: string): string {
+  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${last} ${all.at(-1)}`;
 }
 
 async function onlyRunner(strategy: string, cwd: string): Promise<Runner> {

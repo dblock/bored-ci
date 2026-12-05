@@ -8,6 +8,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
   "include": ["src", "test", "bench", "scripts", "*.mjs", "*.ts"]
