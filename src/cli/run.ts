@@ -59,7 +59,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
         return queue;
       };
       const coordinator = await connect();
-      await coordinator.fill(tasks, { batching, retries });
+      await coordinator.fill(tasks, { batching, retries, workers });
       const env = { ...context.env } as NodeJS.ProcessEnv;
       await Promise.all(
         Array.from({ length: workers }, async (_, index) => {

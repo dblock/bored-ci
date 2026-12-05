@@ -17,6 +17,9 @@ export const AUTO_BATCH_MAX = 10;
 export interface QueueOptions {
   batching: Batching;
   retries: number;
+  // The number of workers expected to take batches, which auto and time batches count as running until they finish,
+  // so that the first workers to start do not take large batches meant for a queue shared by one.
+  workers?: number;
 }
 
 export interface WorkerInfo {

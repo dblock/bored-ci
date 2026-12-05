@@ -57,7 +57,7 @@ async function main(name: string): Promise<void> {
     core.info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 60_000);
     queues.push(queue);
-    await queue.fill(tasks, { batching, retries }, timings);
+    await queue.fill(tasks, { batching, retries, ...(workers === undefined ? {} : { workers }) }, timings);
 
     // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
     // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
