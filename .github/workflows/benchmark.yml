@@ -42,3 +42,82 @@ jobs:
             sed -n '/^ *name /,/^$/p' bench.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # A coordinator and three workers run tasks that only sleep, through the public tunnels, so that the report shows
+  # what a workflow spends beyond its tests.
+  coordinator:
+    name: Workflow Coordinator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          name: benchmark
+          list: seq -f 'task-%02g' 60
+          workers: 3
+          timeout: 900
+
+  worker:
+    name: Workflow Worker ${{ matrix.entry.worker }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { worker: 1 }
+          - { worker: 2 }
+          - { worker: 3 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Work
+        uses: ./worker
+        with:
+          name: benchmark
+          run: bench/workflow/run.sh
+        env:
+          TASK_SECONDS: 1
+
+  report:
+    name: Workflow Report
+    needs: [coordinator, worker]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchmark-results-${{ github.run_attempt }}
+          path: results
+      - name: Report
+        run: node bench/workflow/report.ts results/results.json | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BENCHMARK_JOBS: 'Workflow '
+          TASK_SECONDS: 1

@@ -48,7 +48,7 @@ Counting tasks balances workers only when tasks take about as long as each other
 - **Ordering.** Tasks are queued slowest first, unknown tasks get the median, and ties keep the listed order. Retries still come first.
 - **Batching.** An auto batch still counts tasks, but stops once its tasks reach the estimated time left divided by twice the workers not yet done: the slowest tasks come first, and would otherwise share the first batches, leaving one worker with most of the run. With equal estimates that is the size by count, and it is never more. A time batch takes tasks while they fit in the estimated time left divided by twice the workers not yet done, but at least the overhead, so short tasks share the runner's start-up; without estimates it counts tasks. Time batches are opt-in because the fitted overhead can come out low when batch sizes and task lengths are correlated, as in a run whose large early batches held short tasks, and then batches come out too small and pay the start-up more often. `src/plan.ts` mirrors both, and tests compare them.
 
-The job summary and `bored-ci status` show the overhead and the slowest tasks; the results artifact holds every estimate.
+The job summary and `bored-ci status` show the overhead and the slowest tasks; the results artifact holds every estimate. The artifact also holds how long the coordinator took to list the tasks, start the store, open the tunnel, publish its endpoint and wait for the workers, and how long each worker spent on batches, which the workflow benchmark reports.
 
 ## Packaging
 

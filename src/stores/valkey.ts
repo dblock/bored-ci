@@ -179,7 +179,7 @@ local started = redis.call('HGET', KEYS[7], ARGV[2])
 if started and #counted > 0 then
   local time = redis.call('TIME')
   local ms = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000) - tonumber(started)
-  redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted}))
+  redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted, worker = ARGV[2]}))
 end
 redis.call('HDEL', KEYS[7], ARGV[2])
 return 1
@@ -448,8 +448,8 @@ export class ValkeyQueue implements Queue {
 
   async batches(): Promise<BatchTime[]> {
     return (await this.client.lrange(this.key('batches'), 0, -1)).map((entry) => {
-      const { ms, tasks } = JSON.parse(entry) as { ms: number; tasks: string[] };
-      return { tasks, seconds: ms / 1000 };
+      const { ms, tasks, worker } = JSON.parse(entry) as { ms: number; tasks: string[]; worker: string };
+      return { tasks, seconds: ms / 1000, worker };
     });
   }
 

@@ -12,6 +12,8 @@ export interface Timings {
 export interface BatchTime {
   tasks: string[];
   seconds: number;
+  // The id of the worker that ran it.
+  worker?: string;
 }
 
 function round(seconds: number): number {
