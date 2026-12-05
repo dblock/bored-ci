@@ -1,16 +1,15 @@
 name: Benchmark
 
+# Runs only on demand, from the Actions tab or with `gh workflow run benchmark.yml --ref <branch>`.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   benchmark:
