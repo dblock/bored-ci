@@ -1,6 +1,6 @@
 <!-- From https://github.com/dblock/ci-queue-actions-demo/blob/main/assets/results.svg, with the bored-ci bar highlighted and last. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 258" width="640" height="258" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title">
-  <title id="title">Workflow wall time for the demo's 60 tests, one run each: 198s in one job, 173s with parallel_tests-ci on 3 shards, 100s with ci-queue on 3 workers, and 91s with bored-ci on 3 workers.</title>
+  <title id="title">Workflow wall time for the demo's 60 tests, one run each: 198s in one job, 173s with parallel_tests-ci on 3 shards, 100s with ci-queue on 3 workers, and 84s with bored-ci on 3 workers.</title>
   <rect width="640" height="258" fill="#ffffff"/>
 
   <text x="24" y="34" font-size="18" font-weight="700" fill="#1f2328">Demo Workflow Wall Time</text>
@@ -37,6 +37,6 @@
 
   <!-- bored-ci. -->
   <text x="24" y="202" font-size="12" fill="#1f2328">bored-ci, 3 workers</text>
-  <rect x="220" y="189" width="155" height="18" rx="4" fill="#2da44e"/>
-  <text x="383" y="203" font-size="12" font-weight="700" fill="#1f2328">91s</text>
+  <rect x="220" y="189" width="143" height="18" rx="4" fill="#2da44e"/>
+  <text x="371" y="203" font-size="12" font-weight="700" fill="#1f2328">84s</text>
 </svg>
