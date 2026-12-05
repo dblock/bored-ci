@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (Next)
+## 0.4.0 (2026/12/05)
 
 - [#67](https://github.com/dblock/bored-ci/pull/67): Test the serve runner, runner file, store and command-line branches that no test reached - [@dblock](https://github.com/dblock).
 - [#73](https://github.com/dblock/bored-ci/pull/73): Run fewer jobs in CI: the action at the root of the repository runs as a worker of the `Demo` workflow, in place of a `Root Action Demo` workflow, and the `Benchmark` workflow runs only on demand, rather than on every push and pull request - [@dblock](https://github.com/dblock).
@@ -12,7 +12,6 @@
 - [#82](https://github.com/dblock/bored-ci/pull/82): Read artifacts with one helper, which the workers and `bored-ci status` share and which removes the temporary directory it downloads into - [@dblock](https://github.com/dblock).
 - [#83](https://github.com/dblock/bored-ci/pull/83): Share what the Markdown and plain text summaries say, how runners are looked up, the pattern of names, and the waits between polls - [@dblock](https://github.com/dblock).
 - [#84](https://github.com/dblock/bored-ci/pull/84): Split the coordinator action into steps that read its inputs, summarize its queues and publish their results, and name what a worker runs - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.3.0 (2026/12/05)
 
