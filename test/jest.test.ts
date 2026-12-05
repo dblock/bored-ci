@@ -1,0 +1,46 @@
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { Server } from '../src/serve.js';
+import { adapter } from './adapters.js';
+
+const jest = adapter('jest.mjs');
+// In place, so that the fixture resolves Jest from the repository's node_modules.
+const cwd = resolve('test/fixtures/jest');
+
+describe('the Jest adapter', () => {
+  function server(args = '') {
+    const lines: string[] = [];
+    return { server: new Server(`node '${jest}' ${args}`, { cwd, log: (line) => lines.push(line) }), lines };
+  }
+
+  it('runs every batch in one process and replies with the test files that failed', async () => {
+    const { server: s, lines } = server();
+    expect(await s.run(['pass.test.cjs', 'fail.test.cjs'])).toEqual(['fail.test.cjs']);
+    expect(await s.run(['./fail.test.cjs'])).toEqual(['./fail.test.cjs']);
+    expect(await s.run(['pass.test.cjs', 'nested/named.test.cjs'])).toEqual(['nested/named.test.cjs']);
+    expect(await s.run([resolve(cwd, 'pass.test.cjs')])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
+  }, 60_000);
+
+  it('fails a test file that does not load or does not exist', async () => {
+    const { server: s } = server();
+    expect(await s.run(['pass.test.cjs', 'broken.test.cjs'])).toEqual(['broken.test.cjs']);
+    expect(await s.run(['pass.test.cjs', 'missing.test.cjs'])).toEqual(['missing.test.cjs']);
+    expect(await s.run(['pass.test.cjs'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('passes its arguments to every batch', async () => {
+    const { server: s } = server("--testNamePattern 'passes'");
+    expect(await s.run(['fail.test.cjs', 'nested/named.test.cjs'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('refuses to run without file descriptor 3', () => {
+    expect(() =>
+      execFileSync('node', [jest], { cwd, env: { ...process.env, BORED_CI_SERVE: '' }, stdio: 'pipe' }),
+    ).toThrow(/Run this adapter with the serve input of the bored-ci worker/);
+  });
+});

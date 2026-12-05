@@ -1,0 +1,60 @@
+// Runs Jest for the serve input of the bored-ci worker: it starts Jest once and runs each batch with runCLI in the same
+// process, so batches skip starting Node and Jest. It reads each batch on standard input as a JSON array of tasks on a
+// line and replies on file descriptor 3, first with ready, then with a JSON array of the tasks that failed in each
+// batch. A task is a test file, run by path. Its arguments, such as --ci or --runInBand, go to every batch.
+
+import { createWriteStream, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import process from 'node:process';
+import { createInterface } from 'node:readline';
+
+// Without the worker, file descriptor 3 may be a pipe that Node keeps for itself, so the adapter checks for the
+// BORED_CI_SERVE variable that the worker sets rather than for the file descriptor.
+if (process.env.BORED_CI_SERVE !== '1') {
+  console.error(
+    'Run this adapter with the serve input of the bored-ci worker, which reads its replies on file descriptor 3.',
+  );
+  process.exit(1);
+}
+const replies = createWriteStream(null, { fd: 3 });
+
+// Jest comes from the project, as npx jest would run it.
+const jest = createRequire(join(process.cwd(), 'package.json'))('jest');
+const options = await jest.buildArgv(process.argv.slice(2));
+replies.write('ready\n');
+const real = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+// Batches run one at a time, in the order they arrive.
+let queue = Promise.resolve();
+const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+lines.on('line', (line) => {
+  queue = queue.then(async () => {
+    const tasks = JSON.parse(line);
+    let failed = tasks;
+    try {
+      const { results } = await jest.runCLI(
+        { ...options, _: tasks, runTestsByPath: true, watch: false, watchAll: false, forceExit: false },
+        [process.cwd()],
+      );
+      const broken = new Set(
+        results.testResults
+          .filter((file) => file.numFailingTests > 0 || file.testExecError || file.failureMessage)
+          .map((file) => real(file.testFilePath)),
+      );
+      failed = tasks.filter((task) => broken.has(real(task)));
+      // Errors outside test files, such as a missing file or a failing global setup, fail the whole batch.
+      if (!results.success && failed.length === 0) failed = tasks;
+    } catch (error) {
+      console.error(error);
+    }
+    replies.write(`${JSON.stringify(failed)}\n`);
+  });
+});
+lines.on('close', () => queue.then(() => replies.end(() => process.exit(0))));

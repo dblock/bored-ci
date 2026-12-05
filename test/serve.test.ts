@@ -112,6 +112,7 @@ describe('parseRunner', () => {
       kind: 'serve',
       command: 'bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb" --seed 1',
     });
+    expect(parseRunner('', 'jest --ci')).toEqual({ kind: 'serve', command: 'node "$BORED_CI_ADAPTERS/jest.mjs" --ci' });
     expect(parseRunner('', 'toString')).toEqual({ kind: 'serve', command: 'toString' });
     for (const [run, serve] of [
       ['', ' '],
