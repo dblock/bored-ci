@@ -1,11 +1,8 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import { message } from '../client.js';
-import { RESULTS_FILE, resultsArtifactName, type Results } from '../endpoint.js';
+import { downloadFile, RESULTS_FILE, resultsArtifactName, type Results } from '../endpoint.js';
 import { parseName } from '../inputs.js';
 import { queueKey } from '../queue.js';
 import { renderText } from '../summary.js';
@@ -119,13 +116,7 @@ async function readResults(github: GitHub, target: Target, artifact: string, aut
     if (error instanceof ArtifactNotFoundError) return undefined;
     throw error;
   }
-  const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-  try {
-    await client.downloadArtifact(id, { path: dir, findBy });
-    return JSON.parse(await readFile(join(dir, RESULTS_FILE), 'utf8')) as Results;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
+  return JSON.parse(await downloadFile(client, id, RESULTS_FILE, findBy)) as Results;
 }
 
 export function statusCommand(github: GitHub): Command {

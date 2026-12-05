@@ -198,7 +198,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
         ),
       ),
       finished.length > 0
-        ? publishDone(id, undefined, finished).catch((error: unknown) => core.warning(message(error)))
+        ? publishDone(id, finished).catch((error: unknown) => core.warning(message(error)))
         : undefined,
     ]);
     for (const { say, outcome } of results) if (outcome.ok) say.info(outcome.message);
