@@ -48,4 +48,4 @@ The adapter runs `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`, and `serve: r
 
 Batches share the process, so state that a spec leaves behind, such as globals, constants or `before(:suite)` hooks, which run again for every batch, carries over to the next batch. RSpec loads each batch's spec files again, so a spec file retried on the same worker redefines what it defines.
 
-The [`Test` workflow](../../.github/workflows/test.yml) runs the specs in [`demo`](../../demo) this way.
+The [`Demo` workflow](../../.github/workflows/demo.yml) runs the specs in [`demo`](../../demo) this way.

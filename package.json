@@ -19,7 +19,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "vitest run --coverage",
+    "test": "vitest run --coverage --project unit",
+    "test:adapters": "vitest run --project adapters",
     "bench": "vitest bench --run --reporter=verbose",
     "lint": "npm run lint:code && npm run lint:docs",
     "lint:code": "tsc --noEmit && eslint . && prettier --check .",

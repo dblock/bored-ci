@@ -1,0 +1,6 @@
+# frozen_string_literal: true
+
+# The gems for the tests of the Minitest adapter against Minitest 5, which Rails still allows.
+source 'https://rubygems.org'
+
+gem 'minitest', '~> 5.27'

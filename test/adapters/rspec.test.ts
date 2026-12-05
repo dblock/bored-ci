@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { adapter, hasGem, rubyEnv as env, serveFixture } from './adapters.js';
+import { adapter, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
 
 const rspec = adapter('rspec.rb');
 
-describe.skipIf(!hasGem('rspec/core'))('the RSpec adapter', () => {
+describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', () => {
   const server = (args = '') => serveFixture('rspec', `bundle exec ruby '${rspec}' ${args}`, env);
 
   it('runs every batch in one process and replies with the spec files that failed', async () => {
