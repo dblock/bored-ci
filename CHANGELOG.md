@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (Next)
+
+- Your contribution here.
+
 ## 0.3.0 (2026/12/05)
 
 - [#41](https://github.com/dblock/bored-ci/pull/41): Stop an auto batch once its tasks reach a share of the estimated time left, so that the slowest tasks no longer share the first batch - [@dblock](https://github.com/dblock).
