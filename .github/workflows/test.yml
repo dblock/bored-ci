@@ -33,6 +33,12 @@ jobs:
         with:
           node-version: ${{ matrix.entry.node }}
           cache: npm
+      # For the tests of the RSpec adapter, which run with the demo's gems.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: demo
       - name: Install Dependencies
         run: npm ci
       - name: Run Tests
@@ -126,4 +132,4 @@ jobs:
       - name: Work
         uses: ./worker
         with:
-          run: cd demo && bundle exec rspec
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

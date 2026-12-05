@@ -77,12 +77,12 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 ### Worker
 
-| Input   | Default    | Description                                                                                                                                         |
-| ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run`   |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line.                                                |
-| `serve` |            | A bash command that starts a runner once and feeds it every batch, which speaks the [serve protocol](DESIGN.md#serve); set either `run` or `serve`. |
-| `wait`  | `600`      | How long to wait for the coordinator to publish its queue, in seconds.                                                                              |
-| `name`  | `bored-ci` | The name of the coordinator's queue.                                                                                                                |
+| Input   | Default    | Description                                                                                                                                                                                                     |
+| ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`   |            | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line.                                                                                                            |
+| `serve` |            | A bash command that starts a runner once and feeds it every batch, which speaks the [serve protocol](DESIGN.md#serve), or `rspec` for [RSpec](docs/runners/rspec.md#loading-once); set either `run` or `serve`. |
+| `wait`  | `600`      | How long to wait for the coordinator to publish its queue, in seconds.                                                                                                                                          |
+| `name`  | `bored-ci` | The name of the coordinator's queue.                                                                                                                                                                            |
 
 It sets the `tasks` output to the number of tasks it ran.
 

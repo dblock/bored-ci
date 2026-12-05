@@ -99,6 +99,15 @@ describe('parseRunner', () => {
   it('takes exactly one of run and serve', () => {
     expect(parseRunner(' rspec ', '')).toEqual({ kind: 'run', command: 'rspec' });
     expect(parseRunner('', 'ruby serve.rb')).toEqual({ kind: 'serve', command: 'ruby serve.rb' });
+    expect(parseRunner('', ' rspec ')).toEqual({
+      kind: 'serve',
+      command: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"',
+    });
+    expect(parseRunner('', 'rspec --tag ~slow')).toEqual({
+      kind: 'serve',
+      command: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb" --tag ~slow',
+    });
+    expect(parseRunner('', 'rspec-queue')).toEqual({ kind: 'serve', command: 'rspec-queue' });
     for (const [run, serve] of [
       ['', ' '],
       ['rspec', 'ruby serve.rb'],

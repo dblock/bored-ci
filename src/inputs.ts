@@ -52,13 +52,19 @@ export function parseTimings(value: string): string | undefined {
 export type Runner = { kind: 'run' | 'serve'; command: string };
 
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
-// serve starts one once that speaks the serve protocol.
+// serve starts one once that speaks the serve protocol. A serve input of rspec, with or without arguments for it, runs
+// the RSpec adapter that comes with the worker, in the BORED_CI_ADAPTERS directory.
 export function parseRunner(run: string, serve: string): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
     throw new Error('Set exactly one of the run and serve inputs, not both or neither.');
   }
-  return runCommand === '' ? { kind: 'serve', command: serveCommand } : { kind: 'run', command: runCommand };
+  if (runCommand !== '') return { kind: 'run', command: runCommand };
+  const rspec = /^rspec(\s.*)?$/s.exec(serveCommand);
+  return {
+    kind: 'serve',
+    command: rspec ? `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"${rspec[1] ?? ''}` : serveCommand,
+  };
 }
 
 // Parses how workers prove that they belong to the run before they reach the queue.
