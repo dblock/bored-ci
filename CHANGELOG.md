@@ -6,6 +6,7 @@
 - [#42](https://github.com/dblock/bored-ci/pull/42): Document that the `workers` input sizes the first batches and that workers wait for every task to finish - [@dblock](https://github.com/dblock).
 - [#43](https://github.com/dblock/bored-ci/pull/43): Run single tests with `serve: minitest`, from tasks that name a test file and a test, such as `test/user_test.rb:test_name` - [@dblock](https://github.com/dblock).
 - [#44](https://github.com/dblock/bored-ci/pull/44): Workers check for the coordinator's queue every second in their first minute, rather than every 5 seconds - [@dblock](https://github.com/dblock).
+- [#46](https://github.com/dblock/bored-ci/pull/46): Add an action at the root of the repository, `dblock/bored-ci`, which is the coordinator with `list` and a worker with `run` or `serve`, so that GitHub Marketplace can list bored-ci - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

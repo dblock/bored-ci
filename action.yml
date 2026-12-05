@@ -1,0 +1,65 @@
+name: bored-ci
+description: Distributes tests across the jobs of a workflow run from a queue that one job hosts and exposes through a TCP tunnel.
+author: dblock
+branding:
+  icon: share-2
+  color: purple
+inputs:
+  list:
+    description: A bash command that prints the tasks to distribute, one per line, such as spec files; setting it makes the job the coordinator.
+    required: false
+  workers:
+    description: The number of worker jobs, which auto and time batches count from the start, so that the first worker to start does not take batches sized for one worker, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
+    required: false
+  batch:
+    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, or a number for batches of that size.
+    default: auto
+  timings:
+    description: Run the slowest tasks first in auto and time batches, keep the slowest out of the same auto batch, and size time batches, from timings of earlier runs kept in the Actions cache; false turns this off, and another value replaces the bored-ci-timings prefix of their file.
+    default: 'true'
+  retries:
+    description: How many times to retry a failed task, possibly on another worker.
+    default: '0'
+  bail:
+    description: Stop after this many tasks fail, after their retries; 0 runs every task.
+    default: '0'
+  timeout:
+    description: How long to wait for all workers to finish before failing, in seconds.
+    default: '1800'
+  name:
+    description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
+    default: bored-ci
+  store:
+    description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1.
+    default: valkey
+  auth:
+    description: How workers prove that they belong to the run before they reach the queue, oidc for GitHub OIDC tokens, which takes the id-token permission and falls back to an open queue with a warning without it, or none for an open queue.
+    default: oidc
+  tunnel:
+    description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.
+    default: pinggy
+  run:
+    description: >-
+      A bash command that runs a batch of tasks, which are appended to it as arguments and also given in
+      BORED_CI_TASKS, one per line; setting run or serve makes the job a worker.
+    required: false
+  serve:
+    description: >-
+      A bash command that starts a runner once, which reads each batch on its standard input as a JSON array of tasks
+      on a line and replies on file descriptor 3, first with ready and then with a JSON array of the failed tasks of
+      each batch, or the name of an adapter that comes with the worker, rspec, minitest, jest or vitest; set either run or serve.
+    required: false
+  wait:
+    description: How long to wait for the coordinator to publish its queue, in seconds.
+    default: '600'
+  replay:
+    description: How long to wait for a coordinator when re-running only failed jobs before replaying the failed tasks, in seconds.
+    default: '60'
+outputs:
+  endpoint:
+    description: The public host and port of the queue, from the coordinator.
+  tasks:
+    description: The number of tasks queued by the coordinator, or run by a worker.
+runs:
+  using: node24
+  main: dist/index.mjs

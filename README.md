@@ -10,7 +10,7 @@ One coordinator job lists the tests, puts them in a [Valkey](https://valkey.io) 
 
 ## Installation
 
-There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock/bored-ci/worker` from a workflow, as below. They run on the runner's own Node.
+There is nothing to install: reference `dblock/bored-ci/coordinator` and `dblock/bored-ci/worker`, or `dblock/bored-ci` for either, from a workflow, as below. They run on the runner's own Node.
 
 The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a `bored-ci` [command](docs/cli.md) that writes the workflow for a project with `npx bored-ci init`, estimates how its workers split the tests with `npx bored-ci list`, runs them on local workers with `npx bored-ci run`, and prints the results of a workflow run with `npx bored-ci status`.
 
@@ -49,6 +49,14 @@ jobs:
 ```
 
 The `list` command prints one task per line, and the `run` command runs a batch of them, appended as arguments, so tasks can be test files for any test runner. A worker job fails when any of its tests fail. The coordinator job fails only when some tests could not run, and writes a summary of every worker, failed test and flaky test to the run. See [Failures](docs/failures.md) for how bored-ci handles failed and flaky tests, lost and late workers, and a coordinator that cannot start, and [Security](docs/security.md) for how it keeps others out of the queue.
+
+`dblock/bored-ci@v0` is both actions in one: it is the coordinator with `list` and a worker with `run` or `serve`, takes the inputs of both, and fails with both or neither.
+
+```yaml
+- uses: dblock/bored-ci@v0
+  with:
+    list: find spec -name '*_spec.rb'
+```
 
 There are complete examples for [RSpec](docs/runners/rspec.md), [Minitest](docs/runners/minitest.md), [Jest](docs/runners/jest.md), [Vitest](docs/runners/vitest.md), [pytest](docs/runners/pytest.md) and [Go](docs/runners/go.md).
 

@@ -1,11 +1,12 @@
 // Bundles each action with its dependencies into one ES module, which the action runs without installing anything.
 import { build } from 'esbuild';
 
-// The cli entry is the bored-ci command that the npm package runs.
-for (const action of ['coordinator', 'worker', 'cli']) {
+// The index entry is the action at the root of the repository, and the cli entry is the bored-ci command that the npm
+// package runs.
+for (const action of ['index', 'coordinator', 'worker', 'cli']) {
   await build({
     entryPoints: [`src/main/${action}.ts`],
-    outfile: `${action}/dist/index.mjs`,
+    outfile: action === 'index' ? 'dist/index.mjs' : `${action}/dist/index.mjs`,
     bundle: true,
     platform: 'node',
     target: 'node24',

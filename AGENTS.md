@@ -8,11 +8,11 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 
 ## Layout
 
-- `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a bundle in its `dist`, built from `src/main`. The bundles are not committed: each release tags a build commit that adds them, as [RELEASING](RELEASING.md) describes.
+- `coordinator/action.yml` and `worker/action.yml` are the two JavaScript actions; each runs a bundle in its `dist`, built from `src/main`. `action.yml` at the root is the action that GitHub Marketplace lists, with the inputs of both: its bundle in the root `dist`, built from `src/main/index.ts`, runs the coordinator when `list` is set and a worker when `run` or `serve` is. The bundles are not committed: each release tags a build commit that adds them, as [RELEASING](RELEASING.md) describes.
 - `src/cli.ts` is the `bored-ci` command, with a module per subcommand in `src/cli`; `src/runners.ts` holds the workflow recipe for each test runner. `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time; change both together, as tests compare them. `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
 - `docs` holds the user documentation: failure handling, a page for each store in `docs/stores` and tunnel in `docs/tunnels`, and examples for test runners in `docs/runners`; add a page with each new store or tunnel.
-- `test` holds the Vitest tests, `bench` the queue benchmark, `test/adapters` the tests of the adapters in `worker/adapters`, `demo` the RSpec specs that the `Demo` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
+- `test` holds the Vitest tests, `bench` the queue benchmark, `test/adapters` the tests of the adapters in `worker/adapters`, `demo` the RSpec specs that the `Demo` and `Root Action Demo` workflows run end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
 
 ## Invariants
 
@@ -23,7 +23,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.
 - Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens; describe changes to the handshake in [Security](docs/security.md).
 - Messages are full sentences ending with a period.
-- Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`.
+- Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`, and the inputs of the root `action.yml` in step with both, which a test checks.
 - The actions run on the runner's Node 24; do not add a step to the actions that installs Node.
 
 ## Validation

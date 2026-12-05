@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
 import { AUTO_BATCH_MAX, type Batching } from './queue.js';
 
@@ -71,6 +73,29 @@ export function parseRunner(run: string, serve: string): Runner {
   const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
   const adapter = Object.hasOwn(ADAPTERS, name) ? ADAPTERS[name] : undefined;
   return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };
+}
+
+export type Role = 'coordinator' | 'worker';
+
+// Which of the two actions the action at the root of the repository runs, from its inputs: the coordinator when list is
+// set, and a worker when run or serve is.
+export function parseRole(list: string, run: string, serve: string): Role {
+  const coordinator = list.trim() !== '';
+  const worker = run.trim() !== '' || serve.trim() !== '';
+  if (coordinator === worker) {
+    throw new Error(
+      `Set the list input for a coordinator, or the run or serve input for a worker${coordinator ? ', not both' : ''}.`,
+    );
+  }
+  return coordinator ? 'coordinator' : 'worker';
+}
+
+// The directory of the adapters that come with the worker, worker/adapters, from the URL of the bundle that runs: next
+// to the dist directory of the worker action, and in worker next to the dist directory of the action at the root of the
+// repository.
+export function adaptersDirectory(bundle: string): string {
+  const beside = fileURLToPath(new URL('../adapters', bundle));
+  return existsSync(beside) ? beside : fileURLToPath(new URL('../worker/adapters', bundle));
 }
 
 // Parses how workers prove that they belong to the run before they reach the queue.

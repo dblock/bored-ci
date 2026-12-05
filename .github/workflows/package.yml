@@ -28,7 +28,7 @@ jobs:
         run: npm run build
       - name: Check the Bundles
         run: |
-          for bundle in coordinator worker cli; do
+          for bundle in . coordinator worker cli; do
             node --check "$bundle/dist/index.mjs"
           done
           if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
