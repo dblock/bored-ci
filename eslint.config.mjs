@@ -3,7 +3,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['coordinator/dist', 'worker/dist', 'cli/dist', 'coverage', 'demo/vendor'] },
+  { ignores: ['dist', 'coordinator/dist', 'worker/dist', 'cli/dist', 'coverage', 'demo/vendor'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   // The adapters and the test fixtures run in Node, and the CommonJS fixtures load Jest's globals with require.

@@ -52,7 +52,7 @@ The job summary and `bored-ci status` show the overhead and the slowest tasks; t
 
 ## Packaging
 
-esbuild bundles each action and the `bored-ci` command with everything they import into one ES module in its `dist` directory, which a release commits on its build commit. Actions run from that commit without installing anything, and the npm package ships only the command's bundle, so every package is a development dependency and the npm package declares none; the `Package` workflow fails if it does.
+esbuild bundles each action and the `bored-ci` command with everything they import into one ES module in its `dist` directory, which a release commits on its build commit. The action at the root of the repository, which GitHub Marketplace lists, is a third bundle in the root `dist`: it holds the code of both actions and runs the coordinator when the `list` input is set and a worker when `run` or `serve` is, and its worker finds the adapters in `worker/adapters`. Actions run from that commit without installing anything, and the npm package ships only the command's bundle, so every package is a development dependency and the npm package declares none; the `Package` workflow fails if it does.
 
 ## Logo
 

@@ -1,4 +1,4 @@
-// Releases the coordinator and worker actions and the bored-ci npm package with npm-package-release: each release
+// Releases the root, coordinator and worker actions and the bored-ci npm package with npm-package-release: each release
 // tags a build commit that adds the bundles on top of the release commit, so main keeps only source, and packs the
 // npm package from that build commit. See RELEASING.md.
 import { setTimeout } from 'node:timers/promises';
@@ -38,8 +38,8 @@ export default new ReleaseWorkflow({
   changelog: new IntrideaChangelog(),
   projects: [
     new GitHubAction({
-      actions: ['coordinator', 'worker'],
-      output: ['coordinator/dist', 'worker/dist', 'cli/dist'],
+      actions: ['.', 'coordinator', 'worker'],
+      output: ['dist', 'coordinator/dist', 'worker/dist', 'cli/dist'],
     }),
     new NpmPackage(),
   ],

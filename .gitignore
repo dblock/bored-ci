@@ -1,4 +1,5 @@
 node_modules/
+/dist/
 coordinator/dist/
 worker/dist/
 cli/dist/

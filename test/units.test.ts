@@ -1,8 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { message } from '../src/client.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
-import { parseAuth, parseBatch, parseInteger, parseName, parseOptionalInteger, parseTimings } from '../src/inputs.js';
+import {
+  adaptersDirectory,
+  parseAuth,
+  parseBatch,
+  parseInteger,
+  parseName,
+  parseOptionalInteger,
+  parseRole,
+  parseTimings,
+} from '../src/inputs.js';
 import { describeBatch } from '../src/cli/options.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
@@ -28,6 +40,89 @@ describe('parseOptionalInteger', () => {
     expect(parseOptionalInteger('workers', '2', 1)).toBe(2);
     expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
       'Input workers must be a whole number of at least 1, not "0".',
+    );
+  });
+});
+
+describe('parseRole', () => {
+  it('is the coordinator with list', () => {
+    expect(parseRole("find spec -name '*_spec.rb'", '', '')).toBe('coordinator');
+  });
+
+  it('is a worker with run', () => {
+    expect(parseRole('', 'bundle exec rspec', '')).toBe('worker');
+  });
+
+  it('is a worker with serve', () => {
+    expect(parseRole(' ', '', 'rspec')).toBe('worker');
+  });
+
+  it('rejects list with run or serve', () => {
+    const both = 'Set the list input for a coordinator, or the run or serve input for a worker, not both.';
+    expect(() => parseRole('find spec', 'bundle exec rspec', '')).toThrow(new Error(both));
+    expect(() => parseRole('find spec', '', 'rspec')).toThrow(new Error(both));
+  });
+
+  it('rejects none of list, run and serve', () => {
+    expect(() => parseRole('', ' ', '')).toThrow(
+      new Error('Set the list input for a coordinator, or the run or serve input for a worker.'),
+    );
+  });
+});
+
+describe('adaptersDirectory', () => {
+  const root = new URL('../', import.meta.url);
+  const adapters = fileURLToPath(new URL('worker/adapters', root));
+
+  it('is next to the dist directory of the worker action', () => {
+    expect(adaptersDirectory(new URL('worker/dist/index.mjs', root).href)).toBe(adapters);
+  });
+
+  it('is in worker for the action at the root of the repository', () => {
+    expect(adaptersDirectory(new URL('dist/index.mjs', root).href)).toBe(adapters);
+    expect(adaptersDirectory(pathToFileURL('/elsewhere/dist/index.mjs').href)).toBe('/elsewhere/worker/adapters');
+  });
+});
+
+// The action at the root of the repository takes the inputs of both actions, so that it can be either.
+describe('the root action', () => {
+  type Input = { description: string; default?: string; required?: boolean };
+  type Action = { inputs: Record<string, Input>; outputs: Record<string, unknown>; runs: Record<string, string> };
+  const read = (path: string) => parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as Action;
+  const root = read('action.yml');
+  const actions = [read('coordinator/action.yml'), read('worker/action.yml')];
+
+  it('has every input of the coordinator and the worker, with the same default, and no others', () => {
+    for (const action of actions) {
+      for (const [name, input] of Object.entries(action.inputs)) {
+        // The root describes list, run and name for both roles.
+        const description = ['list', 'run', 'name'].includes(name) ? expect.any(String) : input.description;
+        expect(root.inputs[name], name).toMatchObject({ description });
+        expect(root.inputs[name]?.default, name).toBe(input.default);
+      }
+    }
+    const names = actions.flatMap((action) => Object.keys(action.inputs));
+    expect(Object.keys(root.inputs).sort()).toEqual([...new Set(names)].sort());
+  });
+
+  it('requires no input, since which ones it needs depends on its role', () => {
+    for (const [name, input] of Object.entries(root.inputs)) expect(input.required ?? false, name).toBe(false);
+  });
+
+  it('has the outputs of both and runs its own bundle', () => {
+    const names = actions.flatMap((action) => Object.keys(action.outputs));
+    expect(Object.keys(root.outputs).sort()).toEqual([...new Set(names)].sort());
+    expect(root.runs).toEqual({ using: 'node24', main: 'dist/index.mjs' });
+  });
+
+  it('runs in a demo workflow that differs from the one of the two actions only in the action it uses', () => {
+    const workflow = (path: string) => readFileSync(new URL(`../.github/workflows/${path}`, import.meta.url), 'utf8');
+    const jobs = (text: string) => (parse(text) as { jobs: unknown }).jobs;
+    const demo = workflow('demo.yml');
+    expect(demo).toContain('uses: ./coordinator');
+    expect(demo).toContain('uses: ./worker');
+    expect(jobs(workflow('demo-root.yml'))).toEqual(
+      jobs(demo.replace(/uses: \.\/(coordinator|worker)$/gm, 'uses: ./')),
     );
   });
 });

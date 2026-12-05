@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { runTasks } from '../commands.js';
@@ -10,7 +9,7 @@ import {
   previousResults,
 } from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
-import { parseInteger, parseName, parseRunner } from '../inputs.js';
+import { adaptersDirectory, parseInteger, parseName, parseRunner } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
 import { Server } from '../serve.js';
 import { findStore } from '../stores/index.js';
@@ -25,8 +24,8 @@ async function main(): Promise<void> {
   const server =
     runner.kind === 'serve'
       ? new Server(runner.command, {
-          // The adapters next to the bundled action, in worker/adapters.
-          env: { ...process.env, BORED_CI_ADAPTERS: fileURLToPath(new URL('../adapters', import.meta.url)) },
+          // The adapters in worker/adapters, which the bundled action finds from where it runs.
+          env: { ...process.env, BORED_CI_ADAPTERS: adaptersDirectory(import.meta.url) },
           log: core.info,
         })
       : undefined;
