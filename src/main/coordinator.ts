@@ -5,7 +5,7 @@ import { listTasks } from '../commands.js';
 import { listCommand } from '../runners.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
-import { orderByTimings, recordTimings, type Cache } from '../history.js';
+import { orderByTimings, recordTimings, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
   parseBatch,
@@ -19,12 +19,13 @@ import {
 } from '../inputs.js';
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
-import { coordinateQueues } from '../queues.js';
+import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';
 import { freePort, pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
-import { busySeconds, renderPhases, Stopwatch } from '../phases.js';
+import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
+import type { Timings } from '../timings.js';
 import { parseTunnel, type Tunnel } from '../tunnels/index.js';
 
 const cache: Cache = {
@@ -37,7 +38,7 @@ const cache: Cache = {
 let published = false;
 
 // The lines about a queue, which carry its name when workers named it.
-function labelled(name: string | undefined) {
+function labelled(name: string | undefined): Log {
   const label = (line: string) => (name === undefined ? line : `[${name}] ${line}`);
   return { info: (line: string) => core.info(label(line)), warning: (line: string) => core.warning(label(line)) };
 }
@@ -50,11 +51,17 @@ function identity(): { id: string; label?: string } {
   return id === undefined ? { id: name } : { id, ...(name === id || name === 'bored-ci' ? {} : { label: name }) };
 }
 
-async function main(id: string, label: string | undefined): Promise<void> {
-  const stopwatch = new Stopwatch();
-  const input = core.getInput('list', { required: true });
-  const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
-  const list = await listCommand(input, process.cwd(), custom);
+// A queue that the coordinator filled: the key of its timings, if it has any, how to log about it, and what it was
+// filled with.
+interface Filled extends Opened {
+  key: string | undefined;
+  say: Log;
+  options: QueueOptions;
+  timings: Timings | undefined;
+}
+
+// The inputs other than the list of tasks, with the options of every queue whose workers give none of their own.
+function inputs() {
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const expected = parseOptionalInteger('queues', core.getInput('queues'), 1);
   const batching = parseBatch(core.getInput('batch') || 'auto');
@@ -66,8 +73,62 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
   const prefix = parseTimings(core.getInput('timings'));
-  // The options of every queue whose workers give none of their own.
   const defaults: QueueOptions = { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) };
+  return { expected, timeoutSeconds, store, kind, server, auth, prefix, defaults };
+}
+
+// Adds a section for each queue to the job summary, saving the timings that it learned, and returns what each ran.
+async function summarize(held: Held<Filled>[], listed: string[], label: string | undefined) {
+  const results = [];
+  for (const { name, opened: about, outcome } of held) {
+    const { queue, key, say, options, timings } = about;
+    const summary = await queue.summary();
+    const busy = busySeconds(await queue.batches().catch(() => []));
+    const learned = key ? await recordTimings(key, queue, listed, timings, cache, say) : undefined;
+    const heading = [label, name].filter((part) => part !== undefined).join(' ');
+    // A queue that workers named says what it ran with, which its first worker may have set.
+    const settings = name === undefined ? undefined : describeOptions(options);
+    core.summary.addRaw(renderSummary(summary, listed.length, learned, heading === '' ? undefined : heading, settings));
+    results.push({ name, say, outcome, results: { total: listed.length, ...summary, timings: learned, busy } });
+  }
+  await core.summary.write();
+  return results;
+}
+
+// Publishes the results of each queue, and which queues are done, and fails the coordinator for those that are not.
+async function conclude(
+  id: string,
+  results: Awaited<ReturnType<typeof summarize>>,
+  phases: Phase[],
+  missing: string | undefined,
+): Promise<void> {
+  // Workers that start after this find the queues gone, so tell them which have nothing left to do, while the
+  // results upload, before the queues go away.
+  const finished = results.filter(({ outcome }) => outcome.ok).map(({ name }) => name ?? '');
+  await Promise.all([
+    ...results.map(({ name, say, results: found }) =>
+      publishResults(queueKey(id, name, '-'), { ...found, phases }).catch((error: unknown) =>
+        say.warning(`Could not publish the results: ${message(error)}`),
+      ),
+    ),
+    finished.length > 0 ? publishDone(id, finished).catch((error: unknown) => core.warning(message(error))) : undefined,
+  ]);
+  for (const { say, outcome } of results) if (outcome.ok) say.info(outcome.message);
+  const failures = [
+    ...results
+      .filter(({ outcome }) => !outcome.ok)
+      .map(({ name, outcome }) => (name === undefined ? '' : `[${name}] `) + outcome.message),
+    ...(missing === undefined ? [] : [missing]),
+  ];
+  if (failures.length > 0) core.setFailed(failures.join(' '));
+}
+
+async function main(id: string, label: string | undefined): Promise<void> {
+  const stopwatch = new Stopwatch();
+  const input = core.getInput('list', { required: true });
+  const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
+  const list = await listCommand(input, process.cwd(), custom);
+  const { expected, timeoutSeconds, store, kind, server, auth, prefix, defaults } = inputs();
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
@@ -125,7 +186,10 @@ async function main(id: string, label: string | undefined): Promise<void> {
     const first = await order(undefined, defaults);
     const started = await starting;
     core.info(`Started ${store.image} in container ${started.container}.`);
-    const fill = async (name: string | undefined, { key, say, options, tasks, timings }: typeof first) => {
+    const fill = async (
+      name: string | undefined,
+      { key, say, options, tasks, timings }: typeof first,
+    ): Promise<Filled> => {
       const queue = await store.kind.connect(started, queueKey(id, name, '/'), 60_000);
       queues.push(queue);
       await queue.fill(tasks, options, timings);
@@ -170,45 +234,11 @@ async function main(id: string, label: string | undefined): Promise<void> {
       log: (name) => labelled(name).info,
     });
     stopwatch.lap('run');
-    const results = [];
-    for (const { name, opened: about, outcome } of held) {
-      const { queue, key, say, options, timings } = about;
-      const summary = await queue.summary();
-      const busy = busySeconds(await queue.batches().catch(() => []));
-      const learned = key ? await recordTimings(key, queue, listed, timings, cache, say) : undefined;
-      const heading = [label, name].filter((part) => part !== undefined).join(' ');
-      // A queue that workers named says what it ran with, which its first worker may have set.
-      const settings = name === undefined ? undefined : describeOptions(options);
-      core.summary.addRaw(
-        renderSummary(summary, listed.length, learned, heading === '' ? undefined : heading, settings),
-      );
-      results.push({ name, say, outcome, results: { total: listed.length, ...summary, timings: learned, busy } });
-    }
-    await core.summary.write();
+    const results = await summarize(held, listed, label);
     stopwatch.lap('summary');
     const { phases } = stopwatch;
     core.info(`The coordinator spent its time on: ${renderPhases(phases)}.`);
-    // Workers that start after this find the queues gone, so tell them which have nothing left to do, while the
-    // results upload, before the queues go away.
-    const finished = results.filter(({ outcome }) => outcome.ok).map(({ name }) => name ?? '');
-    await Promise.all([
-      ...results.map(({ name, say, results: found }) =>
-        publishResults(queueKey(id, name, '-'), { ...found, phases }).catch((error: unknown) =>
-          say.warning(`Could not publish the results: ${message(error)}`),
-        ),
-      ),
-      finished.length > 0
-        ? publishDone(id, finished).catch((error: unknown) => core.warning(message(error)))
-        : undefined,
-    ]);
-    for (const { say, outcome } of results) if (outcome.ok) say.info(outcome.message);
-    const failures = [
-      ...results
-        .filter(({ outcome }) => !outcome.ok)
-        .map(({ name, outcome }) => (name === undefined ? '' : `[${name}] `) + outcome.message),
-      ...(missing === undefined ? [] : [missing]),
-    ];
-    if (failures.length > 0) core.setFailed(failures.join(' '));
+    await conclude(id, results, phases, missing);
   } finally {
     await Promise.allSettled([starting, opening]);
     queues.forEach((queue) => queue.close());

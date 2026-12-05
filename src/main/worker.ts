@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   const ready = server?.start();
   ready?.catch(() => {});
   try {
-    await runQueue(id, group, settings, waitSeconds, replaySeconds, runner.command, server, ready);
+    await runQueue({ id, group, settings, waitSeconds, replaySeconds, run: runner.command, server, ready });
   } finally {
     const status = await server?.stop();
     // Such as when a hook that the runner runs once, after every batch, failed.
@@ -55,16 +55,21 @@ async function main(): Promise<void> {
   }
 }
 
-async function runQueue(
-  id: string,
-  group: string | undefined,
-  settings: QueueSettings,
-  waitSeconds: number,
-  replaySeconds: number,
-  run: string,
-  server: Server | undefined,
-  ready: Promise<void> | undefined,
-): Promise<void> {
+// What a worker runs: the queue that it names, if any, of the coordinator with an id, with the settings it gives for
+// it, how long it waits for the coordinator, or for one to replay the failed tasks of, and its run command, or else
+// the runner that it started and when that is ready.
+interface Job {
+  id: string;
+  group: string | undefined;
+  settings: QueueSettings;
+  waitSeconds: number;
+  replaySeconds: number;
+  run: string;
+  server: Server | undefined;
+  ready: Promise<void> | undefined;
+}
+
+async function runQueue({ id, group, settings, waitSeconds, replaySeconds, run, server, ready }: Job): Promise<void> {
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
   const runBatch = (tasks: string[]): Promise<string[]> =>
     core.group(tasks.join(' '), async () => (server ? server.run(tasks) : (await runTasks(run, tasks)) ? [] : tasks));
