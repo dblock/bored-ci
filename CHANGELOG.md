@@ -4,6 +4,7 @@
 
 - [#87](https://github.com/dblock/bored-ci/pull/87): Let a worker take a batch for each of several processes, which auto and time batches count and the summary shows - [@dblock](https://github.com/dblock).
 - [#88](https://github.com/dblock/bored-ci/pull/88): Added the `processes` input, which runs the worker's command in several processes at once - [@dblock](https://github.com/dblock).
+- [#90](https://github.com/dblock/bored-ci/pull/90): Moved workers and processes, and several queues, into documentation pages of their own - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.4.1 (2026/12/05)
