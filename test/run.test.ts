@@ -75,6 +75,27 @@ describe('run', () => {
     );
   });
 
+  it('runs batches in several processes of a worker, each told which one it is', async () => {
+    const { code, out } = await run([
+      '--list',
+      'seq 8',
+      '--run',
+      'sleep 0.2; echo "process $BORED_CI_PROCESS of $BORED_CI_PROCESSES as <$TEST_ENV_NUMBER>"; :',
+      '--workers',
+      '1',
+      '--processes',
+      '2',
+      '--batch',
+      '1',
+      '--verbose',
+    ]);
+    expect(code).toBe(0);
+    expect(out).toContain('Running 8 tasks on 1 worker in 2 processes each with batch 1 and 0 retries.\n');
+    expect(out).toContain('process 1 of 2 as <>\n');
+    expect(out).toContain('process 2 of 2 as <2>\n');
+    expect(out).toMatch(/worker 1 \(local\): 8 task\(s\) in 2 processes, 0 failed in \d+s, passed\./);
+  });
+
   it('reads the commands, retries and store from the workflow', async () => {
     const cwd = await directory();
     await mkdir(join(cwd, '.github/workflows'), { recursive: true });

@@ -43,6 +43,7 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 | `queue`       |             | The queue to take tasks from, for a group of workers that runs every task. See [Several Queues](#several-queues).                                                                                                             |
 | `wait`        | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                                             |
 | `replay`      | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                                             |
+| `processes`   | `1`         | In how many processes the worker runs its command at once: a number, or `auto` for one fewer than the cores of the runner. See [Several Processes](#several-processes).                                                       |
 | `workers`     |             | The number of workers of the worker's `queue`, in place of the coordinator's `workers` for that queue. See [Several Queues](#several-queues).                                                                                 |
 | `batch`       |             | The `batch` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                           |
 | `retries`     |             | The `retries` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                         |
@@ -53,6 +54,23 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 It sets the `tasks` output to the number of tasks it ran.
 
 `list` and `run` also take a bash command, for any test runner: `list` prints one task per line, and `run` gets a batch of tasks as arguments.
+
+## Several Processes
+
+A worker runs one batch at a time, which leaves the other cores of its runner idle unless the tests use them. With `processes`, it starts its `run` or `serve` command that many times at once, and each takes batches from the queue on its own, so one job does the work of several without the time that each more job spends on checkout and setup.
+
+```yaml
+- uses: dblock/bored-ci/worker@v0
+  with:
+    serve: rspec
+    processes: auto
+```
+
+`auto` is one fewer than the cores of the runner, and at least one: 3 on GitHub's Linux and Windows runners and 2 on its macOS ones. The job is still one worker: `workers`, `standby` and the summary count jobs, auto and time batches count each of its processes, and when its runner is lost the batches of all its processes are requeued.
+
+Each process gets its number in `BORED_CI_PROCESS`, from 1, and how many there are in `BORED_CI_PROCESSES`, for tests that would otherwise share a port, a directory or a database. With more than one, each also gets `TEST_ENV_NUMBER` as [parallel_tests](https://github.com/grosser/parallel_tests) sets it, empty for the first process and then `2`, `3` and so on, unless the job sets it itself. The processes read nothing from standard input, and the log has every line as it is printed, with its process in front, such as `[2]`, in place of a group for each batch.
+
+Tests that are run at once take longer each, so [timings](#coordinator) learned with several processes are of that runner under that load. A `serve` command starts in each process, so hooks that run once for the suite run once in each.
 
 ## Several Queues
 

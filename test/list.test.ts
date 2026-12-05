@@ -41,6 +41,21 @@ describe('list', () => {
     );
   });
 
+  it('counts the processes of each worker, from the workflow or the option', async () => {
+    const cwd = await project({ 'ci.yml': WORKFLOW.replace('run: echo', 'run: echo\n          processes: 2') });
+    const { out } = await capture(['list'], cwd);
+    expect(out).toContain('4 workers in 2 processes each with batch auto (up to 8) would take ');
+    expect((await capture(['list', '--processes', '1'], cwd)).out).toContain(
+      '4 workers with batch auto (up to 8) would take 18 batches',
+    );
+    const auto = await project({ 'ci.yml': WORKFLOW.replace('run: echo', 'run: echo\n          processes: auto') });
+    expect((await capture(['list'], auto)).out).toContain('4 workers with batch auto (up to 8) would take 18 batches');
+    expect((await capture(['list', '--workers', '1', '--processes', '3', '--batch', '2'], auto)).out).toContain(
+      '1 worker in 3 processes each with batch 2 would take 21 batches of 2 ×21 tasks, in that order.\nEach worker would run 42 tasks',
+    );
+    expect((await capture(['list', '--processes', '0'], cwd)).err).toMatch(/^--processes /);
+  });
+
   it('lets options override the workflow', async () => {
     const cwd = await project({ 'ci.yml': WORKFLOW });
     expect((await capture(['list', '--workers', '2', '--batch', '20'], cwd)).out).toContain(

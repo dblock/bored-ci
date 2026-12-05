@@ -114,6 +114,17 @@ describe.each(REPLIES)('Server with replies on a %s', (replies) => {
     ]);
   });
 
+  it('gives what the runner prints line by line when asked to, all of it before it has stopped', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
+    await writeFile(join(dir, 'runner.cjs'), RUNNER);
+    const printed: string[] = [];
+    const output = (line: string) => printed.push(line);
+    const server = new Server('echo starting >&2; node runner.cjs', { cwd: dir, log: () => {}, output, replies });
+    expect(await server.run(['a', 'fail-b'])).toEqual(['fail-b']);
+    expect(await server.stop()).toBe(0);
+    expect(printed).toEqual(['starting', expect.stringMatching(/^ran a fail-b with /)]);
+  });
+
   it('runs the runner with the environment of the worker unless given another', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
     await writeFile(join(dir, 'runner.cjs'), RUNNER);

@@ -1,4 +1,5 @@
 import { spawn, type SpawnOptions } from 'node:child_process';
+import { eachLine } from './processes.js';
 
 // Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without
 // blank lines.
@@ -15,9 +16,19 @@ export async function listTasks(command: string, cwd?: string): Promise<string[]
 }
 
 // Runs the run command with bash, passing the tasks as arguments after the command and, one per line, in
-// BORED_CI_TASKS. Returns whether it succeeded.
-export async function runTasks(command: string, tasks: string[]): Promise<boolean> {
-  return (await exit(spawnRun(command, tasks, { stdio: 'inherit' }))) === 0;
+// BORED_CI_TASKS, in an environment if given. Returns whether it succeeded. What it prints goes where the worker's own
+// output goes, or else line by line to the output function, for a worker that runs several at once and marks whose
+// each line is; it then reads nothing, as it would otherwise share the worker's standard input with the others.
+export async function runTasks(
+  command: string,
+  tasks: string[],
+  options: { env?: NodeJS.ProcessEnv; output?: (line: string) => void } = {},
+): Promise<boolean> {
+  const { env, output } = options;
+  if (!output) return (await exit(spawnRun(command, tasks, { env, stdio: 'inherit' }))) === 0;
+  const child = spawnRun(command, tasks, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const [code] = await Promise.all([exit(child), eachLine([child.stdout, child.stderr], output)]);
+  return code === 0;
 }
 
 export interface RunOutput {

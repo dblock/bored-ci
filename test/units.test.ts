@@ -17,11 +17,13 @@ import {
   parseName,
   parseOptionalName,
   parseOptionalInteger,
+  parseProcesses,
   parseStandby,
   parseRole,
   parseTimings,
 } from '../src/inputs.js';
 import { describeBatch, git } from '../src/cli/options.js';
+import { eachLine, processEnv, tagged } from '../src/processes.js';
 import { parsePort } from '../src/stores/container.js';
 import { findStore, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
@@ -47,6 +49,58 @@ describe('parseOptionalInteger', () => {
     expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
       'Input workers must be a whole number of at least 1, not "0".',
     );
+  });
+});
+
+describe('parseProcesses', () => {
+  it('is one when empty, a number, or one fewer than the cores for auto', () => {
+    expect(parseProcesses('')).toBe(1);
+    expect(parseProcesses(' 3 ')).toBe(3);
+    expect(parseProcesses('auto', 4)).toBe(3);
+    expect(parseProcesses(' Auto ', 3)).toBe(2);
+    expect(parseProcesses('auto', 1)).toBe(1);
+    expect(parseProcesses('auto')).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects anything else', () => {
+    for (const value of ['0', '-1', '1.5', 'many']) {
+      expect(() => parseProcesses(value)).toThrow(
+        `Input processes must be auto or a whole number of at least 1, not "${value}".`,
+      );
+    }
+  });
+});
+
+describe('processEnv', () => {
+  it('tells a process which one it is, and of how many', () => {
+    expect(processEnv({ HOME: '/home' }, 1, 1)).toEqual({
+      HOME: '/home',
+      BORED_CI_PROCESS: '1',
+      BORED_CI_PROCESSES: '1',
+    });
+    expect(processEnv({}, 1, 3)).toEqual({ BORED_CI_PROCESS: '1', BORED_CI_PROCESSES: '3', TEST_ENV_NUMBER: '' });
+    expect(processEnv({}, 3, 3)).toEqual({ BORED_CI_PROCESS: '3', BORED_CI_PROCESSES: '3', TEST_ENV_NUMBER: '3' });
+  });
+
+  it('keeps a TEST_ENV_NUMBER that the job set', () => {
+    expect(processEnv({ TEST_ENV_NUMBER: '7' }, 2, 3).TEST_ENV_NUMBER).toBe('7');
+    expect(processEnv({ TEST_ENV_NUMBER: '' }, 2, 3).TEST_ENV_NUMBER).toBe('');
+  });
+});
+
+describe('tagged', () => {
+  it('puts the process in front of a line, but not of a workflow command', () => {
+    expect(tagged(2, 'ok')).toBe('[2] ok');
+    expect(tagged(2, '')).toBe('[2] ');
+    expect(tagged(2, '::error file=a.rb::broke')).toBe('::error file=a.rb::broke');
+  });
+});
+
+describe('eachLine', () => {
+  it('resolves at once without streams', async () => {
+    const lines: string[] = [];
+    await eachLine([null, undefined], (line) => lines.push(line));
+    expect(lines).toEqual([]);
   });
 });
 
@@ -229,6 +283,20 @@ describe('runTasks', () => {
 
   it('reports a failing command', async () => {
     expect(await runTasks('exit 3; echo', ['a'])).toBe(false);
+  });
+
+  it('gives what the command prints line by line, in its environment and with nothing to read', async () => {
+    const lines: string[] = [];
+    const command = 'echo "out $BORED_CI_PROCESS"; echo err >&2; printf "read %s." "$(cat)"; :';
+    const env = processEnv(process.env, 2, 3);
+    expect(await runTasks(command, ['a'], { env, output: (line) => lines.push(line) })).toBe(true);
+    expect(lines.sort()).toEqual(['err', 'out 2', 'read .']);
+    expect(await runTasks('echo broke; exit 1; :', ['a'], { output: (line) => lines.push(line) })).toBe(false);
+    expect(lines).toContain('broke');
+  });
+
+  it('runs in an environment without taking its output', async () => {
+    expect(await runTasks('test "$BORED_CI_PROCESS" = 1; :', ['a'], { env: processEnv(process.env, 1, 1) })).toBe(true);
   });
 });
 

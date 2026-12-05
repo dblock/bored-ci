@@ -65,6 +65,10 @@ inputs:
     description: The id of the coordinator, from its id input; the default is the name input.
   queue:
     description: The queue to take tasks from, for a group of workers that runs every task, such as one for each operating system that share a coordinator; without it, the coordinator's one queue.
+  processes:
+    description: >-
+      In how many processes the worker runs its run or serve command at once, each taking batches from the queue, to use every core of a runner: a number, or auto for one fewer than the cores of the runner. Each process gets its number in BORED_CI_PROCESS, from 1, and how many there are in BORED_CI_PROCESSES.
+    default: '1'
   jobs:
     description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
     default: ${{ strategy.job-total }}
