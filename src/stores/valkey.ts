@@ -66,12 +66,13 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
 
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never
 // lost between taking it and recording it, and nothing once the queue stopped after bail failures. Retried tasks come
-// first, one at a time. An auto batch takes a share of the
-// queue that leaves each worker still running, or expected and not yet finished, about two more batches, so that batches shrink to one task as the queue
-// empties, and no worker is left with a large batch while the others have nothing to do. A time batch takes the same
-// share of the estimated time left when the tasks have estimates, but never less than the overhead of a batch, taking
-// tasks from the front of the queue while they fit in it, at least one and at most the largest batch; without
-// estimates it is an auto batch. It records when the worker took the batch, in the server's time, so that reporting it can time it.
+// first, one at a time. An auto batch takes a share of the queue that leaves each worker still running, or expected and
+// not yet finished, about two more batches, so that batches shrink to one task as the queue empties, and no worker is
+// left with a large batch while the others have nothing to do. When the tasks have estimates, it also stops once its
+// tasks reach the same share of the estimated time left, so that the slowest tasks do not share a batch. A time batch
+// takes that share of the estimated time left, but never less than the overhead of a batch, taking tasks from the front
+// of the queue while they fit in it, at least one and at most the largest batch; without estimates it is an auto batch.
+// It records when the worker took the batch, in the server's time, so that reporting it can time it.
 const TAKE = `
 local function now()
   local time = redis.call('TIME')
@@ -91,13 +92,23 @@ if ARGV[1] ~= 'fixed' then
   local done = redis.call('SCARD', KEYS[5])
   local expected = tonumber(redis.call('HGET', KEYS[9], 'workers') or '0')
   local active = math.max(redis.call('SCARD', KEYS[4]) - done, expected - done, 1)
-  local overhead = ARGV[1] == 'time' and redis.call('HGET', KEYS[9], 'overhead')
+  local share = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+  local overhead = redis.call('HGET', KEYS[9], 'overhead')
   if overhead then
-    local budget = math.max(tonumber(overhead), tonumber(redis.call('GET', KEYS[7]) or '0') / (2 * active))
+    local timed = ARGV[1] == 'time'
+    local budget = tonumber(redis.call('GET', KEYS[7]) or '0') / (2 * active)
+    if timed then
+      budget = math.max(tonumber(overhead), budget)
+    else
+      size = share
+    end
     local count, sum = 0, 0
     for _, t in ipairs(redis.call('LRANGE', KEYS[2], 0, size - 1)) do
       local estimate = tonumber(redis.call('HGET', KEYS[6], t) or '0')
-      if count > 0 and sum + estimate > budget then
+      if timed and count > 0 and sum + estimate > budget then
+        break
+      end
+      if not timed and sum > 0 and sum >= budget then
         break
       end
       count = count + 1
@@ -105,7 +116,7 @@ if ARGV[1] ~= 'fixed' then
     end
     size = math.max(count, 1)
   else
-    size = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
+    size = share
   end
 end
 local tasks = redis.call('LPOP', KEYS[2], size)

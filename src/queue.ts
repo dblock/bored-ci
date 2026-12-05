@@ -7,7 +7,7 @@ export type TaskResult = 'passed' | 'failed' | 'flaky' | 'retrying';
 export type WorkerStatus = 'running' | 'passed' | 'failed' | 'lost';
 
 // How a worker sizes its batches: auto batches shrink as the queue empties, from at most max tasks down to one, so
-// that workers finish close together; time batches shrink the same way by the estimated time of their tasks, and by
+// that workers finish close together, and stop early at a share of the estimated time left; time batches shrink the same way by the estimated time of their tasks, and by
 // count without estimates; fixed batches always hold size tasks, except the last.
 export type Batching = { kind: 'auto' | 'time'; max: number } | { kind: 'fixed'; size: number };
 
@@ -54,7 +54,7 @@ export interface Summary {
 }
 
 export interface Queue {
-  // Replaces any previous queue with the given tasks, which auto batches take by their estimates when there are
+  // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there are
   // timings.
   fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void>;
   options(): Promise<QueueOptions>;

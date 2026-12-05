@@ -165,13 +165,34 @@ describe('ValkeyQueue', () => {
     expect(await q.take(id, one)).toEqual(['d']);
   });
 
-  it('sizes auto batches by count even when the tasks have estimates', async () => {
+  it('stops an auto batch once its tasks reach a share of the estimated time left', async () => {
     const q = queue();
     const batching = { kind: 'auto', max: 10 } as const;
-    await q.fill(['a', 'b', 'c', 'd'], { batching, retries: 0 }, { overhead: 3, tasks: { a: 8, b: 4, c: 2, d: 1 } });
-    expect(await q.options()).toEqual({ batching, retries: 0 });
+    const timings = {
+      overhead: 3,
+      tasks: { a: 90, b: 40, c: 5, d: 5, e: 5, f: 5, g: 5, h: 5, i: 5, j: 5, k: 5, l: 5 },
+    };
+    await q.fill(Object.keys(timings.tasks), { batching, retries: 0, workers: 3 }, timings);
+    expect(await q.options()).toEqual({ batching, retries: 0, workers: 3 });
     const id = await q.register(info, 30);
-    expect(await q.take(id, batching)).toEqual(['a', 'b']);
+    const batches: string[][] = [];
+    for (let batch = await q.take(id, batching); batch.length > 0; batch = await q.take(id, batching)) {
+      batches.push(batch);
+    }
+    expect(batches).toEqual([['a'], ['b'], ['c', 'd'], ['e', 'f'], ['g'], ['h'], ['i'], ['j'], ['k'], ['l']]);
+  });
+
+  it('sizes auto batches by count when the estimates are equal or zero', async () => {
+    const batching = { kind: 'auto', max: 10 } as const;
+    const tasks = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    for (const seconds of [2, 0]) {
+      const q = queue();
+      const timings = { overhead: 3, tasks: Object.fromEntries(tasks.map((task) => [task, seconds])) };
+      await q.fill(tasks, { batching, retries: 0 }, timings);
+      const id = await q.register(info, 30);
+      expect(await q.take(id, batching), `${seconds}s`).toEqual(['a', 'b', 'c', 'd']);
+      expect(await q.take(id, batching), `${seconds}s`).toEqual(['e', 'f']);
+    }
   });
 
   it('puts the estimates of a lost worker back in the time left', async () => {

@@ -15,7 +15,7 @@ export function parseOptionalInteger(name: string, value: string, min: number): 
   return value.trim() === '' ? undefined : parseInteger(name, value, min);
 }
 
-// Parses the batch input: auto for batches that shrink as the queue empties, time for batches that shrink by the
+// Parses the batch input: auto for batches that shrink as the queue empties and stop early when their tasks are slow, time for batches that shrink by the
 // estimated time of their tasks, either followed by :<max> to change the largest of them, or a number for batches of
 // that size.
 export function parseBatch(value: string): Batching {

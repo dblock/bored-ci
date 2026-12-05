@@ -66,7 +66,7 @@ export interface Log {
 
 export interface Ordered {
   tasks: string[];
-  // The timings that ordered the tasks, which the queue uses to size auto batches.
+  // The timings that ordered the tasks, which the queue uses to size auto and time batches.
   timings?: Timings;
 }
 
