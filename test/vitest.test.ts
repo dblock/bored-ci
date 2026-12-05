@@ -1,0 +1,47 @@
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { Server } from '../src/serve.js';
+import { adapter } from './adapters.js';
+
+const vitest = adapter('vitest.mjs');
+// In place, so that the fixture resolves Vitest from the repository's node_modules.
+const cwd = resolve('test/fixtures/vitest');
+
+describe('the Vitest adapter', () => {
+  function server(args = '') {
+    const lines: string[] = [];
+    return { server: new Server(`node '${vitest}' ${args}`, { cwd, log: (line) => lines.push(line) }), lines };
+  }
+
+  it('runs every batch in one process and replies with the test files that failed', async () => {
+    const { server: s, lines } = server();
+    expect(await s.run(['pass.test.mjs', 'fail.test.mjs'])).toEqual(['fail.test.mjs']);
+    expect(await s.run(['./fail.test.mjs'])).toEqual(['./fail.test.mjs']);
+    expect(await s.run(['pass.test.mjs', 'nested/pass.test.mjs'])).toEqual(['nested/pass.test.mjs']);
+    expect(await s.run(['nested'])).toEqual(['nested']);
+    expect(await s.run([resolve(cwd, 'pass.test.mjs')])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
+  }, 60_000);
+
+  it('fails a test file that does not load or does not exist', async () => {
+    const { server: s } = server();
+    expect(await s.run(['pass.test.mjs', 'broken.test.mjs'])).toEqual(['broken.test.mjs']);
+    expect(await s.run(['pass.test.mjs', 'missing.test.mjs'])).toEqual(['missing.test.mjs']);
+    expect(await s.run(['pass.test.mjs'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('passes its arguments to every batch', async () => {
+    const { server: s } = server("--testNamePattern 'passes$'");
+    expect(await s.run(['fail.test.mjs', 'nested'])).toEqual([]);
+    await s.stop();
+  }, 60_000);
+
+  it('refuses to run without file descriptor 3', () => {
+    expect(() =>
+      execFileSync('node', [vitest], { cwd, env: { ...process.env, BORED_CI_SERVE: '' }, stdio: 'pipe' }),
+    ).toThrow(/Run this adapter with the serve input of the bored-ci worker/);
+  });
+});

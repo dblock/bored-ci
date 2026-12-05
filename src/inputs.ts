@@ -56,6 +56,7 @@ export const ADAPTERS: Record<string, string> = {
   rspec: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"',
   minitest: 'bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"',
   jest: 'node "$BORED_CI_ADAPTERS/jest.mjs"',
+  vitest: 'node "$BORED_CI_ADAPTERS/vitest.mjs"',
 };
 
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and

@@ -15,6 +15,7 @@
 - [#32](https://github.com/dblock/bored-ci/pull/32): Size the first auto and time batches by the expected number of workers, so that the first worker to start no longer takes the largest batch of the slowest tasks - [@dblock](https://github.com/dblock).
 - [#33](https://github.com/dblock/bored-ci/pull/33): Add a Demo to the README, comparing bored-ci with parallel_tests-ci on the specs of Posebook - [@dblock](https://github.com/dblock).
 - [#29](https://github.com/dblock/bored-ci/pull/29): Add a Jest adapter for the worker `serve` input, `serve: jest`, which starts Jest once - [@dblock](https://github.com/dblock).
+- [#30](https://github.com/dblock/bored-ci/pull/30): Add a Vitest adapter for the worker `serve` input, `serve: vitest`, which starts Vitest and its Vite server once - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)
