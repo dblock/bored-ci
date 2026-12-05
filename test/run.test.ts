@@ -38,6 +38,25 @@ describe('run', () => {
     expect(out).toMatch(/Failed:\n {2}7\nFlaky:\n {2}3\n {2}4\n {2}8\n$/);
   });
 
+  it('stops taking tasks after --bail failures', async () => {
+    const { code, out } = await run([
+      '--list',
+      'seq 10',
+      '--run',
+      RUN,
+      '--workers',
+      '1',
+      '--batch',
+      '1',
+      '--bail',
+      '1',
+    ]);
+    expect(code).toBe(1);
+    expect(out).toMatch(/^\[worker 1\] failed: 3\n3 flaked\n/m);
+    expect(out).not.toContain('passed: 4');
+    expect(out).toMatch(/Stopped after 1 task\(s\) failed, so 7 task\(s\) did not run.\n$/);
+  });
+
   it('passes and prints every batch with --verbose', async () => {
     const { code, out } = await run([
       '--list',
@@ -108,6 +127,7 @@ describe('run', () => {
   it('rejects invalid options', async () => {
     const options = ['--list', 'seq 1', '--run', 'true'];
     expect((await run([...options, '--retries=-1'])).err).toMatch(/^--retries /);
+    expect((await run([...options, '--bail=x'])).err).toMatch(/^--bail /);
     expect((await run([...options, '--store', 'redis'])).err).toMatch(/^--store must be a kind or kind:tag/);
   });
 });

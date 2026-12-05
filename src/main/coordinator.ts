@@ -30,6 +30,7 @@ async function main(name: string): Promise<void> {
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);
+  const bail = parseInteger('bail', core.getInput('bail') || '0', 0);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
@@ -57,7 +58,7 @@ async function main(name: string): Promise<void> {
     core.info(`Started ${store.image} in container ${container.container}.`);
     const queue = await store.kind.connect(container, name, 60_000);
     queues.push(queue);
-    await queue.fill(tasks, { batching, retries, ...(workers === undefined ? {} : { workers }) }, timings);
+    await queue.fill(tasks, { batching, retries, bail, ...(workers === undefined ? {} : { workers }) }, timings);
 
     // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
     // coordinator puts a gate in front of the store only when asked to and it can get a token itself.

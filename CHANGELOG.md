@@ -18,6 +18,7 @@
 - [#30](https://github.com/dblock/bored-ci/pull/30): Add a Vitest adapter for the worker `serve` input, `serve: vitest`, which starts Vitest and its Vite server once - [@dblock](https://github.com/dblock).
 - [#31](https://github.com/dblock/bored-ci/pull/31): Run the adapter tests, the demo and the benchmark in workflows of their own, and test the Minitest adapter against Minitest 5 - [@dblock](https://github.com/dblock).
 - [#36](https://github.com/dblock/bored-ci/pull/36): When re-running only failed jobs, workers replay the failed tasks after waiting `replay` seconds for a coordinator - [@dblock](https://github.com/dblock).
+- [#37](https://github.com/dblock/bored-ci/pull/37): Add a coordinator `bail` input and a `bored-ci run --bail` option, which stop taking tasks after that many fail - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)

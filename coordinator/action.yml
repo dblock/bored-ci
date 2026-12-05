@@ -20,6 +20,9 @@ inputs:
   retries:
     description: How many times to retry a failed task, possibly on another worker.
     default: '0'
+  bail:
+    description: Stop after this many tasks fail, after their retries; 0 runs every task.
+    default: '0'
   timeout:
     description: How long to wait for all workers to finish before failing, in seconds.
     default: '1800'

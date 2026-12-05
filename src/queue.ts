@@ -20,6 +20,8 @@ export interface QueueOptions {
   // The number of workers expected to take batches, which auto and time batches count as running until they finish,
   // so that the first workers to start do not take large batches meant for a queue shared by one.
   workers?: number;
+  // How many tasks may finally fail before workers stop taking tasks; without it, every task runs.
+  bail?: number;
 }
 
 export interface WorkerInfo {
@@ -42,6 +44,8 @@ export interface Progress {
   done: number;
   // Workers that registered, including those that are done.
   registered: number;
+  // How many tasks had finally failed when the queue stopped, after bail failures, if it did.
+  stopped?: number;
 }
 
 export interface Summary {
@@ -66,7 +70,7 @@ export interface Queue {
   finish(id: string): Promise<string[]>;
   failedTasks(id: string): Promise<string[]>;
   progress(): Promise<Progress>;
-  // Whether every task has a final result.
+  // Whether every task has a final result, or the queue stopped after bail failures.
   drained(): Promise<boolean>;
   // Waits up to the given number of seconds for a worker to finish, returning its id, if any.
   waitForSignal(seconds: number): Promise<string | undefined>;
