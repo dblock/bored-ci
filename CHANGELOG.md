@@ -12,6 +12,7 @@
 - [#25](https://github.com/dblock/bored-ci/pull/25): Add a worker `serve` input, which starts a runner once and feeds it every batch, and record each task of a batch as passed or failed - [@dblock](https://github.com/dblock).
 - [#26](https://github.com/dblock/bored-ci/pull/26): Add an RSpec adapter for the worker `serve` input, `serve: rspec`, which runs every batch in one process - [@dblock](https://github.com/dblock).
 - [#28](https://github.com/dblock/bored-ci/pull/28): Add a Minitest adapter for the worker `serve` input, `serve: minitest`, which loads each test file once - [@dblock](https://github.com/dblock).
+- [#32](https://github.com/dblock/bored-ci/pull/32): Size the first auto and time batches by the expected number of workers, so that the first worker to start no longer takes the largest batch of the slowest tasks - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.1.0 (2026/12/04)

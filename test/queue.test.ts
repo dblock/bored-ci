@@ -74,6 +74,32 @@ describe('ValkeyQueue', () => {
     expect(await q.take(first, batching)).toHaveLength(4);
   });
 
+  it('counts expected workers that have not finished, even before they register', async () => {
+    const q = queue();
+    const tasks = Array.from({ length: 40 }, (_, index) => `t${index}`);
+    const batching = { kind: 'auto', max: 50 } as const;
+    await q.fill(tasks, { batching, retries: 0, workers: 4 });
+    expect(await q.options()).toEqual({ batching, retries: 0, workers: 4 });
+    const first = await q.register(info, 30);
+    expect(await q.take(first, batching)).toHaveLength(5);
+    const second = await q.register({ job: 'worker', runner: 'runner-2' }, 30);
+    await q.finish(second);
+    expect(await q.take(first, batching)).toHaveLength(6);
+  });
+
+  it('gives the first worker of several a time batch that is its share of the estimated time', async () => {
+    const q = queue();
+    const batching = { kind: 'time', max: 10 } as const;
+    const tasks = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const timings = { overhead: 0, tasks: { a: 2, b: 2, c: 2, d: 2, e: 2, f: 2 } };
+    await q.fill(tasks, { batching, retries: 0 }, timings);
+    const alone = await q.register(info, 30);
+    expect(await q.take(alone, batching)).toEqual(['a', 'b', 'c']);
+    await q.fill(tasks, { batching, retries: 0, workers: 3 }, timings);
+    const first = await q.register(info, 30);
+    expect(await q.take(first, batching)).toEqual(['a']);
+  });
+
   it('is drained at once when there are no tasks', async () => {
     const q = queue();
     await q.fill([], { batching: fixed(4), retries: 0 });
