@@ -9,7 +9,14 @@ import {
   previousResults,
 } from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
-import { adaptersDirectory, parseInteger, parseName, parseOptionalInteger, parseRunner } from '../inputs.js';
+import {
+  adaptersDirectory,
+  parseInteger,
+  parseName,
+  parseCustomRunner,
+  parseOptionalInteger,
+  parseRunner,
+} from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
 import { Server } from '../serve.js';
 import { findStore } from '../stores/index.js';
@@ -17,7 +24,8 @@ import { replay, work } from '../worker.js';
 
 async function main(): Promise<void> {
   const name = parseName(core.getInput('name'));
-  const runner = parseRunner(core.getInput('run'), core.getInput('serve'));
+  const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
+  const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
   const replaySeconds = parseInteger('replay', core.getInput('replay'), 0);
   // A runner that starts once loads while the worker waits for the queue, and every batch then skips its start-up.

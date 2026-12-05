@@ -1,6 +1,6 @@
 // Bundles each action with its dependencies into one ES module, which the action runs without installing anything.
 import { build } from 'esbuild';
-import { defineRunners } from './scripts/runners.ts';
+import { defineRunners } from './src/runner-files.ts';
 
 // The test runners in the runners directory, which src/runners.ts reads as BORED_CI_RUNNERS.
 const define = defineRunners();

@@ -1,5 +1,7 @@
 # Go
 
+The commands that `list: files` and `run: go` name are those of the runner in [`runners/go.yml`](../../runners/go.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists the packages that have tests, and each worker runs a batch of them with `go test`:
 
 ```yaml

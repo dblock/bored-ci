@@ -1,5 +1,7 @@
 # Jest
 
+The commands that `list: files` and `run: jest` name are those of the runner in [`runners/jest.yml`](../../runners/jest.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists test files with Jest's own configuration, and each worker runs a batch of them:
 
 ```yaml

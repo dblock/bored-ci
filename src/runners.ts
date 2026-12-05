@@ -1,7 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { readRunner } from './runner-files.js';
 
-// The test runners in the runners directory, a file each, which the build compiles in as JSON: see scripts/runners.ts.
+// The test runners in the runners directory, a file each, which the build compiles in as JSON: see src/runner-files.ts.
 declare const BORED_CI_RUNNERS: string;
 
 // A test runner with a recipe for a workflow, as in docs/runners: the steps that set it up, the list commands that the
@@ -51,10 +53,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Makes a runner of the data in runners/<id>.yml, or fails with what is wrong with it.
-export function defineRunner(id: string, data: unknown): Runner {
+// Makes a runner of the data in a runner file, runners/<id>.yml unless it is a custom runner, or fails with what is wrong
+// with it.
+export function defineRunner(id: string, data: unknown, source = `runners/${id}.yml`): Runner {
   const fail = (problem: string): never => {
-    throw new Error(`The runner in runners/${id}.yml ${problem}.`);
+    throw new Error(`The runner in ${source} ${problem}.`);
   };
   const text = (value: unknown, field: string): string =>
     typeof value === 'string' && value.trim() !== '' ? value : fail(`needs ${field} to be text`);
@@ -74,8 +77,12 @@ export function defineRunner(id: string, data: unknown): Runner {
   if (!isRecord(data)) return fail('needs to be a mapping');
   fields(data, ['name', 'detect', 'list', 'run', 'serve', 'setup'], '');
 
-  if (!Array.isArray(data.detect) || data.detect.length === 0) fail('needs detect to be a list of rules');
-  const rules = (data.detect as unknown[]).map((rule): Rule => {
+  // A runner without rules is never detected, which suits a custom runner that a workflow names.
+  const detect = data.detect ?? [];
+  if (!Array.isArray(detect) || (data.detect !== undefined && detect.length === 0)) {
+    return fail('needs detect to be a list of rules');
+  }
+  const rules = (detect as unknown[]).map((rule): Rule => {
     if (!isRecord(rule)) return fail('needs each rule of detect to be a mapping');
     const keys = Object.keys(rule).sort().join(' and ');
     if (keys === 'exists') {
@@ -133,15 +140,43 @@ export const RUNNERS: Runner[] = Object.entries(JSON.parse(BORED_CI_RUNNERS) as 
   ([id, data]) => defineRunner(id, data),
 );
 
-export function findRunner(id: string): Runner {
-  const runner = RUNNERS.find((candidate) => candidate.id === id);
-  if (!runner) throw new Error(`bored-ci has no runner named "${id}"; the runners are ${runnerIds()}.`);
+// Where a project keeps custom runners that a workflow names without their directory: see docs/runners/custom.md.
+export const CUSTOM_RUNNERS = '.github/bored-ci/runners';
+
+// The file of the custom runner that a path names, with or without .yml: the first that exists of the path in a
+// directory, in the root of the repository and in the root's directory of custom runners, or else undefined and the
+// files looked for.
+export function findCustomRunner(path: string, cwd: string, root = cwd): { file?: string; candidates: string[] } {
+  const name = /\.ya?ml$/.test(path) ? path : `${path}.yml`;
+  const candidates = [...new Set([resolve(cwd, name), resolve(root, name), resolve(root, CUSTOM_RUNNERS, name)])];
+  const file = candidates.find((candidate) => existsSync(candidate));
+  return { ...(file === undefined ? {} : { file }), candidates };
+}
+
+// Reads the custom runner that a path names. Its id is the name of the file.
+export function customRunner(path: string, cwd: string, root = cwd): Runner {
+  const { file, candidates } = findCustomRunner(path, cwd, root);
+  if (file === undefined) {
+    throw new Error(`There is no runner file ${path}; looked for ${words(candidates, 'and')}.`);
+  }
+  return defineRunner(basename(file).replace(/\.ya?ml$/, ''), readRunner(file), path);
+}
+
+// The runners that come with bored-ci, and a custom runner in place of the one with its id.
+function known(custom?: Runner): Runner[] {
+  if (custom === undefined) return RUNNERS;
+  return [...RUNNERS.filter((runner) => runner.id !== custom.id), custom].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+export function findRunner(id: string, custom?: Runner): Runner {
+  const runner = known(custom).find((candidate) => candidate.id === id);
+  if (!runner) throw new Error(`bored-ci has no runner named "${id}"; the runners are ${runnerIds(custom)}.`);
   return runner;
 }
 
-export function runnerIds(): string {
+export function runnerIds(custom?: Runner): string {
   return words(
-    RUNNERS.map((runner) => runner.id),
+    known(custom).map((runner) => runner.id),
     'and',
   );
 }
@@ -162,13 +197,13 @@ export async function detectRunners(cwd: string): Promise<Detected[]> {
 }
 
 // The command that the list input runs: the input itself, unless it names a strategy, such as files for the test files
-// or tests for the single tests, of the runner that the project in a directory uses, or of the runner named before a
-// colon, as in minitest:tests. A word that is no strategy of any runner is a command.
-export async function listCommand(list: string, cwd: string): Promise<string> {
+// or tests for the single tests, of the custom runner, else of the runner that the project in a directory uses, or of
+// the runner named before a colon, as in minitest:tests. A word that is no strategy of any runner is a command.
+export async function listCommand(list: string, cwd: string, custom?: Runner): Promise<string> {
   const [, id, strategy] = /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)$/.exec(list.trim()) ?? [];
   if (strategy === undefined) return list;
-  if (id === undefined && !RUNNERS.some((runner) => Object.hasOwn(runner.list, strategy))) return list;
-  const runner = id === undefined ? await onlyRunner(strategy, cwd) : findRunner(id);
+  if (id === undefined && !known(custom).some((runner) => Object.hasOwn(runner.list, strategy))) return list;
+  const runner = id === undefined ? (custom ?? (await onlyRunner(strategy, cwd))) : findRunner(id, custom);
   if (Object.hasOwn(runner.list, strategy)) return runner.list[strategy]!;
   throw new Error(
     `bored-ci cannot list the ${strategy} of ${runner.name}; use list: ${words(Object.keys(runner.list), 'or')}, or a command that prints them.`,
@@ -176,8 +211,8 @@ export async function listCommand(list: string, cwd: string): Promise<string> {
 }
 
 // The command that runs a runner's adapter, for a serve input that starts with the id of a runner that has one.
-export function adapterCommand(id: string): string | undefined {
-  return RUNNERS.find((runner) => runner.id === id)?.serve;
+export function adapterCommand(id: string, custom?: Runner): string | undefined {
+  return known(custom).find((runner) => runner.id === id)?.serve;
 }
 
 function words(all: string[], last: string): string {
@@ -196,8 +231,8 @@ async function onlyRunner(strategy: string, cwd: string): Promise<Runner> {
 }
 
 // The command that the run input runs: the input itself, unless it is the id of a runner, which names its run command.
-export function runCommand(run: string): string {
-  return RUNNERS.find((runner) => runner.id === run.trim())?.run ?? run;
+export function runCommand(run: string, custom?: Runner): string {
+  return known(custom).find((runner) => runner.id === run.trim())?.run ?? run;
 }
 
 export interface RecipeOptions {
@@ -206,10 +241,13 @@ export interface RecipeOptions {
   batch: string;
   // Names the runner in the list input, for a project in which the coordinator cannot detect it.
   qualified?: boolean;
+  // The path of the runner's file, for a custom runner, which the runner input of both jobs takes.
+  custom?: string;
 }
 
 // Renders the jobs of a workflow that runs a runner's tests across workers, as in docs/runners.
-export function recipe(runner: Runner, { workers, batch, qualified }: RecipeOptions): string {
+export function recipe(runner: Runner, { workers, batch, qualified, custom }: RecipeOptions): string {
+  const input = custom === undefined ? '' : `          runner: ${custom}\n`;
   const matrix = Array.from({ length: workers }, (_, index) => index + 1).join(', ');
   return `permissions:
   contents: read
@@ -222,7 +260,7 @@ jobs:
       - uses: actions/checkout@v7
 ${runner.coordinator}      - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: ${qualified ? `${runner.id}:` : ''}files
+${input}          list: ${qualified ? `${runner.id}:` : ''}files
 ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
   worker:
     runs-on: ubuntu-latest
@@ -234,7 +272,7 @@ ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
       - uses: actions/checkout@v7
 ${runner.worker}      - uses: dblock/bored-ci/worker@v0
         with:
-          run: ${runner.id}
+${input}          run: ${runner.id}
 `;
 }
 

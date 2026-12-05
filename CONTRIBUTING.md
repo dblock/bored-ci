@@ -29,16 +29,7 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 ## Test Runners
 
-A test runner is a file in [`runners`](runners), named by the id that the `list`, `run` and `serve` inputs and `bored-ci init --runner` take, such as [`runners/minitest.yml`](runners/minitest.yml). Adding one needs no code, only the file, a page in [`docs/runners`](docs/runners) whose first YAML block is the recipe that the file renders, and its id in the descriptions of the `run` and `serve` inputs; tests check all three.
-
-| Field    | Required | Description                                                                                                                                                                                                                             |
-| -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`   | yes      | The name to show.                                                                                                                                                                                                                       |
-| `detect` | yes      | Rules that find the runner in a project's root directory, the first that holds winning: `exists` with files that are all there, `matches` with a regular expression for a file name, or `file` with a regular expression in `mentions`. |
-| `list`   | yes      | Commands that print tasks, by the strategy that names them in `list: <strategy>`: `files` is required, and `tests` lists single tests for an adapter that runs them.                                                                    |
-| `run`    | yes      | The command that runs a batch, which `run: <id>` names.                                                                                                                                                                                 |
-| `serve`  |          | The command that runs the runner's adapter in [`worker/adapters`](worker/adapters), which `serve: <id>` names.                                                                                                                          |
-| `setup`  |          | The steps after checkout that the `coordinator` and the `worker` jobs of the recipe need.                                                                                                                                               |
+A test runner is a file in [`runners`](runners), named by the id that the `list`, `run` and `serve` inputs and `bored-ci init --runner` take, such as [`runners/minitest.yml`](runners/minitest.yml), in the format of [Custom Runners](docs/runners/custom.md#format). Adding one needs no code, only the file, a page in [`docs/runners`](docs/runners) whose first YAML block is the recipe that the file renders, and its id in the descriptions of the `run` and `serve` inputs; tests check all three. An adapter for `serve` is a script in [`worker/adapters`](worker/adapters) with tests in `test/adapters`.
 
 ## Tests
 

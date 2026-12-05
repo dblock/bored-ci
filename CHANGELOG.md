@@ -11,6 +11,7 @@
 - [#48](https://github.com/dblock/bored-ci/pull/48): Let workers exit when the queue is empty, except for one that stands by for tasks that come back, or as many as the coordinator's new `standby` input says, and those with a task that is being retried, so that worker jobs no longer all last as long as the slowest - [@dblock](https://github.com/dblock).
 - [#49](https://github.com/dblock/bored-ci/pull/49): Name the usual commands of a test runner: `list: files` and `list: tests` list the test files and single tests of the project's runner, and `run: rspec`, or another runner, runs a batch, where `run: rspec` and `run: jest` used to run those commands as written; `bored-ci init` writes these names and knows Minitest and Vitest - [@dblock](https://github.com/dblock).
 - [#50](https://github.com/dblock/bored-ci/pull/50): Describe each test runner in a file in `runners`, so that adding one needs no code, and let a runner name any list strategy besides `files` and `tests` - [@dblock](https://github.com/dblock).
+- [#51](https://github.com/dblock/bored-ci/pull/51): Add custom runners: the `runner` input names a file that adds a test runner, or replaces one that comes with bored-ci, looked for in the working directory, the root of the repository and `.github/bored-ci/runners` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

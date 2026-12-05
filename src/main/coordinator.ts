@@ -10,6 +10,7 @@ import { orderByTimings, recordTimings, type Cache } from '../history.js';
 import {
   parseAuth,
   parseBatch,
+  parseCustomRunner,
   parseInteger,
   parseName,
   parseOptionalInteger,
@@ -36,7 +37,8 @@ let published = false;
 
 async function main(name: string): Promise<void> {
   const input = core.getInput('list', { required: true });
-  const list = await listCommand(input, process.cwd());
+  const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
+  const list = await listCommand(input, process.cwd(), custom);
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);

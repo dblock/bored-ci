@@ -1,5 +1,7 @@
 # RSpec
 
+The commands that `list: files` and `run: rspec` name are those of the runner in [`runners/rspec.yml`](../../runners/rspec.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists spec files, and each worker runs a batch of them with `rspec`:
 
 ```yaml

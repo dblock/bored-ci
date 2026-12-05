@@ -1,5 +1,7 @@
 # pytest
 
+The commands that `list: files` and `run: pytest` name are those of the runner in [`runners/pytest.yml`](../../runners/pytest.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists test files, and each worker runs a batch of them with `pytest`:
 
 ```yaml

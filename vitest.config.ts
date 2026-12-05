@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { defineRunners } from './scripts/runners.ts';
+import { defineRunners } from './src/runner-files.ts';
 
 export default defineConfig({
   // The test runners in the runners directory, which src/runners.ts reads as BORED_CI_RUNNERS, as the build defines it.

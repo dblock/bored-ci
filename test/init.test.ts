@@ -1,13 +1,25 @@
 import { execFile } from 'node:child_process';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { init, WORKFLOW } from '../src/cli/init.js';
 import { listTasks } from '../src/commands.js';
+import { parseCustomRunner, parseRunner } from '../src/inputs.js';
 import { parse } from 'yaml';
-import { defineRunner, findRunner, listCommand, recipe, runCommand, RUNNERS, workflow } from '../src/runners.js';
-import { loadRunners } from '../scripts/runners.ts';
+import {
+  defineRunner,
+  findRunner,
+  listCommand,
+  CUSTOM_RUNNERS,
+  customRunner,
+  recipe,
+  runCommand,
+  runnerIds,
+  RUNNERS,
+  workflow,
+} from '../src/runners.js';
+import { loadRunners } from '../src/runner-files.js';
 import { capture, directory } from './helpers/cli.js';
 
 const exec = promisify(execFile);
@@ -37,11 +49,12 @@ const PROJECTS: Record<string, Record<string, string>[]> = {
 };
 
 describe('runners', () => {
-  it('match the recipes in docs/runners', async () => {
+  it('match the recipes in docs/runners, which link to them', async () => {
     for (const runner of RUNNERS) {
       const docs = await readFile(`docs/runners/${runner.id}.md`, 'utf8');
       const yaml = /```yaml\n([\s\S]*?)```/.exec(docs)?.[1];
       expect(recipe(runner, { workers: 3, batch: 'auto' }), runner.id).toBe(yaml);
+      expect(docs, runner.id).toContain(`[\`runners/${runner.id}.yml\`](../../runners/${runner.id}.yml)`);
     }
   });
 
@@ -96,6 +109,7 @@ describe('runners', () => {
     expect(Object.keys(files)).toEqual(RUNNERS.map((runner) => runner.id));
     for (const runner of RUNNERS)
       expect(defineRunner(runner.id, files[runner.id]).list, runner.id).toEqual(runner.list);
+    for (const id of Object.keys(files)) expect(files[id], id).toHaveProperty('detect');
     expect(() => loadRunners('test/fixtures/runners')).toThrow(/^test\/fixtures\/runners\/broken\.yml: /);
   });
 
@@ -138,6 +152,7 @@ describe('runners', () => {
   it('fail on data that is not a runner', () => {
     const valid = { name: 'Mocha', detect: [{ exists: ['.mocharc.yml'] }], list: { files: 'ls' }, run: 'npx mocha' };
     expect(defineRunner('mocha', valid).id).toBe('mocha');
+    expect(defineRunner('mocha', { ...valid, detect: undefined }, 'ci/mocha.yml').id).toBe('mocha');
     for (const [id, data, problem] of [
       ['Mocha', valid, 'needs a name of lowercase letters, digits and dashes'],
       ['mocha', 'npx mocha', 'needs to be a mapping'],
@@ -176,6 +191,122 @@ describe('runners', () => {
   });
 });
 
+describe('custom runners', () => {
+  const MOCHA = `name: Mocha
+list:
+  files: find test -name '*.test.js' | sort
+  suites: ls -d test/*/
+run: npx mocha
+serve: node mocha-serve.mjs
+setup:
+  worker:
+    - run: npm ci
+`;
+
+  // A project with the given files, of which those that end with .yml may be in directories.
+  async function withFiles(files: Record<string, string>): Promise<string> {
+    const cwd = await realpath(await directory());
+    for (const [name, content] of Object.entries(files)) {
+      await mkdir(dirname(join(cwd, name)), { recursive: true });
+      await writeFile(join(cwd, name), content);
+    }
+    return cwd;
+  }
+
+  it('are found in the directory, then in the root, then in the directory of custom runners', async () => {
+    const cwd = await withFiles({
+      'app/ci/mocha.yml': MOCHA.replace('Mocha', 'In the Directory'),
+      'ci/mocha.yml': MOCHA.replace('Mocha', 'In the Root'),
+      'ci/jasmine.yaml': MOCHA.replace('Mocha', 'Jasmine'),
+      [`${CUSTOM_RUNNERS}/mocha.yml`]: MOCHA,
+    });
+    const app = join(cwd, 'app');
+    expect(customRunner('ci/mocha.yml', app, cwd).name).toBe('In the Directory');
+    expect(customRunner('ci/mocha', app, cwd).name).toBe('In the Directory');
+    expect(customRunner('ci/mocha.yml', cwd).name).toBe('In the Root');
+    expect(customRunner('ci/jasmine.yaml', app, cwd)).toMatchObject({ id: 'jasmine', name: 'Jasmine' });
+    expect(customRunner('mocha', app, cwd)).toMatchObject({ id: 'mocha', name: 'Mocha' });
+    expect(customRunner('mocha.yml', cwd).name).toBe('Mocha');
+    expect(customRunner(join(cwd, 'ci/mocha.yml'), app, cwd).name).toBe('In the Root');
+    expect(() => customRunner('ci/karma', app, cwd)).toThrow(
+      `There is no runner file ci/karma; looked for ${join(app, 'ci/karma.yml')}, ${join(cwd, 'ci/karma.yml')} and ${join(cwd, CUSTOM_RUNNERS, 'ci/karma.yml')}.`,
+    );
+    expect(parseCustomRunner(' ', cwd)).toBeUndefined();
+    expect(parseCustomRunner(' mocha ', cwd)?.id).toBe('mocha');
+  });
+
+  it('are named like the ones that come with bored-ci, and are the runner of list strategies', async () => {
+    const cwd = await withFiles({ 'ci/mocha.yml': MOCHA, Gemfile: '', 'spec/a_spec.rb': '' });
+    const mocha = customRunner('ci/mocha.yml', cwd);
+    expect(runnerIds(mocha)).toBe('go, jest, minitest, mocha, pytest, rspec and vitest');
+    expect(await mocha.detect(cwd)).toBeUndefined();
+    expect(await listCommand('files', cwd, mocha)).toBe("find test -name '*.test.js' | sort");
+    expect(await listCommand('suites', cwd, mocha)).toBe('ls -d test/*/');
+    expect(await listCommand('mocha:suites', cwd, mocha)).toBe('ls -d test/*/');
+    expect(await listCommand('rspec:files', cwd, mocha)).toBe(findRunner('rspec').list.files);
+    await expect(listCommand('tests', cwd, mocha)).rejects.toThrow(
+      'bored-ci cannot list the tests of Mocha; use list: files or suites, or a command that prints them.',
+    );
+    expect(await listCommand('files', cwd)).toBe(findRunner('rspec').list.files);
+    expect(await listCommand('suites', cwd)).toBe('suites');
+    expect(runCommand('mocha', mocha)).toBe('npx mocha');
+    expect(parseRunner('mocha', '', mocha)).toEqual({ kind: 'run', command: 'npx mocha' });
+    expect(parseRunner('', 'mocha --bail', mocha)).toEqual({ kind: 'serve', command: 'node mocha-serve.mjs --bail' });
+    expect(parseRunner('rspec', '', mocha)).toEqual({ kind: 'run', command: 'bundle exec rspec' });
+    expect(parseRunner('mocha', '')).toEqual({ kind: 'run', command: 'mocha' });
+  });
+
+  it('replace one that comes with bored-ci', async () => {
+    const cwd = await withFiles({
+      [`${CUSTOM_RUNNERS}/rspec.yml`]: "name: RSpec\nlist:\n  files: find engines -name '*_spec.rb'\nrun: bin/rspec\n",
+    });
+    const rspec = customRunner('rspec', cwd);
+    expect(runnerIds(rspec)).toBe(runnerIds());
+    expect(await listCommand('rspec:files', cwd, rspec)).toBe("find engines -name '*_spec.rb'");
+    expect(runCommand('rspec', rspec)).toBe('bin/rspec');
+    expect(findRunner('rspec', rspec).serve).toBeUndefined();
+    expect(findRunner('rspec').run).toBe('bundle exec rspec');
+  });
+
+  it('are written by init, and read from the workflow by list', async () => {
+    const cwd = await withFiles({ 'ci/mocha.yml': MOCHA, 'test/a.test.js': '', 'test/b.test.js': '' });
+    const { code, out, err } = await capture(['init', '--runner', 'ci/mocha.yml'], cwd);
+    expect({ code, err }).toEqual({ code: 0, err: '' });
+    expect(out).toContain('Using Mocha from ci/mocha.yml.\n');
+    const written = await readFile(join(cwd, WORKFLOW), 'utf8');
+    expect(written).toBe(
+      workflow(customRunner('ci/mocha.yml', cwd), {
+        workers: 3,
+        batch: 'auto',
+        branch: 'main',
+        custom: 'ci/mocha.yml',
+      }),
+    );
+    expect(written).toContain('        with:\n          runner: ci/mocha.yml\n          list: files\n');
+    expect(written).toContain(
+      '      - run: npm ci\n      - uses: dblock/bored-ci/worker@v0\n        with:\n          runner: ci/mocha.yml\n          run: mocha\n',
+    );
+    expect((await capture(['list', '--tasks'], cwd)).out).toBe('test/a.test.js\ntest/b.test.js\n');
+    expect((await capture(['list', '--tasks', '--list', 'suites', '--runner', 'ci/mocha'], cwd)).out).toBe('');
+  });
+
+  it('fail with what is wrong with a file, or that there is none', async () => {
+    const cwd = await withFiles({
+      'ci/mocha.yml': 'name: Mocha\nrun: npx mocha\n',
+      'ci/broken.yml': 'name: [Broken\n',
+    });
+    expect(() => customRunner('ci/mocha.yml', cwd)).toThrow('The runner in ci/mocha.yml needs list.files.');
+    expect(() => customRunner('ci/broken.yml', cwd)).toThrow(`${join(cwd, 'ci/broken.yml')}: `);
+    const listed = await capture(['list', '--list', 'files', '--runner', 'ci/mocha.yml'], cwd);
+    expect(listed.code).toBe(1);
+    expect(listed.err).toContain('The runner in ci/mocha.yml needs list.files.');
+    const written = await capture(['init', '--runner', 'ci/karma.yml'], cwd);
+    expect(written.code).toBe(1);
+    expect(written.err).toContain('There is no runner file ci/karma.yml; looked for ');
+    expect((await capture(['init', '--runner', 'karma'], cwd)).err).toContain('bored-ci has no runner named "karma"');
+  });
+});
+
 describe('init', () => {
   it('detects each runner and writes its workflow', async () => {
     for (const [id, projects] of Object.entries(PROJECTS)) {
@@ -206,7 +337,7 @@ describe('init', () => {
     const { code, err } = await capture(['init'], cwd);
     expect(code).toBe(1);
     expect(err).toBe(
-      `Could not detect a test runner; pass --runner with one of go, jest, minitest, pytest, rspec and vitest.\n\n${init.usage}`,
+      `Could not detect a test runner; pass --runner with one of go, jest, minitest, pytest, rspec and vitest, or with the file of a custom runner.\n\n${init.usage}`,
     );
   });
 

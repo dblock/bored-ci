@@ -32,7 +32,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
     verbose: { type: 'boolean', default: false },
   },
   async run(values, context) {
-    const { name, settings, list, workers, batching } = await resolveSettings(values, context.cwd);
+    const { name, settings, list, custom, workers, batching } = await resolveSettings(values, context.cwd);
     const command = (values.run as string | undefined) ?? settings?.inputs.run;
     if (command === undefined) {
       throw new UsageError(
@@ -75,7 +75,10 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
             pollMs: 200,
             log: () => {},
             run: async (batch) => {
-              const { passed, output } = await captureTasks(runCommand(command), batch, { cwd: context.cwd, env });
+              const { passed, output } = await captureTasks(runCommand(command, custom), batch, {
+                cwd: context.cwd,
+                env,
+              });
               context.out(`[${runner}] ${passed ? 'passed' : 'failed'}: ${batch.join(' ')}\n`);
               if (!passed || values.verbose)
                 context.out(output.endsWith('\n') || output === '' ? output : `${output}\n`);
