@@ -10,6 +10,10 @@ With `retries` above `0`, each task of a failed batch is retried on its own, pos
 
 A worker job fails when any task that it ran finally failed, and lists those tasks. A task that failed on one worker and then passed on another fails neither. The coordinator writes a job summary of every worker with its status and tasks, and of every failed and flaky task.
 
+## Bail
+
+With `bail` above `0`, workers stop taking tasks once that many tasks have failed after their retries. Workers finish the batches they are running, and the coordinator then fails with the number of tasks that did not run. Since the coordinator failed, re-running failed jobs runs every task again.
+
 ## Coordinator Fails to Start
 
 When the coordinator fails before it publishes the queue, such as when the `list` command fails, Docker cannot start the store, or the tunnel cannot open, it publishes its error instead, and every worker fails at once with that error rather than waiting `wait` seconds. A worker that finds no coordinator at all, such as when their `name` inputs differ, fails after `wait` seconds.

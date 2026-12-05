@@ -18,6 +18,7 @@ The settings come from the options, else from the coordinator and worker in the 
 Options:
   --run <command>     The run command (default the worker's run input).
 ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (default the coordinator's, else 0).
+  --bail <n>          How many tasks may fail before workers stop taking tasks (default the coordinator's, else 0 for none).
   --store <store>     The store, such as valkey or valkey:8.1 (default the coordinator's, else valkey).
   --verbose           Print the output of every batch, not only of those that fail.
 `,
@@ -25,6 +26,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
     ...WORKFLOW_OPTIONS,
     run: { type: 'string' },
     retries: { type: 'string' },
+    bail: { type: 'string' },
     store: { type: 'string' },
     verbose: { type: 'boolean', default: false },
   },
@@ -39,6 +41,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
       );
     }
     const retries = integer('retries', (values.retries as string | undefined) ?? settings?.inputs.retries ?? '0', 0);
+    const bail = integer('bail', (values.bail as string | undefined) ?? settings?.inputs.bail ?? '0', 0);
     const store = option(() => parseStore((values.store as string | undefined) ?? settings?.inputs.store ?? 'valkey'));
     const tasks = await listTasks(list, context.cwd);
     if (tasks.length === 0) {
@@ -59,7 +62,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
         return queue;
       };
       const coordinator = await connect();
-      await coordinator.fill(tasks, { batching, retries, workers });
+      await coordinator.fill(tasks, { batching, retries, workers, bail });
       const env = { ...context.env } as NodeJS.ProcessEnv;
       await Promise.all(
         Array.from({ length: workers }, async (_, index) => {
@@ -82,6 +85,10 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
       );
       const summary = await coordinator.summary();
       context.out(renderText(summary, tasks.length));
+      const { total, completed, stopped } = await coordinator.progress();
+      if (stopped !== undefined) {
+        context.out(`Stopped after ${stopped} task(s) failed, so ${total - completed} task(s) did not run.\n`);
+      }
       return Object.values(summary.results).includes('failed') ? 1 : 0;
     } finally {
       process.removeListener('SIGINT', interrupted);

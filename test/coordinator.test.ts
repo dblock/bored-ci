@@ -29,6 +29,28 @@ describe('coordinate', () => {
     expect(lines.at(-1)).toBe('Completed 3 of 3 task(s); 2 of 2 worker(s) finished.');
   });
 
+  it('fails once bail tasks have failed and every worker has finished its batch', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching: fixed(1), retries: 0, bail: 1 });
+    const coordinating = coordinate(q, { workers: 2, timeoutMs: 10_000, signalSeconds: 1, log: () => {} });
+    const results = await Promise.all(
+      [1, 2].map((n) =>
+        work(q, {
+          ...workOptions,
+          info: { job: 'worker', runner: `${n}` },
+          run: async (batch) => batch.filter((task) => task === 'b'),
+        }),
+      ),
+    );
+    expect(results.flatMap((result) => result.failed)).toEqual(['b']);
+    const { total, completed } = await q.progress();
+    expect(completed).toBeLessThan(total);
+    expect(await coordinating).toEqual({
+      ok: false,
+      message: `Stopped after 1 task(s) failed, so ${total - completed} task(s) did not run.`,
+    });
+  });
+
   it('puts a lost worker back on the queue and fails if no worker is left to run its tasks', async () => {
     const q = queue();
     await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });

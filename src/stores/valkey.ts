@@ -65,7 +65,8 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
 }
 
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never
-// lost between taking it and recording it. Retried tasks come first, one at a time. An auto batch takes a share of the
+// lost between taking it and recording it, and nothing once the queue stopped after bail failures. Retried tasks come
+// first, one at a time. An auto batch takes a share of the
 // queue that leaves each worker still running, or expected and not yet finished, about two more batches, so that batches shrink to one task as the queue
 // empties, and no worker is left with a large batch while the others have nothing to do. A time batch takes the same
 // share of the estimated time left when the tasks have estimates, but never less than the overhead of a batch, taking
@@ -75,6 +76,9 @@ const TAKE = `
 local function now()
   local time = redis.call('TIME')
   return string.format('%d', tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000))
+end
+if redis.call('EXISTS', KEYS[10]) == 1 then
+  return {}
 end
 local task = redis.call('LPOP', KEYS[1])
 if task then
@@ -123,7 +127,8 @@ return tasks
 // in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
 // it is ignored. A failed task goes on the retry
 // list while it has retries left, and is complete when it passes or runs out of retries. The tasks that count, and the
-// milliseconds since the worker took them, go on the list of timed batches.
+// milliseconds since the worker took them, go on the list of timed batches. Once bail tasks have finally failed, the
+// queue stops: it empties the queue and the retry list and records how many tasks failed, so that workers take no more.
 const COMPLETE = `
 local retries = tonumber(ARGV[1])
 local count = tonumber(ARGV[3])
@@ -149,6 +154,12 @@ for i = 4 + count, #ARGV do
       else
         redis.call('HSET', KEYS[2], t, 'failed')
         redis.call('INCR', KEYS[5])
+        local failures = redis.call('INCR', KEYS[10])
+        local bail = tonumber(redis.call('HGET', KEYS[9], 'bail') or '0')
+        if bail > 0 and failures >= bail and redis.call('EXISTS', KEYS[12]) == 0 then
+          redis.call('SET', KEYS[12], failures)
+          redis.call('DEL', KEYS[11], KEYS[4])
+        end
       end
     end
   end
@@ -213,10 +224,11 @@ export class ValkeyQueue implements Queue {
     if (tasks.length > 0) multi.rpush(this.key('queue'), ...tasks);
     multi.set(this.key('total'), tasks.length);
     multi.set(this.key('completed'), 0);
-    const { batching, retries, workers } = options;
+    const { batching, retries, workers, bail } = options;
     const size = batching.kind === 'fixed' ? batching.size : batching.max;
     multi.hset(this.key('options'), 'batching', batching.kind, 'batch', size, 'retries', retries);
     if (workers !== undefined) multi.hset(this.key('options'), 'workers', workers);
+    if (bail !== undefined && bail > 0) multi.hset(this.key('options'), 'bail', bail);
     const estimated = timings && estimates(tasks, timings);
     if (timings && estimated) {
       const ms = Object.fromEntries(
@@ -233,17 +245,23 @@ export class ValkeyQueue implements Queue {
   }
 
   async options(): Promise<QueueOptions> {
-    const [kind, size, retries, workers] = await this.client.hmget(
+    const [kind, size, retries, workers, bail] = await this.client.hmget(
       this.key('options'),
       'batching',
       'batch',
       'retries',
       'workers',
+      'bail',
     );
     if (kind === null || size === null || retries === null) throw new Error('The queue has not been filled.');
     const batching: Batching =
       kind === 'fixed' ? { kind: 'fixed', size: Number(size) } : { kind: kind as 'auto' | 'time', max: Number(size) };
-    return { batching, retries: Number(retries), ...(workers === null ? {} : { workers: Number(workers) }) };
+    return {
+      batching,
+      retries: Number(retries),
+      ...(workers === null ? {} : { workers: Number(workers) }),
+      ...(bail === null ? {} : { bail: Number(bail) }),
+    };
   }
 
   // Registers a worker and starts its heartbeat, returning its id.
@@ -265,7 +283,7 @@ export class ValkeyQueue implements Queue {
   async take(id: string, batching: Batching): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
-      9,
+      10,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
@@ -275,6 +293,7 @@ export class ValkeyQueue implements Queue {
       this.key('estimated'),
       this.key('started'),
       this.key('options'),
+      this.key('stopped'),
       batching.kind,
       batching.kind === 'fixed' ? batching.size : batching.max,
       id,
@@ -285,7 +304,7 @@ export class ValkeyQueue implements Queue {
     if (tasks.length === 0) return;
     await this.client.eval(
       COMPLETE,
-      8,
+      12,
       this.key('inflight', id),
       this.key('results'),
       this.key('attempts'),
@@ -294,6 +313,10 @@ export class ValkeyQueue implements Queue {
       this.key('worker', id, 'tasks'),
       this.key('started'),
       this.key('batches'),
+      this.key('options'),
+      this.key('failures'),
+      this.key('queue'),
+      this.key('stopped'),
       retries,
       id,
       failed.length,
@@ -325,19 +348,26 @@ export class ValkeyQueue implements Queue {
   async progress(): Promise<Progress> {
     // Counting done workers before registered ones means that done never exceeds registered for workers that were
     // registered at the time, so a coordinator that waits for done to reach registered never stops before one finishes.
-    const [total, completed, done, registered] = await Promise.all([
+    const [total, completed, done, registered, stopped] = await Promise.all([
       this.client.get(this.key('total')),
       this.client.get(this.key('completed')),
       this.client.scard(this.key('done')),
       this.client.scard(this.key('workers')),
+      this.client.get(this.key('stopped')),
     ]);
-    return { total: Number(total ?? 0), completed: Number(completed ?? 0), done, registered };
+    return {
+      total: Number(total ?? 0),
+      completed: Number(completed ?? 0),
+      done,
+      registered,
+      ...(stopped === null ? {} : { stopped: Number(stopped) }),
+    };
   }
 
-  // Whether every task has a final result.
+  // Whether every task has a final result, or the queue stopped after bail failures.
   async drained(): Promise<boolean> {
-    const { total, completed } = await this.progress();
-    return completed >= total;
+    const { total, completed, stopped } = await this.progress();
+    return completed >= total || stopped !== undefined;
   }
 
   async waitForSignal(seconds: number): Promise<string | undefined> {

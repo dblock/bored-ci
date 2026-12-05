@@ -41,6 +41,29 @@ describe('ValkeyQueue', () => {
     expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1, registered: 1 });
   });
 
+  it('stops handing out tasks once bail tasks have failed after their retries', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(1), retries: 1, bail: 2 });
+    expect(await q.options()).toEqual({ batching: fixed(1), retries: 1, bail: 2 });
+    const first = await q.register(info, 30);
+    const second = await q.register({ job: 'worker', runner: 'runner-2' }, 30);
+    await q.complete(first, await q.take(first, fixed(1)), ['a'], 1);
+    // A task that is retried has not failed yet.
+    expect(await q.take(first, fixed(1))).toEqual(['a']);
+    await q.complete(first, ['a'], ['a'], 1);
+    expect(await q.drained()).toBe(false);
+    expect(await q.take(first, fixed(1))).toEqual(['b']);
+    expect(await q.take(second, fixed(1))).toEqual(['c']);
+    await q.complete(first, ['b'], ['b'], 1);
+    await q.complete(first, await q.take(first, fixed(1)), ['b'], 1);
+    expect(await q.drained()).toBe(true);
+    expect(await q.take(second, fixed(1))).toEqual([]);
+    // A batch that was running when the queue stopped still counts.
+    await q.complete(second, ['c'], [], 1);
+    expect(await q.progress()).toEqual({ total: 5, completed: 3, done: 0, registered: 2, stopped: 2 });
+    expect((await q.summary()).results).toEqual({ a: 'failed', b: 'failed', c: 'passed' });
+  });
+
   it('stores auto batching with its largest batch', async () => {
     const q = queue();
     await q.fill(['a'], { batching: { kind: 'auto', max: 7 }, retries: 2 });

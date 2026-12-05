@@ -24,10 +24,17 @@ export async function coordinate(queue: Queue, options: CoordinateOptions): Prom
     for (const id of await queue.requeueLost()) {
       log(`Worker ${id} stopped sending heartbeats, so its tasks are back on the queue.`);
     }
-    const { total, completed, done, registered } = await queue.progress();
+    const { total, completed, done, registered, stopped } = await queue.progress();
     const expected = workers ?? registered;
     const line = `Completed ${completed} of ${total} task(s); ${done} of ${expected} worker(s) finished.`;
     if (line !== last) log((last = line));
+    // After bail failures, workers finish their batches and take no more, so the tasks left never run.
+    if (stopped !== undefined && done >= expected) {
+      return {
+        ok: false,
+        message: `Stopped after ${stopped} task(s) failed, so ${total - completed} task(s) did not run.`,
+      };
+    }
     if (workers !== undefined && done >= workers) {
       return completed >= total
         ? { ok: true, message: `Completed ${total} task(s) on ${workers} worker(s).` }

@@ -74,6 +74,7 @@ It takes the options of [List](#list), except `--tasks`, and these:
 | ----------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
 | `--run`     | the worker's `run`                       | The run command, which receives the tasks as arguments and in `BORED_CI_TASKS`. |
 | `--retries` | the coordinator's `retries`, else `0`    | How many times to retry a failed task.                                          |
+| `--bail`    | the coordinator's `bail`, else `0`       | Stop after this many tasks fail; `0` runs every task.                           |
 | `--store`   | the coordinator's `store`, else `valkey` | The [store](../README.md#coordinator), such as `valkey:8.1`.                    |
 | `--verbose` |                                          | Print the output of every batch, not only of those that fail.                   |
 
