@@ -10,16 +10,16 @@ A coordinator job lists the tests and puts them in a queue. Worker jobs take a f
 
 ## Results
 
-On a [demo suite](https://github.com/dblock/ci-queue-actions-demo) of 60 tests that take 180 seconds, half of it in one slow file, bored-ci on three workers finished the workflow in 1m31s. One job took 3m18s, and three fixed shards took 2m53s.
+On a [demo suite](https://github.com/dblock/ci-queue-actions-demo) of 60 tests that take 180 seconds, half of it in one slow file, bored-ci on three workers finished the workflow in 1m24s. One job took 3m18s, and three fixed shards took 2m53s.
 
-<img src="assets/demo.svg" alt="Workflow wall time for the demo's 60 tests, one run each: 198s in one job, 173s with parallel_tests-ci on 3 shards, 100s with ci-queue on 3 workers, and 91s with bored-ci on 3 workers." width="640">
+<img src="assets/demo.svg" alt="Workflow wall time for the demo's 60 tests, one run each: 198s in one job, 173s with parallel_tests-ci on 3 shards, 100s with ci-queue on 3 workers, and 84s with bored-ci on 3 workers." width="640">
 
 | Workflow                                                                                                                               | Wall Time |
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | [One job](https://github.com/dblock/ci-queue-actions-demo/actions/runs/47541417653)                                                    | 3m18s     |
 | [parallel_tests-ci](https://github.com/dblock/ci-queue-actions-demo/actions/runs/47541416831), 3 shards                                | 2m53s     |
 | [ci-queue](https://github.com/dblock/ci-queue-actions-demo/actions/runs/47541400827) with an experimental queue for Actions, 3 workers | 1m40s     |
-| [bored-ci](https://github.com/dblock/ci-queue-actions-demo/actions/runs/47549774176), 3 workers                                        | 1m31s     |
+| [bored-ci](https://github.com/dblock/ci-queue-actions-demo/actions/runs/47555074193), 3 workers                                        | 1m24s     |
 
 Each workflow ran once, so a few seconds either way mean nothing. Shards get a fixed list of files before the tests start, so the shard with the slow files runs long while the others idle. A queue hands out work as it runs, and with `list: tests` it hands out single tests, so three workers share the slow file. The [demo](https://github.com/dblock/ci-queue-actions-demo#results) explains the numbers.
 
