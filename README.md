@@ -86,6 +86,16 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 It sets the `tasks` output to the number of tasks it ran.
 
+## Demo
+
+On [Posebook](https://github.com/dblock/posebook)'s 1,253 examples across eight workers, bored-ci finished the whole workflow in a median of 133 seconds, 2.3× faster than [`parallel_tests-ci`](https://github.com/dblock/parallel_tests-ci) (304 seconds) and 3.8× faster than running the specs serially (504 seconds).
+
+<img src="assets/demo.svg" alt="Posebook on eight workers, median of three runs: parallel_tests-ci, slowest worker 85.17s of RSpec and 304s of workflow; bored-ci, 67.84s and 133s" width="480">
+
+- Serial: [1](https://github.com/dblock/posebook/actions/runs/47524923345/attempts/1), [2](https://github.com/dblock/posebook/actions/runs/47524923345/attempts/2), [3](https://github.com/dblock/posebook/actions/runs/47524923345/attempts/3).
+- `parallel_tests-ci`: [1](https://github.com/dblock/posebook/actions/runs/47268189018), [2](https://github.com/dblock/posebook/actions/runs/47036227317), [3](https://github.com/dblock/posebook/actions/runs/46988332045).
+- bored-ci with `batch: time` and `serve: rspec`: [1](https://github.com/dblock/posebook/actions/runs/47458344314/attempts/1), [2](https://github.com/dblock/posebook/actions/runs/47458344314/attempts/2), [3](https://github.com/dblock/posebook/actions/runs/47458344314/attempts/3).
+
 ## Contributing
 
 See [CONTRIBUTING](CONTRIBUTING.md), [DESIGN](DESIGN.md), [RELEASING](RELEASING.md), [SECURITY](SECURITY.md) and the [CHANGELOG](CHANGELOG.md).
