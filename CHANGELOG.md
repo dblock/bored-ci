@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (Next)
+
+- Your contribution here.
+
 ## 0.4.0 (2026/12/05)
 
 - [#67](https://github.com/dblock/bored-ci/pull/67): Test the serve runner, runner file, store and command-line branches that no test reached - [@dblock](https://github.com/dblock).
