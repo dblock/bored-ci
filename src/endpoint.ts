@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
+import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient, type FindOptions } from '@actions/artifact';
 import type { Endpoint } from './client.js';
 import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
@@ -10,20 +10,19 @@ import { message } from './client.js';
 
 const FILE = 'endpoint.json';
 
-// The artifact that carries the endpoint, unique to a run attempt, so that re-running all jobs starts afresh.
-export function artifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
-  return `${name}-endpoint-${attempt}`;
+// Names the artifacts of one kind, each unique to a run attempt, so that re-running all jobs starts afresh.
+function artifactOf(kind: string) {
+  return (name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string => `${name}-${kind}-${attempt}`;
 }
+
+// The artifact that carries the endpoint.
+export const artifactName = artifactOf('endpoint');
 
 // The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
-export function doneArtifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
-  return `${name}-done-${attempt}`;
-}
+export const doneArtifactName = artifactOf('done');
 
 // The artifact that holds the results of a run attempt, which bored-ci status reads.
-export function resultsArtifactName(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
-  return `${name}-results-${attempt}`;
-}
+export const resultsArtifactName = artifactOf('results');
 
 export const RESULTS_FILE = 'results.json';
 
@@ -72,9 +71,33 @@ async function upload(
   file = FILE,
   retentionDays: number | null = 1,
 ): Promise<void> {
+  await inTemporaryDirectory(async (dir) => {
+    await writeFile(join(dir, file), JSON.stringify(content));
+    await artifacts.uploadArtifact(artifact, [join(dir, file)], dir, retentionDays === null ? {} : { retentionDays });
+  });
+}
+
+async function inTemporaryDirectory<T>(action: (dir: string) => Promise<T>): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-  await writeFile(join(dir, file), JSON.stringify(content));
-  await artifacts.uploadArtifact(artifact, [join(dir, file)], dir, retentionDays === null ? {} : { retentionDays });
+  try {
+    return await action(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// Downloads the artifact with an id, as getArtifact finds it, in another run when given one, and returns the text of
+// the JSON file that it holds.
+export async function downloadFile(
+  client: ArtifactClient,
+  id: number,
+  file = FILE,
+  findBy?: FindOptions['findBy'],
+): Promise<string> {
+  return inTemporaryDirectory(async (dir) => {
+    await client.downloadArtifact(id, { path: dir, ...(findBy ? { findBy } : {}) });
+    return readFile(join(dir, file), 'utf8');
+  });
 }
 
 export async function publishEndpoint(
@@ -100,8 +123,8 @@ export async function publishFailure(
 // the queues that workers named, and '' for the one of workers that named none.
 export async function publishDone(
   name: string,
+  queues: string[],
   artifacts: ArtifactClient = new DefaultArtifactClient(),
-  queues: string[] = [''],
 ): Promise<void> {
   await upload(doneArtifactName(name), { done: true, queues }, artifacts);
 }
@@ -115,20 +138,12 @@ export async function publishResults(
   await upload(resultsArtifactName(name), results, artifacts, RESULTS_FILE, null);
 }
 
-// Whether the coordinator has published that it is done. Errors other than a missing artifact count as not done, so
-// that a worker goes on to connect and reports what it finds.
-export async function coordinatorDone(
-  name: string,
-  client: ArtifactClient = new DefaultArtifactClient(),
-): Promise<boolean> {
-  return (await finishedQueues(name, client)) !== undefined;
-}
-
 // Every queue, when a coordinator that is done does not say which queues it finished.
 export const EVERY_QUEUE = 'every';
 
 // The queues that a coordinator that is done finished, with '' for the one of workers that named none, or every queue
-// when it does not say, and undefined when it has not published that it is done.
+// when it does not say, and undefined when it has not published that it is done. Any error in finding that it is done
+// counts as not done, so that a worker goes on to connect and reports what it finds.
 export async function finishedQueues(
   name: string,
   client: ArtifactClient = new DefaultArtifactClient(),
@@ -142,9 +157,7 @@ export async function finishedQueues(
     return undefined;
   }
   try {
-    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-    await client.downloadArtifact(id, { path: dir });
-    const { queues } = JSON.parse(await readFile(join(dir, FILE), 'utf8')) as { queues?: unknown };
+    const { queues } = JSON.parse(await downloadFile(client, id)) as { queues?: unknown };
     return Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE;
   } catch {
     return EVERY_QUEUE;
@@ -173,9 +186,7 @@ export async function discoverEndpoint(
   for (;;) {
     try {
       const { artifact: found } = await client.getArtifact(artifact);
-      const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-      await client.downloadArtifact(found.id, { path: dir });
-      return parseEndpoint(await readFile(join(dir, FILE), 'utf8'));
+      return parseEndpoint(await downloadFile(client, found.id));
     } catch (error) {
       if (error instanceof CoordinatorFailedError) throw error;
       if (!(error instanceof ArtifactNotFoundError)) log(`Could not read ${artifact}: ${message(error)}`);
@@ -218,9 +229,8 @@ export async function previousResults(
     const artifact = resultsArtifactName(key, String(earlier));
     try {
       const { artifact: found } = await client.getArtifact(artifact);
-      const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-      await client.downloadArtifact(found.id, { path: dir });
-      return { attempt: earlier, results: JSON.parse(await readFile(join(dir, RESULTS_FILE), 'utf8')) as Results };
+      const results = JSON.parse(await downloadFile(client, found.id, RESULTS_FILE)) as Results;
+      return { attempt: earlier, results };
     } catch (error) {
       log(`Could not read ${artifact}: ${message(error)}`);
       return undefined;
