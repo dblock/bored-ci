@@ -3,8 +3,8 @@ import { message, sleep } from './client.js';
 
 export interface WorkOptions {
   info: WorkerInfo;
-  // Runs a batch, returning the tasks in it that failed.
-  run: (tasks: string[]) => Promise<string[]>;
+  // Runs a batch in one of the worker's processes, counted from 1, returning the tasks in it that failed.
+  run: (tasks: string[], process: number) => Promise<string[]>;
   heartbeatSeconds: number;
   heartbeatIntervalMs: number;
   pollMs: number;
@@ -19,7 +19,8 @@ export interface WorkResult {
 
 // Registers a worker and runs batches from the queue until it is empty. Tasks that still run elsewhere may be retried or
 // put back from a lost worker, so one worker, or as many as the queue's standby option says, stands by for them until
-// every task has a final result, as does a worker with a task that is being retried, and the others stop.
+// every task has a final result, as does a worker with a task that is being retried, and the others stop. A worker
+// with several processes takes a batch for each, and is done when none of them has more to run.
 export async function work(queue: Queue, options: WorkOptions): Promise<WorkResult> {
   const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, log } = options;
   const { batching, retries } = await queue.options();
@@ -31,23 +32,39 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
       .catch((error: unknown) => log(`Could not send a heartbeat: ${message(error)}`));
   }, heartbeatIntervalMs);
   const ran = new Set<string>();
-  try {
-    for (;;) {
-      const batch = await queue.take(id, batching);
-      if (batch.length > 0) {
-        const failed = await run(batch);
-        await queue.complete(id, batch, failed, retries);
-        batch.forEach((task) => ran.add(task));
-        continue;
+  // Whether a process failed for a reason other than its tasks, after which the others take no more batches.
+  let broken = false;
+  let relieved = false;
+  const batches = async (process: number): Promise<void> => {
+    try {
+      while (!broken) {
+        const batch = await queue.take(id, batching, process);
+        if (batch.length > 0) {
+          const failed = await run(batch, process);
+          await queue.complete(id, batch, failed, retries, process);
+          batch.forEach((task) => ran.add(task));
+          continue;
+        }
+        if (await queue.drained()) break;
+        // Standing by lasts three polls, so that another worker takes over from one that stopped asking.
+        if (!(await queue.standby(id, Math.max(Math.ceil((3 * pollMs) / 1000), 1)))) {
+          if (!relieved)
+            log('The queue is empty and enough workers stand by for tasks that come back, so this worker is done.');
+          relieved = true;
+          break;
+        }
+        await sleep(pollMs);
       }
-      if (await queue.drained()) break;
-      // Standing by lasts three polls, so that another worker takes over from one that stopped asking.
-      if (!(await queue.standby(id, Math.max(Math.ceil((3 * pollMs) / 1000), 1)))) {
-        log('The queue is empty and enough workers stand by for tasks that come back, so this worker is done.');
-        break;
-      }
-      await sleep(pollMs);
+    } catch (error) {
+      broken = true;
+      throw error;
     }
+  };
+  try {
+    const ended = await Promise.allSettled(
+      Array.from({ length: info.processes ?? 1 }, (_, index) => batches(index + 1)),
+    );
+    for (const end of ended) if (end.status === 'rejected') throw end.reason;
   } finally {
     clearInterval(heartbeat);
   }

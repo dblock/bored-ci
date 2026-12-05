@@ -73,13 +73,16 @@ export function renderSummary(
   const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, '', counts, ''];
   if (settings !== undefined) lines.push(`Settings: ${settings}.`, '');
   if (workers.length > 0) {
+    // Only a queue in which a worker ran several processes says how many each ran.
+    const several = workers.some(({ worker }) => worker.processes !== undefined);
     lines.push(
-      '| Worker | Job | Runner | Tasks | Failed | Duration | Status |',
-      '| --- | --- | --- | --- | --- | --- | --- |',
+      `| Worker | Job | Runner |${several ? ' Processes |' : ''} Tasks | Failed | Duration | Status |`,
+      `| --- | --- | --- |${several ? ' --- |' : ''} --- | --- | --- | --- |`,
     );
     for (const { worker, failed, time = '' } of workers) {
+      const processes = several ? ` ${worker.processes ?? 1} |` : '';
       lines.push(
-        `| ${worker.id} | ${worker.job} | ${worker.runner} | ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status} |`,
+        `| ${worker.id} | ${worker.job} | ${worker.runner} |${processes} ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status} |`,
       );
     }
     lines.push('');
@@ -99,8 +102,9 @@ export function renderText(summary: Summary, total: number, timings?: Timings): 
   const { counts, lists, workers } = outline(summary, total);
   const lines = [counts];
   for (const { worker, failed, time } of workers) {
+    const processes = worker.processes === undefined ? '' : ` in ${worker.processes} processes`;
     lines.push(
-      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s), ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}.`,
+      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s)${processes}, ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}.`,
     );
   }
   for (const [title, list] of lists) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));
