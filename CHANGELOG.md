@@ -5,6 +5,7 @@
 - [#67](https://github.com/dblock/bored-ci/pull/67): Test the serve runner, runner file, store and command-line branches that no test reached - [@dblock](https://github.com/dblock).
 - [#69](https://github.com/dblock/bored-ci/pull/69): Fix the `serve` input on Windows runners, where the runner now replies on a local port named in `BORED_CI_REPLIES` instead of file descriptor 3, and the Vitest adapter matches test files by their Windows paths - [@dblock](https://github.com/dblock).
 - [#71](https://github.com/dblock/bored-ci/pull/71): Fix `serve: rspec` running `before(:suite)` and `after(:suite)` hooks for every batch, and `serve: minitest` never running `Minitest.after_run` hooks: they now run once for the worker, and a `serve` command that exits with an error after the last batch fails the worker - [@dblock](https://github.com/dblock).
+- [#70](https://github.com/dblock/bored-ci/pull/70): Run the `Benchmark` workflow only on demand, rather than on every push and pull request - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.3.0 (2026/12/05)
