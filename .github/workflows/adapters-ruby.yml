@@ -15,14 +15,16 @@ concurrency:
 jobs:
   adapter:
     name: ${{ matrix.entry.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.entry.os }}
     strategy:
       fail-fast: false
       matrix:
         entry:
-          - { name: RSpec, test: rspec, ruby: '4.0', bundle: demo }
-          - { name: Minitest 6, test: minitest, ruby: '4.0', bundle: demo }
-          - { name: Minitest 5, test: minitest, ruby: '3.4', bundle: test/bundles/minitest-5 }
+          - { name: RSpec, test: rspec, ruby: '4.0', bundle: demo, os: ubuntu-latest }
+          - { name: Minitest 6, test: minitest, ruby: '4.0', bundle: demo, os: ubuntu-latest }
+          - { name: Minitest 5, test: minitest, ruby: '3.4', bundle: test/bundles/minitest-5, os: ubuntu-latest }
+          - { name: RSpec on Windows, test: rspec, ruby: '4.0', bundle: demo, os: windows-latest }
+          - { name: Minitest 6 on Windows, test: minitest, ruby: '4.0', bundle: demo, os: windows-latest }
     env:
       # The tests of the Ruby adapters run with the gems of this bundle.
       BUNDLE_GEMFILE: ${{ github.workspace }}/${{ matrix.entry.bundle }}/Gemfile

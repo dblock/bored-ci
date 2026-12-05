@@ -9,9 +9,9 @@ const vitest = adapter('vitest.mjs');
 const cwd = resolve('test/fixtures/vitest');
 
 describe('the Vitest adapter', () => {
-  function server(args = '') {
+  function server(args = '', replies?: 'socket') {
     const lines: string[] = [];
-    return { server: new Server(`node '${vitest}' ${args}`, { cwd, log: (line) => lines.push(line) }), lines };
+    return { server: new Server(`node '${vitest}' ${args}`, { cwd, log: (line) => lines.push(line), replies }), lines };
   }
 
   it('runs every batch in one process and replies with the test files that failed', async () => {
@@ -37,6 +37,14 @@ describe('the Vitest adapter', () => {
     const { server: s } = server("--testNamePattern 'passes$'");
     expect(await s.run(['fail.test.mjs', 'nested'])).toEqual([]);
     await s.stop();
+  }, 60_000);
+
+  it('replies on the port that the worker gives it, as on Windows', async () => {
+    const { server: s, lines } = server('', 'socket');
+    expect(await s.run(['pass.test.mjs', 'fail.test.mjs'])).toEqual(['fail.test.mjs']);
+    expect(await s.run(['pass.test.mjs'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {

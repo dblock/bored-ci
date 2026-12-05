@@ -6,7 +6,8 @@
 
 import { createWriteStream } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve, sep } from 'node:path';
+import { connect } from 'node:net';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
@@ -19,7 +20,9 @@ if (process.env.BORED_CI_SERVE !== '1') {
   );
   process.exit(1);
 }
-const replies = createWriteStream(null, { fd: 3 });
+// On Windows, where file descriptor 3 does not reach the adapter, the worker takes the replies on a port instead.
+const [host, port] = (process.env.BORED_CI_REPLIES ?? '').split(':');
+const replies = port ? connect(Number(port), host) : createWriteStream(null, { fd: 3 });
 
 // Vitest comes from the project, as npx vitest would run it.
 const node = createRequire(join(process.cwd(), 'package.json')).resolve('vitest/node');
@@ -29,7 +32,9 @@ const vitest = await createVitest({ ...options, watch: false, run: true });
 await vitest.standalone();
 // The test files of every project, which batches pick from by path.
 const specifications = await vitest.globTestSpecifications();
-const within = (file, task) => file === task || file.startsWith(task + sep);
+// Vitest names modules with forward slashes, on Windows too.
+const normal = (path) => path.replaceAll('\\', '/');
+const within = (file, task) => file === task || file.startsWith(task + '/');
 replies.write('ready\n');
 
 // Batches run one at a time, in the order they arrive.
@@ -40,12 +45,12 @@ lines.on('line', (line) => {
     const tasks = JSON.parse(line);
     let failed = tasks;
     try {
-      const paths = tasks.map((task) => resolve(task));
-      const batch = specifications.filter((spec) => paths.some((path) => within(spec.moduleId, path)));
+      const paths = tasks.map((task) => normal(resolve(task)));
+      const batch = specifications.filter((spec) => paths.some((path) => within(normal(spec.moduleId), path)));
       const { testModules, unhandledErrors } = batch.length
         ? await vitest.runTestSpecifications(batch)
         : { testModules: [], unhandledErrors: [] };
-      const ran = testModules.map((module) => ({ file: module.moduleId, ok: module.state() !== 'failed' }));
+      const ran = testModules.map((module) => ({ file: normal(module.moduleId), ok: module.state() !== 'failed' }));
       // A task fails when any of its test files failed, or when it holds none, such as a file that does not exist.
       failed = tasks.filter((_, i) => {
         const files = ran.filter(({ file }) => within(file, paths[i]));

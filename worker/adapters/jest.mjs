@@ -5,6 +5,7 @@
 
 import { createWriteStream, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -17,7 +18,9 @@ if (process.env.BORED_CI_SERVE !== '1') {
   );
   process.exit(1);
 }
-const replies = createWriteStream(null, { fd: 3 });
+// On Windows, where file descriptor 3 does not reach the adapter, the worker takes the replies on a port instead.
+const [host, port] = (process.env.BORED_CI_REPLIES ?? '').split(':');
+const replies = port ? connect(Number(port), host) : createWriteStream(null, { fd: 3 });
 
 // Jest comes from the project, as npx jest would run it.
 const jest = createRequire(join(process.cwd(), 'package.json'))('jest');

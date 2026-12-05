@@ -15,13 +15,15 @@ concurrency:
 jobs:
   adapter:
     name: ${{ matrix.entry.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.entry.os }}
     strategy:
       fail-fast: false
       matrix:
         entry:
-          - { name: Jest, test: jest }
-          - { name: Vitest, test: vitest }
+          - { name: Jest, test: jest, os: ubuntu-latest }
+          - { name: Vitest, test: vitest, os: ubuntu-latest }
+          - { name: Jest and Serve on Windows, test: jest, os: windows-latest, serve: true }
+          - { name: Vitest on Windows, test: vitest, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,3 +34,7 @@ jobs:
         run: npm ci
       - name: Run Tests
         run: npm run test:adapters -- test/adapters/${{ matrix.entry.test }}.test.ts
+      # The other unit tests need Valkey in a container, which Windows runners do not run.
+      - name: Run the Serve Tests
+        if: matrix.entry.serve
+        run: npx vitest run --project unit test/serve.test.ts

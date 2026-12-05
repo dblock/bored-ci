@@ -11,7 +11,14 @@ require 'json'
 require 'minitest'
 
 begin
-  replies = IO.new(3, 'w')
+  # On Windows, where file descriptor 3 does not reach the adapter, the worker takes the replies on a port instead.
+  address = ENV['BORED_CI_REPLIES'].to_s
+  replies = if address.empty?
+              IO.new(3, 'w')
+            else
+              require 'socket'
+              TCPSocket.new(*address.split(':'))
+            end
 rescue Errno::EBADF, ArgumentError
   # Ruby keeps file descriptor 3 for itself when the worker did not open it.
   abort 'Run this adapter with the serve input of the bored-ci worker, which reads its replies on file descriptor 3.'

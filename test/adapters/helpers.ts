@@ -12,6 +12,9 @@ import { Server } from '../../src/serve.js';
 // else with the demo's gems.
 export const rubyEnv = { ...process.env, BUNDLE_GEMFILE: process.env.BUNDLE_GEMFILE || resolve('demo/Gemfile') };
 
+// The list commands are bash for the coordinator, which runs on Linux; they do not run on Windows.
+export const WINDOWS = process.platform === 'win32';
+
 // Whether Ruby can load a library with those gems; locally the Ruby adapter tests need bundle install in demo, and they
 // skip without it, but not in CI, where a missing gem fails them.
 export function hasGem(library: string): boolean {
@@ -28,12 +31,18 @@ export function adapter(file: string): string {
 }
 
 // A server for a command in a copy of a fixture project, with the lines it logs and how many times the fixture's
-// helper loaded, which it counts in a loads file.
-export async function serveFixture(fixture: string, command: string, env: NodeJS.ProcessEnv) {
+// helper loaded, which it counts in a loads file. The command replies where the worker's platform has it reply, unless
+// told where.
+export async function serveFixture(
+  fixture: string,
+  command: string,
+  env: NodeJS.ProcessEnv,
+  replies?: 'descriptor' | 'socket',
+) {
   const dir = await mkdtemp(join(tmpdir(), `bored-ci-${fixture}-`));
   await cp(resolve('test/fixtures', fixture), dir, { recursive: true });
   const lines: string[] = [];
-  const server = new Server(command, { cwd: dir, env, log: (line) => lines.push(line) });
+  const server = new Server(command, { cwd: dir, env, log: (line) => lines.push(line), replies });
   return { server, lines, loads: async () => Number(await readFile(join(dir, 'loads'), 'utf8')) };
 }
 
@@ -81,16 +90,20 @@ export function describeRunner(id: string, project: RunnerProject): void {
         return dir;
       })());
 
-    it('lists the tasks of a project with every strategy', async () => {
-      expect(Object.keys(project.list).sort()).toEqual(Object.keys(runner.list).sort());
-      for (const [strategy, tasks] of Object.entries(project.list)) {
-        const { stdout } = await promisify(execFile)('bash', ['-eo', 'pipefail', '-c', runner.list[strategy]!], {
-          cwd: await cwd(),
-          env,
-        });
-        expect(stdout.split('\n').filter(Boolean), strategy).toEqual(tasks);
-      }
-    }, 300_000);
+    it.skipIf(WINDOWS)(
+      'lists the tasks of a project with every strategy',
+      async () => {
+        expect(Object.keys(project.list).sort()).toEqual(Object.keys(runner.list).sort());
+        for (const [strategy, tasks] of Object.entries(project.list)) {
+          const { stdout } = await promisify(execFile)('bash', ['-eo', 'pipefail', '-c', runner.list[strategy]!], {
+            cwd: await cwd(),
+            env,
+          });
+          expect(stdout.split('\n').filter(Boolean), strategy).toEqual(tasks);
+        }
+      },
+      300_000,
+    );
 
     it('runs a batch of tasks, and fails when one of them fails', async () => {
       const options = { cwd: await cwd(), env };

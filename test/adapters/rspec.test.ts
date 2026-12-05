@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findRunner } from '../../src/runners.js';
-import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
+import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture, WINDOWS } from './helpers.js';
 
 const rspec = adapter('rspec.rb');
 
 describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', () => {
-  const server = (args = '') => serveFixture('rspec', `bundle exec ruby '${rspec}' ${args}`, env);
+  const server = (args = '', replies?: 'socket') =>
+    serveFixture('rspec', `bundle exec ruby '${rspec}' ${args}`, env, replies);
 
   it('runs every batch in one process and replies with the spec files that failed', async () => {
     const { server: s, lines, loads } = await server();
@@ -46,24 +47,36 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     await s.stop();
   }, 60_000);
 
-  it('lists the examples of a project by id, and fails when a spec file does not load', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-rspec-list-'));
-    await cp(resolve('test/fixtures/rspec'), dir, { recursive: true });
-    const list = (): string =>
-      execFileSync('bash', ['-c', findRunner('rspec').list.tests!], { cwd: dir, env, stdio: 'pipe' }).toString();
-    expect(list).toThrow(/An error occurred while loading .\/spec\/broken_spec.rb/);
-    await rm(join(dir, 'spec/broken_spec.rb'));
-    expect(list().split('\n').filter(Boolean)).toEqual([
-      'spec/fail_spec.rb[1:1]',
-      'spec/fail_spec.rb[1:2]',
-      'spec/nested/tagged_spec.rb[1:1]',
-      'spec/nested/tagged_spec.rb[1:2]',
-      'spec/pass_spec.rb[1:1]',
-    ]);
+  it.skipIf(WINDOWS)(
+    'lists the examples of a project by id, and fails when a spec file does not load',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'bored-ci-rspec-list-'));
+      await cp(resolve('test/fixtures/rspec'), dir, { recursive: true });
+      const list = (): string =>
+        execFileSync('bash', ['-c', findRunner('rspec').list.tests!], { cwd: dir, env, stdio: 'pipe' }).toString();
+      expect(list).toThrow(/An error occurred while loading .\/spec\/broken_spec.rb/);
+      await rm(join(dir, 'spec/broken_spec.rb'));
+      expect(list().split('\n').filter(Boolean)).toEqual([
+        'spec/fail_spec.rb[1:1]',
+        'spec/fail_spec.rb[1:2]',
+        'spec/nested/tagged_spec.rb[1:1]',
+        'spec/nested/tagged_spec.rb[1:2]',
+        'spec/pass_spec.rb[1:1]',
+      ]);
+    },
+    60_000,
+  );
+
+  it('replies on the port that the worker gives it, as on Windows', async () => {
+    const { server: s, lines } = await server('', 'socket');
+    expect(await s.run(['spec/pass_spec.rb', 'spec/fail_spec.rb'])).toEqual(['spec/fail_spec.rb']);
+    expect(await s.run(['spec/pass_spec.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {
-    expect(() => execFileSync('bundle', ['exec', 'ruby', rspec], { env, stdio: 'pipe' })).toThrow(
+    expect(() => execFileSync('bash', ['-c', `bundle exec ruby '${rspec}'`], { env, stdio: 'pipe' })).toThrow(
       /Run this adapter with the serve input of the bored-ci worker/,
     );
   });
