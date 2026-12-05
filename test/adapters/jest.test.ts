@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Server } from '../../src/serve.js';
-import { adapter } from './helpers.js';
+import { adapter, describeRunner } from './helpers.js';
 
 const jest = adapter('jest.mjs');
 // In place, so that the fixture resolves Jest from the repository's node_modules.
@@ -43,4 +43,13 @@ describe('the Jest adapter', () => {
       execFileSync('node', [jest], { cwd, env: { ...process.env, BORED_CI_SERVE: '' }, stdio: 'pipe' }),
     ).toThrow(/Run this adapter with the serve input of the bored-ci worker/);
   });
+});
+
+describeRunner('jest', {
+  available: true,
+  fixture: 'jest',
+  inPlace: true,
+  list: { files: ['broken.test.cjs', 'fail.test.cjs', 'nested/named.test.cjs', 'pass.test.cjs'] },
+  passes: ['pass.test.cjs'],
+  fails: ['fail.test.cjs'],
 });

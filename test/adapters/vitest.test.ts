@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Server } from '../../src/serve.js';
-import { adapter } from './helpers.js';
+import { adapter, describeRunner } from './helpers.js';
 
 const vitest = adapter('vitest.mjs');
 // In place, so that the fixture resolves Vitest from the repository's node_modules.
@@ -44,4 +44,14 @@ describe('the Vitest adapter', () => {
       execFileSync('node', [vitest], { cwd, env: { ...process.env, BORED_CI_SERVE: '' }, stdio: 'pipe' }),
     ).toThrow(/Run this adapter with the serve input of the bored-ci worker/);
   });
+});
+
+describeRunner('vitest', {
+  available: true,
+  fixture: 'vitest',
+  inPlace: true,
+  // vitest run takes each task as a filter, which pass.test.mjs would also match in nested.
+  list: { files: ['broken.test.mjs', 'fail.test.mjs', 'nested/pass.test.mjs', 'pass.test.mjs', 'solo.test.mjs'] },
+  passes: ['solo.test.mjs'],
+  fails: ['fail.test.mjs'],
 });

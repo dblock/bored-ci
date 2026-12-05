@@ -16,6 +16,7 @@
 - [#54](https://github.com/dblock/bored-ci/pull/54): List the single examples of RSpec with `list: tests`, which the RSpec adapter fails one by one, and name the strategy of a runner's recipe with `default` in its file - [@dblock](https://github.com/dblock).
 - [#55](https://github.com/dblock/bored-ci/pull/55): List the single tests of pytest with `list: tests` - [@dblock](https://github.com/dblock).
 - [#53](https://github.com/dblock/bored-ci/pull/53): Add a Cargo runner for Rust, `list: files` and `run: cargo`, whose tasks are single tests - [@dblock](https://github.com/dblock).
+- [#56](https://github.com/dblock/bored-ci/pull/56): Test the list and run commands of every runner with its real test runner in CI, with new `Go Adapters` and `Rust Adapters` workflows, and require those tests of every runner - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)
