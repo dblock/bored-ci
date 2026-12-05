@@ -31,15 +31,15 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 `dblock/bored-ci/worker@v0` runs tasks from the queue.
 
-| Input    | Default     | Description                                                                                                                                                                                          |
-| -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run`    |             | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line, or the name of a test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest`, `go` or `cargo`. |
-| `serve`  |             | Instead of `run`, starts the test runner once and gives it every batch: `rspec`, `minitest`, `jest` or `vitest`, or a bash command that speaks the [serve protocol](../DESIGN.md#serve).             |
-| `runner` |             | The file of a [custom runner](runners/custom.md), as in the coordinator.                                                                                                                             |
-| `name`   | `bored-ci`  | The `name` of the coordinator.                                                                                                                                                                       |
-| `wait`   | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                    |
-| `replay` | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                    |
-| `jobs`   | matrix size | The number of worker jobs. Set it only when the jobs of the matrix are not exactly the workers of the queue.                                                                                         |
+| Input    | Default     | Description                                                                                                                                                                                                                   |
+| -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`    |             | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line, or the name of a test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest`, `go` or `cargo`.                          |
+| `serve`  |             | Instead of `run`, starts the test runner once and gives it every batch: `rspec`, `minitest`, `jest` or `vitest`, or a bash command that speaks the [serve protocol](../DESIGN.md#serve), on Linux, macOS and Windows runners. |
+| `runner` |             | The file of a [custom runner](runners/custom.md), as in the coordinator.                                                                                                                                                      |
+| `name`   | `bored-ci`  | The `name` of the coordinator.                                                                                                                                                                                                |
+| `wait`   | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                                             |
+| `replay` | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                                             |
+| `jobs`   | matrix size | The number of worker jobs. Set it only when the jobs of the matrix are not exactly the workers of the queue.                                                                                                                  |
 
 It sets the `tasks` output to the number of tasks it ran.
 

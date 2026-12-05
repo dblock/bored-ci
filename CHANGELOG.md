@@ -3,6 +3,7 @@
 ## 0.3.1 (Next)
 
 - [#67](https://github.com/dblock/bored-ci/pull/67): Test the serve runner, runner file, store and command-line branches that no test reached - [@dblock](https://github.com/dblock).
+- [#69](https://github.com/dblock/bored-ci/pull/69): Fix the `serve` input on Windows runners, where the runner now replies on a local port named in `BORED_CI_REPLIES` instead of file descriptor 3, and the Vitest adapter matches test files by their Windows paths - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.3.0 (2026/12/05)

@@ -9,9 +9,9 @@ const jest = adapter('jest.mjs');
 const cwd = resolve('test/fixtures/jest');
 
 describe('the Jest adapter', () => {
-  function server(args = '') {
+  function server(args = '', replies?: 'socket') {
     const lines: string[] = [];
-    return { server: new Server(`node '${jest}' ${args}`, { cwd, log: (line) => lines.push(line) }), lines };
+    return { server: new Server(`node '${jest}' ${args}`, { cwd, log: (line) => lines.push(line), replies }), lines };
   }
 
   it('runs every batch in one process and replies with the test files that failed', async () => {
@@ -36,6 +36,14 @@ describe('the Jest adapter', () => {
     const { server: s } = server("--testNamePattern 'passes'");
     expect(await s.run(['fail.test.cjs', 'nested/named.test.cjs'])).toEqual([]);
     await s.stop();
+  }, 60_000);
+
+  it('replies on the port that the worker gives it, as on Windows', async () => {
+    const { server: s, lines } = server('', 'socket');
+    expect(await s.run(['pass.test.cjs', 'fail.test.cjs'])).toEqual(['fail.test.cjs']);
+    expect(await s.run(['pass.test.cjs'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {

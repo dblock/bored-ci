@@ -9,26 +9,35 @@ import { Server } from '../src/serve.js';
 const RUNNER = `
 const fs = require('node:fs');
 const mode = process.env.MODE ?? '';
+// Replies go to file descriptor 3, or to the port in BORED_CI_REPLIES when the worker sets it.
+const [host, port] = (process.env.BORED_CI_REPLIES ?? '').split(':');
+const socket = port && require('node:net').connect(Number(port), host);
+const reply = (text) => (socket ? socket.write(text) : fs.writeSync(3, text));
+const exit = (status) => (socket ? socket.end(() => process.exit(status)) : process.exit(status));
 if (mode === 'early') process.exit(2);
 if (mode === 'never') return setInterval(() => {}, 1000);
 fs.writeFileSync('started', String((Number(fs.existsSync('started') && fs.readFileSync('started', 'utf8')) || 0) + 1));
-fs.writeSync(3, mode === 'wrong' ? 'hello\\n' : 'ready\\n');
+reply(mode === 'wrong' ? 'hello\\n' : 'ready\\n');
 if (mode === 'hang') setInterval(() => {}, 1000);
 const lines = require('node:readline').createInterface({ input: process.stdin });
 lines.on('line', (line) => {
   const tasks = JSON.parse(line);
   if (tasks.includes('crash')) process.exit(3);
-  if (tasks.includes('garbage')) return fs.writeSync(3, 'nope\\n');
-  if (tasks.includes('object')) return fs.writeSync(3, '{"failed":[]}\\n');
-  if (tasks.includes('twice')) return fs.writeSync(3, '[]\\n"late"\\n');
-  if (tasks.includes('quit')) return fs.writeSync(3, '[]\\n') && process.exit(4);
+  if (tasks.includes('garbage')) return reply('nope\\n');
+  if (tasks.includes('object')) return reply('{"failed":[]}\\n');
+  if (tasks.includes('twice')) return reply('[]\\n"late"\\n');
+  if (tasks.includes('quit')) return reply('[]\\n') && exit(4);
   console.log('ran ' + tasks.join(' ') + ' with ' + process.env.BORED_CI_SERVE);
-  fs.writeSync(3, JSON.stringify([...tasks.filter((task) => task.startsWith('fail')), 'unknown']) + '\\n');
+  reply(JSON.stringify([...tasks.filter((task) => task.startsWith('fail')), 'unknown']) + '\\n');
 });
 lines.on('close', () => mode !== 'hang' && process.exit(mode === 'status' ? 5 : 0));
 `;
 
-async function setup(mode = '') {
+// Where the runner replies: Windows does not pass file descriptor 3 on to it, so there only on a port.
+const WINDOWS = process.platform === 'win32';
+const REPLIES = WINDOWS ? (['socket'] as const) : (['descriptor', 'socket'] as const);
+
+async function setup(replies: 'descriptor' | 'socket', mode = '') {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
   await writeFile(join(dir, 'runner.cjs'), RUNNER);
   const lines: string[] = [];
@@ -36,14 +45,15 @@ async function setup(mode = '') {
     cwd: dir,
     env: { ...process.env, MODE: mode },
     log: (line) => lines.push(line),
+    replies,
   });
   const started = async () => Number(await readFile(join(dir, 'started'), 'utf8'));
   return { server, lines, started };
 }
 
-describe('Server', () => {
+describe.each(REPLIES)('Server with replies on a %s', (replies) => {
   it('starts the runner once and returns the failed tasks of each batch', async () => {
-    const { server, lines, started } = await setup();
+    const { server, lines, started } = await setup(replies);
     await server.start();
     await server.start();
     expect(await server.run(['a', 'fail-b', 'c'])).toEqual(['fail-b']);
@@ -55,7 +65,7 @@ describe('Server', () => {
   });
 
   it('fails every task of a batch during which the runner exits, and starts it again for the next', async () => {
-    const { server, lines, started } = await setup();
+    const { server, lines, started } = await setup(replies);
     expect(await server.run(['a', 'crash'])).toEqual(['a', 'crash']);
     expect(await server.run(['fail-b'])).toEqual(['fail-b']);
     expect(await started()).toBe(2);
@@ -66,7 +76,7 @@ describe('Server', () => {
   });
 
   it('fails every task of a batch that gets another reply, and starts the runner again', async () => {
-    const { server, lines, started } = await setup();
+    const { server, lines, started } = await setup(replies);
     expect(await server.run(['garbage', 'b'])).toEqual(['garbage', 'b']);
     expect(await server.run(['object'])).toEqual(['object']);
     expect(await server.run(['c'])).toEqual([]);
@@ -79,7 +89,7 @@ describe('Server', () => {
   });
 
   it('fails the batch after one that got two replies, and starts the runner again', async () => {
-    const { server, lines, started } = await setup();
+    const { server, lines, started } = await setup(replies);
     expect(await server.run(['twice'])).toEqual([]);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(await server.run(['a'])).toEqual(['a']);
@@ -92,7 +102,7 @@ describe('Server', () => {
   });
 
   it('fails every task of a batch that finds the runner gone, and starts it again for the next', async () => {
-    const { server, lines, started } = await setup();
+    const { server, lines, started } = await setup(replies);
     expect(await server.run(['quit'])).toEqual([]);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(await server.run(['a'])).toEqual(['a']);
@@ -107,28 +117,28 @@ describe('Server', () => {
   it('runs the runner with the environment of the worker unless given another', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
     await writeFile(join(dir, 'runner.cjs'), RUNNER);
-    const server = new Server('node runner.cjs', { cwd: dir, log: () => {} });
+    const server = new Server('node runner.cjs', { cwd: dir, log: () => {}, replies });
     expect(await server.run(['a', 'fail-b'])).toEqual(['fail-b']);
     expect(await server.stop()).toBe(0);
   });
 
   it('fails to start a runner that cannot be started at all', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
-    const server = new Server('node runner.cjs', { cwd: join(dir, 'missing'), log: () => {} });
+    const server = new Server('node runner.cjs', { cwd: join(dir, 'missing'), log: () => {}, replies });
     await expect(server.start()).rejects.toThrow('The serve command exited with 127 before it was ready.');
   });
 
   it('fails to start a runner that exits or writes anything but ready first', async () => {
-    await expect((await setup('early')).server.start()).rejects.toThrow(
+    await expect((await setup(replies, 'early')).server.start()).rejects.toThrow(
       'The serve command exited with 2 before it was ready.',
     );
-    await expect((await setup('wrong')).server.start()).rejects.toThrow(
+    await expect((await setup(replies, 'wrong')).server.start()).rejects.toThrow(
       'The serve command wrote "hello" instead of ready.',
     );
   });
 
   it('stops a runner that is not ready yet, so that it does not outlive the worker', async () => {
-    const { server, lines } = await setup('never');
+    const { server, lines } = await setup(replies, 'never');
     const start = server.start();
     start.catch(() => {});
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -139,13 +149,46 @@ describe('Server', () => {
   }, 10_000);
 
   it('returns the exit status of the runner, and stops one that does not exit', async () => {
-    const status = await setup('status');
+    const status = await setup(replies, 'status');
     await status.server.start();
     expect(await status.server.stop()).toBe(5);
-    const hang = await setup('hang');
+    const hang = await setup(replies, 'hang');
     await hang.server.start();
-    expect(await hang.server.stop(200)).toBe(128);
+    // Windows stops the runner with a status of its own rather than with a signal.
+    expect(await hang.server.stop(200)).toBe(WINDOWS ? 1 : 128);
     expect(hang.lines).toEqual(['The serve command did not exit within 0.2s of the last batch, so it was stopped.']);
+  });
+});
+
+describe('Server', () => {
+  it('replies on file descriptor 3 by default, and on a port on Windows', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
+    await writeFile(join(dir, 'runner.cjs'), RUNNER);
+    await writeFile(
+      join(dir, 'replies.cjs'),
+      `require('node:fs').writeFileSync('replies', process.env.BORED_CI_REPLIES ?? '');`,
+    );
+    const server = new Server('node replies.cjs && node runner.cjs', { cwd: dir, log: () => {} });
+    expect(await server.run(['a', 'fail-b'])).toEqual(['fail-b']);
+    expect(await server.stop()).toBe(0);
+    expect(await readFile(join(dir, 'replies'), 'utf8')).toMatch(WINDOWS ? /^127\.0\.0\.1:\d+$/ : /^$/);
+  });
+
+  it('takes the replies of the first connection only, and gives the runner its address', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
+    // A runner that connects, and then finds that nothing else can.
+    await writeFile(
+      join(dir, 'runner.cjs'),
+      `
+const net = require('node:net');
+const [host, port] = process.env.BORED_CI_REPLIES.split(':');
+const socket = net.connect(Number(port), host, () => {
+  net.connect(Number(port), host).on('error', (error) => socket.write(error.code + '\\n'));
+});
+`,
+    );
+    const server = new Server('node runner.cjs', { cwd: dir, log: () => {}, replies: 'socket' });
+    await expect(server.start()).rejects.toThrow('The serve command wrote "ECONNREFUSED" instead of ready.');
   });
 });
 

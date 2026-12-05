@@ -1,17 +1,24 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createServer, type AddressInfo } from 'node:net';
 import { createInterface } from 'node:readline';
-import type { Readable } from 'node:stream';
+import { PassThrough, type Readable } from 'node:stream';
 
 // The serve protocol, between a worker and a runner that it starts once and feeds batches. The runner reads the
 // batches on its standard input, each a JSON array of tasks on one line, and writes its replies on file descriptor 3,
 // one per line, so that its standard output and error stay free for test output: ready once it can take a batch, then
 // for each batch a JSON array of the tasks in it that failed. The worker closes the runner's standard input when there
 // is nothing left to run, and the runner then exits.
+//
+// Windows does not pass file descriptor 3 on to what bash starts, so there the runner replies instead on a connection
+// to a port of this machine, whose address it finds in BORED_CI_REPLIES, such as 127.0.0.1:50123.
 
 export interface ServerOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   log: (line: string) => void;
+  // Where the runner replies: on file descriptor 3, or on a connection to the address in BORED_CI_REPLIES, which is
+  // the default on Windows.
+  replies?: 'descriptor' | 'socket';
 }
 
 // The lines that a stream gives, one at a time, and then undefined once it closes.
@@ -60,12 +67,19 @@ export class Server {
   // Starts the runner, unless it is running, and waits until it is ready to take a batch.
   async start(): Promise<void> {
     if (this.running) return;
+    const socket = (this.options.replies ?? (WINDOWS ? 'socket' : 'descriptor')) === 'socket';
+    const listener = socket ? await listen() : undefined;
     const child = spawn('bash', ['-eo', 'pipefail', '-c', this.command], {
       cwd: this.options.cwd,
-      env: { ...(this.options.env ?? process.env), BORED_CI_SERVE: '1' },
-      stdio: ['pipe', 'inherit', 'inherit', 'pipe'],
-      // In a process group of its own, so that stopping it stops whatever it started.
-      detached: true,
+      env: {
+        ...(this.options.env ?? process.env),
+        BORED_CI_SERVE: '1',
+        ...(listener && { BORED_CI_REPLIES: listener.address }),
+      },
+      stdio: listener ? ['pipe', 'inherit', 'inherit'] : ['pipe', 'inherit', 'inherit', 'pipe'],
+      // In a process group of its own, so that stopping it stops whatever it started; on Windows, where there are
+      // none, stopping it stops the processes under it instead.
+      detached: !WINDOWS,
     });
     // A runner that exits closes its standard input, and writing a batch to it then fails, which its reply reports.
     child.stdin!.on('error', () => {});
@@ -73,7 +87,9 @@ export class Server {
       child.on('error', () => resolve(127));
       child.on('close', (code, signal) => resolve(code ?? (signal ? 128 : 1)));
     });
-    const running = { child, replies: new Lines(child.stdio[3] as Readable), exited };
+    // A runner that exits without connecting has no more to say.
+    if (listener) void exited.then(() => listener.close());
+    const running = { child, replies: new Lines(listener?.replies ?? (child.stdio[3] as Readable)), exited };
     this.starting = running;
     const line = await running.replies.next();
     if (this.starting !== running) throw new Error('The serve command was stopped before it was ready.');
@@ -136,10 +152,44 @@ export class Server {
   }
 }
 
-// Stops a runner and whatever it started, in its process group.
+const WINDOWS = process.platform === 'win32';
+
+// A port of this machine that takes the replies of one runner: its address, what the first connection to it writes,
+// and a way to close it for a runner that never connects.
+async function listen(): Promise<{ address: string; replies: Readable; close: () => void }> {
+  const replies = new PassThrough();
+  const server = createServer((connection) => {
+    // The runner is the first to connect, and nothing else may reply for it.
+    server.close();
+    // A runner that is stopped may reset the connection instead of closing it.
+    connection.on('error', () => {});
+    connection.on('close', () => replies.end());
+    connection.pipe(replies, { end: false });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return {
+    address: `127.0.0.1:${(server.address() as AddressInfo).port}`,
+    replies,
+    close: () => {
+      if (!server.listening) return;
+      server.close();
+      replies.end();
+    },
+  };
+}
+
+// Stops a runner and whatever it started: its process group, or on Windows the processes under it.
 function kill(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (WINDOWS) {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
   try {
-    process.kill(-child.pid!, 'SIGTERM');
+    process.kill(-child.pid, 'SIGTERM');
   } catch {
     // It already exited.
   }

@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
+import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture, WINDOWS } from './helpers.js';
 
 const minitest = adapter('minitest.rb');
 
 describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', () => {
-  const server = (args = '') => serveFixture('minitest', `bundle exec ruby '${minitest}' ${args}`, env);
+  const server = (args = '', replies?: 'socket') =>
+    serveFixture('minitest', `bundle exec ruby '${minitest}' ${args}`, env, replies);
 
   it('runs every batch in one process and replies with the test files that failed', async () => {
     const { server: s, lines, loads } = await server();
@@ -42,14 +43,27 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     await s.stop();
   }, 60_000);
 
-  it('passes its arguments to every batch', async () => {
-    const { server: s } = await server("--name '/passes/'");
-    expect(await s.run(['test/fail_test.rb', 'test/nested'])).toEqual([]);
-    await s.stop();
+  // Bash on Windows turns an argument that starts with a slash, such as this pattern, into a path.
+  it.skipIf(WINDOWS)(
+    'passes its arguments to every batch',
+    async () => {
+      const { server: s } = await server("--name '/passes/'");
+      expect(await s.run(['test/fail_test.rb', 'test/nested'])).toEqual([]);
+      await s.stop();
+    },
+    60_000,
+  );
+
+  it('replies on the port that the worker gives it, as on Windows', async () => {
+    const { server: s, lines } = await server('', 'socket');
+    expect(await s.run(['test/pass_test.rb', 'test/fail_test.rb'])).toEqual(['test/fail_test.rb']);
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(lines).toEqual([]);
   }, 60_000);
 
   it('refuses to run without file descriptor 3', () => {
-    expect(() => execFileSync('bundle', ['exec', 'ruby', minitest], { env, stdio: 'pipe' })).toThrow(
+    expect(() => execFileSync('bash', ['-c', `bundle exec ruby '${minitest}'`], { env, stdio: 'pipe' })).toThrow(
       /Run this adapter with the serve input of the bored-ci worker/,
     );
   });
