@@ -13,8 +13,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A coordinator and three workers run the RSpec specs in demo end to end, through the public tunnels; one of the
-  # workers uses the action at the root of the repository.
+  # One coordinator, found by its id, holds a queue for each group of workers, and each group runs the RSpec specs in
+  # demo end to end, through the public tunnels: two workers on Linux, one on Windows, where bash does not pass file
+  # descriptor 3 on to the serve command, and one that uses the action at the root of the repository.
   coordinator:
     name: Coordinator
     runs-on: ubuntu-latest
@@ -33,6 +34,9 @@ jobs:
       - name: Coordinate
         uses: ./coordinator
         with:
+          id: demo
+          name: Demo
+          queues: 3
           list: cd demo && find spec -name '*_spec.rb' | sort
           batch: 2
           retries: 1
@@ -40,7 +44,7 @@ jobs:
 
   worker:
     name: ${{ matrix.entry.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.entry.os }}
     permissions:
       contents: read
       id-token: write
@@ -49,9 +53,10 @@ jobs:
       fail-fast: false
       matrix:
         entry:
-          - { name: Worker 1, action: worker }
-          - { name: Worker 2, action: worker }
-          - { name: Root Action Worker, action: root }
+          - { name: Linux Worker 1, os: ubuntu-latest, queue: linux, jobs: 2, action: worker }
+          - { name: Linux Worker 2, os: ubuntu-latest, queue: linux, jobs: 2, action: worker }
+          - { name: Windows Worker, os: windows-latest, queue: windows, jobs: 1, action: worker }
+          - { name: Root Action Worker, os: ubuntu-latest, queue: root, jobs: 1, action: root }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -69,9 +74,15 @@ jobs:
         if: matrix.entry.action == 'worker'
         uses: ./worker
         with:
+          coordinator: demo
+          queue: ${{ matrix.entry.queue }}
+          jobs: ${{ matrix.entry.jobs }}
           serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
       - name: Work with the Root Action
         if: matrix.entry.action == 'root'
         uses: ./
         with:
+          coordinator: demo
+          queue: ${{ matrix.entry.queue }}
+          jobs: ${{ matrix.entry.jobs }}
           serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

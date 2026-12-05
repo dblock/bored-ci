@@ -46,16 +46,25 @@ function matrixSize(matrix: unknown): number | undefined {
 
 function find(document: unknown, name: string): Omit<Settings, 'path'> | undefined {
   const jobs = Object.values((document as { jobs?: Record<string, Job> } | null)?.jobs ?? {});
-  const named = (step: Step) => (inputs(step).name ?? 'bored-ci') === name;
+  // A coordinator is found by its id input, or else its name, and its workers by their coordinator input, or else
+  // their name.
+  const id = (step: Step, input: 'id' | 'coordinator') =>
+    (inputs(step)[input] ?? inputs(step).name ?? 'bored-ci') === name;
   const steps = (job: Job) => (Array.isArray(job.steps) ? job.steps : []);
-  const coordinator = jobs.flatMap(steps).find((step) => uses(step, 'coordinator') && named(step));
+  const coordinator = jobs.flatMap(steps).find((step) => uses(step, 'coordinator') && id(step, 'id'));
   if (!coordinator) return undefined;
   const settings: Omit<Settings, 'path'> = { inputs: inputs(coordinator) };
-  const workerJob = jobs.find((job) => steps(job).some((step) => uses(step, 'worker') && named(step)));
-  const worker = workerJob && steps(workerJob).find((step) => uses(step, 'worker') && named(step));
+  const mine = (step: Step) => uses(step, 'worker') && id(step, 'coordinator');
+  const workerJob = jobs.find((job) => steps(job).some(mine));
+  const worker = workerJob && steps(workerJob).find(mine);
   if (worker?.with?.run !== undefined && inputs(worker).run !== undefined) settings.inputs.run = inputs(worker).run!;
   const workers = settings.inputs.workers === undefined ? undefined : Number(settings.inputs.workers);
-  settings.workers = Number.isInteger(workers) ? workers : matrixSize(workerJob?.strategy?.matrix);
+  // A matrix of workers that name their queues holds the workers of every queue, as many for each.
+  const queues = worker?.with?.queue === undefined ? 1 : Number(settings.inputs.queues ?? 1);
+  const jobsInMatrix = matrixSize(workerJob?.strategy?.matrix);
+  const each =
+    jobsInMatrix !== undefined && Number.isInteger(jobsInMatrix / queues) ? jobsInMatrix / queues : undefined;
+  settings.workers = Number.isInteger(workers) ? workers : each;
   delete settings.inputs.workers;
   return settings;
 }
@@ -113,7 +122,7 @@ export const WORKFLOW_HELP = `  --list <command>    The list command (default th
   --workers <n>       The number of worker jobs (default the workflow's, else 3).
   --batch <batch>     The batch input, such as auto:20 or 5 (default the coordinator's, else auto).
   --workflow <path>   The workflow to read (default the one in .github/workflows with the coordinator).
-  --name <name>       The coordinator's name input (default bored-ci).
+  --name <name>       The coordinator's id input, or else its name input (default bored-ci).
 `;
 
 export interface Resolved {

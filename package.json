@@ -1,6 +1,6 @@
 {
   "name": "bored-ci",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Distribute tests across GitHub Actions jobs from a Valkey queue that one job hosts and exposes through a tunnel.",
   "bin": {
     "bored-ci": "cli/dist/index.mjs"

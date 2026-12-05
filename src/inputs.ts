@@ -109,15 +109,21 @@ export function parseAuth(value: string): Auth {
   return trimmed;
 }
 
-// Parses a key prefix, which also names the endpoint artifact, so it is limited to characters valid in both.
-export function parseName(value: string): string {
+// Parses a key prefix, which also names artifacts, so it is limited to characters valid in both: the name input, or
+// another input that names a coordinator or a queue.
+export function parseName(value: string, input = 'name'): string {
   const trimmed = value.trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(trimmed)) {
     throw new Error(
-      `Input name must start with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
+      `Input ${input} must start with a letter or digit and contain only letters, digits, ".", "_" and "-", not "${value}".`,
     );
   }
   return trimmed;
+}
+
+// Parses an input that names a coordinator or a queue when it is set.
+export function parseOptionalName(value: string, input: string): string | undefined {
+  return value.trim() === '' ? undefined : parseName(value, input);
 }
 
 // Reads the runner input of both actions, which names the file of a custom runner, when it is set.

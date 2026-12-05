@@ -5,8 +5,10 @@ import { estimates, type BatchTime, type Timings } from '../timings.js';
 import type {
   Batching,
   Progress,
+  Joined,
   Queue,
   QueueOptions,
+  Registry,
   Summary,
   TaskResult,
   Worker,
@@ -62,6 +64,101 @@ export async function connectValkey(endpoint: Endpoint, name: string, timeoutMs:
     throw error;
   }
   return new ValkeyQueue(client, name);
+}
+
+// Connects to Valkey at an endpoint and waits until it answers, returning the registry of the coordinator with an id.
+export async function connectValkeyRegistry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<Registry> {
+  const client = connect(endpoint);
+  try {
+    await waitForPing(client, timeoutMs);
+  } catch (error) {
+    client.disconnect();
+    throw error;
+  }
+  return new ValkeyRegistry(client, id);
+}
+
+// Adds a queue to those that joined, in one step with the checks that it may: a queue that joined before always may,
+// and a new one may not once the coordinator finished or has as many queues as it expects.
+const JOIN = `
+if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then
+  return {'joined'}
+end
+local reason
+if redis.call('EXISTS', KEYS[2]) == 1 then
+  reason = 'finished'
+else
+  local limit = redis.call('GET', KEYS[3])
+  if limit and redis.call('SCARD', KEYS[1]) >= tonumber(limit) then
+    reason = 'full'
+  end
+end
+if reason then
+  local queues = redis.call('SMEMBERS', KEYS[1])
+  table.insert(queues, 1, reason)
+  return queues
+end
+redis.call('SADD', KEYS[1], ARGV[1])
+return {'joined'}
+`;
+
+// Stops more queues from joining, in one step with the check that no more have than the coordinator knows of.
+const FINISH = `
+if redis.call('SCARD', KEYS[1]) > tonumber(ARGV[1]) then
+  return 0
+end
+redis.call('SET', KEYS[2], 1)
+return 1
+`;
+
+// The registry in Valkey, under a key prefix that no queue has, since names hold no slash.
+export class ValkeyRegistry implements Registry {
+  constructor(
+    private readonly client: Valkey,
+    private readonly id: string,
+  ) {}
+
+  close(): void {
+    this.client.disconnect();
+  }
+
+  private key(part: string): string {
+    return `${this.id}/registry:${part}`;
+  }
+
+  async limit(queues: number): Promise<void> {
+    await this.client.set(this.key('limit'), queues);
+  }
+
+  async join(queue: string): Promise<Joined> {
+    const [reason, ...queues] = (await this.client.eval(
+      JOIN,
+      3,
+      this.key('joined'),
+      this.key('finished'),
+      this.key('limit'),
+      queue,
+    )) as string[];
+    return reason === 'joined'
+      ? { joined: true }
+      : { joined: false, reason: reason as 'full' | 'finished', queues: queues.sort() };
+  }
+
+  async joined(): Promise<string[]> {
+    return (await this.client.smembers(this.key('joined'))).sort();
+  }
+
+  async ready(queue: string): Promise<void> {
+    await this.client.sadd(this.key('ready'), queue);
+  }
+
+  async isReady(queue: string): Promise<boolean> {
+    return (await this.client.sismember(this.key('ready'), queue)) === 1;
+  }
+
+  async finish(queues: number): Promise<boolean> {
+    return (await this.client.eval(FINISH, 2, this.key('joined'), this.key('finished'), queues)) === 1;
+  }
 }
 
 // Takes the next batch for a worker, moving it into the worker's in-flight list in one step, so that a batch is never

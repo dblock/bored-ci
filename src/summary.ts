@@ -40,9 +40,10 @@ function tasksWith(summary: Summary, result: TaskResult): string[] {
     .sort();
 }
 
-// Renders the coordinator's job summary as Markdown, with the timings that it learned, if any.
-export function renderSummary(summary: Summary, total: number, timings?: Timings): string {
-  const lines = [`## bored-ci`, ''];
+// Renders the coordinator's job summary as Markdown, with the timings that it learned, if any, under the name of the
+// queue when the coordinator holds several.
+export function renderSummary(summary: Summary, total: number, timings?: Timings, name?: string): string {
+  const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, ''];
   const failed = tasksWith(summary, 'failed');
   const flaky = tasksWith(summary, 'flaky');
   lines.push(

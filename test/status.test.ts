@@ -131,6 +131,10 @@ describe('status', () => {
     expect(requests[0]!.url).toBe('https://api.github.com/repos/a/b/actions/runs/7');
     const unit = await capture([...args, '--name', 'unit'], await directory(), ENV, commands);
     expect(unit.err).toContain('It has no unit-results-1 artifact: the coordinator did not finish');
+    const queued = await capture([...args, '--queue', 'windows'], await directory(), ENV, commands);
+    expect(queued.err).toContain('It has no bored-ci-windows-results-1 artifact: the coordinator did not finish');
+    const invalid = await capture([...args, '--queue', 'a/b'], await directory(), ENV, commands);
+    expect(invalid.err).toContain('--queue must start with a letter or digit');
   });
 
   it('explains a run without results', async () => {
@@ -140,7 +144,7 @@ describe('status', () => {
       out: '',
       err:
         'Test run 7, attempt 2, completed with failure: https://github.com/o/r/actions/runs/7\n' +
-        'It has no bored-ci-results-2 artifact: the coordinator did not finish, has another name, or predates results.\n',
+        'It has no bored-ci-results-2 artifact: the coordinator did not finish, has another name or queue, or predates results.\n',
     });
     const running = await github({ ...RUN, status: 'in_progress', conclusion: null });
     expect((await capture(['status', '7', '--repo', 'o/r'], await directory(), ENV, running.commands)).err).toBe(

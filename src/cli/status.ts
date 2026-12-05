@@ -7,6 +7,7 @@ import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } fro
 import { message } from '../client.js';
 import { RESULTS_FILE, resultsArtifactName, type Results } from '../endpoint.js';
 import { parseName } from '../inputs.js';
+import { queueKey } from '../queue.js';
 import { renderText } from '../summary.js';
 import { UsageError, type Command, type Context } from './command.js';
 import { git, integer, option } from './options.js';
@@ -139,7 +140,8 @@ the GitHub CLI.
 Options:
   --repo <owner/repo>  The repository (default the one in the URL, else the origin remote's).
   --attempt <n>        The run attempt (default the one in the URL, else the latest).
-  --name <name>        The coordinator's name input (default bored-ci).
+  --name <name>        The coordinator's id input, or else its name input (default bored-ci).
+  --queue <queue>      The queue input of the workers, when they name their queue.
   --json               Print the results as JSON.
 `,
     arguments: 1,
@@ -147,10 +149,17 @@ Options:
       repo: { type: 'string' },
       attempt: { type: 'string' },
       name: { type: 'string', default: 'bored-ci' },
+      queue: { type: 'string' },
       json: { type: 'boolean', default: false },
     },
     async run(values, context, [run]) {
-      const name = option(() => parseName(values.name as string));
+      const name = option(() =>
+        queueKey(
+          parseName(values.name as string),
+          values.queue === undefined ? undefined : parseName(values.queue as string, 'queue'),
+          '-',
+        ),
+      );
       const found = await target(run, values.repo as string | undefined, context.cwd);
       if (values.attempt !== undefined) found.attempt = integer('attempt', values.attempt as string, 1);
       const auth = await token(context);
@@ -169,7 +178,7 @@ Options:
         context.err(
           heading +
             (details.status === 'completed'
-              ? `It has no ${artifact} artifact: the coordinator did not finish, has another name, or predates results.\n`
+              ? `It has no ${artifact} artifact: the coordinator did not finish, has another name or queue, or predates results.\n`
               : `It has no ${artifact} artifact yet; the coordinator publishes it when the workers are done.\n`),
         );
         return 1;

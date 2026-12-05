@@ -1,0 +1,204 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { queueKey, type Queue } from '../src/queue.js';
+import { coordinateQueues } from '../src/queues.js';
+import { connect, connectValkeyRegistry, ValkeyRegistry } from '../src/stores/valkey.js';
+import { work } from '../src/worker.js';
+import { endpoint, fixed, prefix, queue } from './valkey.js';
+
+const registries: ValkeyRegistry[] = [];
+
+function registry(id: string): ValkeyRegistry {
+  const created = new ValkeyRegistry(connect(endpoint), id);
+  registries.push(created);
+  return created;
+}
+
+afterAll(() => registries.forEach((created) => created.close()));
+
+describe('queueKey', () => {
+  it('is the id for workers that name no queue, and the id and the queue otherwise', () => {
+    expect(queueKey('bored-ci', undefined, '/')).toBe('bored-ci');
+    expect(queueKey('bored-ci', 'windows', '/')).toBe('bored-ci/windows');
+    expect(queueKey('bored-ci', 'windows', '-')).toBe('bored-ci-windows');
+  });
+});
+
+describe('ValkeyRegistry', () => {
+  it('lets queues join until the coordinator has as many as it expects', async () => {
+    const r = registry(prefix());
+    await r.limit(2);
+    expect(await r.joined()).toEqual([]);
+    expect(await r.join('windows')).toEqual({ joined: true });
+    expect(await r.join('linux')).toEqual({ joined: true });
+    expect(await r.join('windows')).toEqual({ joined: true });
+    expect(await r.join('macos')).toEqual({ joined: false, reason: 'full', queues: ['linux', 'windows'] });
+    expect(await r.joined()).toEqual(['linux', 'windows']);
+  });
+
+  it('tells workers when the coordinator has filled a queue', async () => {
+    const r = registry(prefix());
+    await r.join('linux');
+    expect(await r.isReady('linux')).toBe(false);
+    await r.ready('linux');
+    expect(await r.isReady('linux')).toBe(true);
+    expect(await r.isReady('windows')).toBe(false);
+  });
+
+  it('finishes unless a queue has joined that the coordinator does not know of', async () => {
+    const r = registry(prefix());
+    await r.join('linux');
+    expect(await r.finish(0)).toBe(false);
+    expect(await r.join('windows')).toEqual({ joined: true });
+    expect(await r.finish(2)).toBe(true);
+    expect(await r.join('macos')).toEqual({ joined: false, reason: 'finished', queues: ['linux', 'windows'] });
+    // A worker of a queue that joined before may still ask for it.
+    expect(await r.join('linux')).toEqual({ joined: true });
+  });
+
+  it('connects once Valkey answers, and fails when it does not', async () => {
+    const connected = await connectValkeyRegistry(endpoint, prefix(), 5_000);
+    expect(await connected.joined()).toEqual([]);
+    connected.close();
+    await expect(connectValkeyRegistry({ host: '127.0.0.1', port: 1 }, 'none', 300)).rejects.toThrow(
+      'Valkey did not answer within 0s',
+    );
+  });
+});
+
+const TASKS = ['a', 'b', 'c'];
+const workOptions = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
+
+// A coordinator with an id, the queue of workers that name none, filled, and what it takes to coordinate its queues.
+async function coordinator(tasks = TASKS) {
+  const id = prefix();
+  const unnamed = queue(id);
+  await unnamed.fill(tasks, { batching: fixed(1), retries: 0 });
+  const lines: string[] = [];
+  const opened: string[] = [];
+  return {
+    id,
+    unnamed,
+    lines,
+    opened,
+    options: {
+      registry: registry(id),
+      unnamed: { queue: unnamed as Queue },
+      open: async (name: string) => {
+        opened.push(name);
+        const named = queue(queueKey(id, name, '/'));
+        await named.fill(tasks, { batching: fixed(1), retries: 0 });
+        return { queue: named as Queue };
+      },
+      tasks: tasks.length,
+      timeoutMs: 10_000,
+      pollMs: 20,
+      signalSeconds: 1,
+      log: (name: string | undefined) => (line: string) => lines.push(name === undefined ? line : `[${name}] ${line}`),
+    },
+  };
+}
+
+// A worker that asks the coordinator for a queue, waits until it is filled, and runs its tasks.
+async function worker(id: string, name: string, failing: string[] = []) {
+  const r = registry(id);
+  expect(await r.join(name)).toEqual({ joined: true });
+  while (!(await r.isReady(name))) await new Promise((resolve) => setTimeout(resolve, 10));
+  return work(queue(queueKey(id, name, '/')), {
+    ...workOptions,
+    info: { job: name, runner: name },
+    run: async (batch) => batch.filter((task) => failing.includes(task)),
+  });
+}
+
+describe('coordinateQueues', () => {
+  it('fills a queue for each name that workers ask for, and waits for as many as it expects', async () => {
+    const { id, options, opened, lines } = await coordinator();
+    await options.registry.limit(2);
+    const coordinating = coordinateQueues({ ...options, expected: 2 });
+    const linux = await worker(id, 'linux', ['b']);
+    // The first queue is done, and the coordinator waits for the other.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const windows = await worker(id, 'windows');
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(opened).toEqual(['linux', 'windows']);
+    expect(linux.tasks.sort()).toEqual(TASKS);
+    expect(linux.failed).toEqual(['b']);
+    expect(windows.tasks.sort()).toEqual(TASKS);
+    expect(held.map(({ name, outcome }) => [name, outcome])).toEqual([
+      ['linux', { ok: true, message: 'Completed 3 task(s) on 1 worker(s).' }],
+      ['windows', { ok: true, message: 'Completed 3 task(s) on 1 worker(s).' }],
+    ]);
+    expect(lines).toContain('[windows] Completed 3 of 3 task(s); 1 of 1 worker(s) finished.');
+    expect(await options.registry.join('macos')).toEqual({
+      joined: false,
+      reason: 'finished',
+      queues: ['linux', 'windows'],
+    });
+  });
+
+  it('finishes when every queue it has heard from is done, without a number to expect', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues(options);
+    await worker(id, 'linux');
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name }) => name)).toEqual(['linux']);
+    // Workers that ask for another queue after that hear that the coordinator finished without it.
+    expect(await options.registry.join('windows')).toEqual({ joined: false, reason: 'finished', queues: ['linux'] });
+  });
+
+  it('coordinates the queue of workers that name none, as a coordinator with one queue does', async () => {
+    const { unnamed, options, opened } = await coordinator();
+    const coordinating = coordinateQueues({ ...options, workers: 1 });
+    const result = await work(unnamed, { ...workOptions, info: { job: 'worker', runner: '1' }, run: async () => [] });
+    expect(result.tasks.sort()).toEqual(TASKS);
+    const { held } = await coordinating;
+    expect(opened).toEqual([]);
+    expect(held).toEqual([
+      { opened: options.unnamed, outcome: { ok: true, message: 'Completed 3 task(s) on 1 worker(s).' } },
+    ]);
+  });
+
+  it('finishes at once without tasks, and fills a queue that asks in the meantime', async () => {
+    const empty = await coordinator([]);
+    const { held } = await coordinateQueues(empty.options);
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([[undefined, true]]);
+    const asked = await coordinator([]);
+    await asked.options.registry.join('linux');
+    expect((await coordinateQueues(asked.options)).held.map(({ name }) => name)).toEqual(['linux']);
+  });
+
+  it('times out when it hears from fewer queues than it expects', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues({ ...options, expected: 2, timeoutMs: 1_500 });
+    await worker(id, 'linux');
+    const { held, missing } = await coordinating;
+    expect(missing).toBe('Timed out having heard from 1 of 2 queue(s).');
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['linux', true]]);
+  });
+
+  it('times out as a coordinator with one queue does when no worker comes', async () => {
+    const { options } = await coordinator();
+    const { held, missing } = await coordinateQueues({ ...options, workers: 2, timeoutMs: 100 });
+    expect(missing).toBeUndefined();
+    expect(held).toEqual([
+      {
+        opened: options.unnamed,
+        outcome: { ok: false, message: 'Timed out with 0 of 2 worker(s) finished and 0 of 3 task(s) completed.' },
+      },
+    ]);
+  });
+
+  it('fails when a queue cannot be filled or coordinated', async () => {
+    const unfilled = await coordinator();
+    await unfilled.options.registry.join('linux');
+    const open = async () => Promise.reject(new Error('The store is full.'));
+    await expect(coordinateQueues({ ...unfilled.options, open })).rejects.toThrow('The store is full.');
+    const broken = await coordinator();
+    await broken.options.registry.join('linux');
+    const progress = async () => Promise.reject(new Error('The store is gone.'));
+    const failing = async () => ({ queue: { ...broken.options.unnamed.queue, requeueLost: progress } as Queue });
+    await expect(coordinateQueues({ ...broken.options, open: failing })).rejects.toThrow('The store is gone.');
+  });
+});
