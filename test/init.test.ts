@@ -58,6 +58,22 @@ describe('runners', () => {
     }
   });
 
+  it('list single tests in their recipes when they can, and then serve when they can', () => {
+    const minitest = recipe(findRunner('minitest'), { workers: 2, batch: 'auto', qualified: true });
+    expect(minitest).toContain('          list: minitest:tests\n');
+    expect(minitest).toContain('          serve: minitest\n');
+    const rspec = recipe(findRunner('rspec'), { workers: 2, batch: 'auto' });
+    expect(rspec).toContain('          list: files\n');
+    expect(rspec).toContain('          run: rspec\n');
+    const list = { files: 'ls', tests: 'cat tests' };
+    const pytest = recipe(defineRunner('pytest', { name: 'pytest', list, run: 'pytest' }), {
+      workers: 2,
+      batch: 'auto',
+    });
+    expect(pytest).toContain('          list: tests\n');
+    expect(pytest).toContain('          run: pytest\n');
+  });
+
   it('name the list commands of the runner that a project uses as files and tests', async () => {
     const cwd = await project({ Gemfile: '', 'test/': '' });
     expect(await listCommand(' files ', cwd)).toBe(findRunner('minitest').list.files);
@@ -73,7 +89,14 @@ describe('runners', () => {
     expect(files).toContain('test/pass_test.rb');
     const tests = await listTasks(await listCommand('minitest:tests', cwd), cwd);
     expect(tests).toEqual(expect.arrayContaining(['test/pass_test.rb:test_passes', 'test/fail_test.rb:test_fails']));
-    expect(tests.every((task) => /^test\/.+_test\.rb:test_\w+$/.test(task))).toBe(true);
+    // A file that declares tests another way, or that has none, is a task whole, so that none of its tests is missed.
+    expect(tests).toEqual([
+      'test/broken_test.rb',
+      'test/fail_test.rb:test_fails',
+      'test/fail_test.rb:test_passes',
+      'test/nested/spec_test.rb',
+      'test/pass_test.rb:test_passes',
+    ]);
   });
 
   it('fail to name a list command without one runner, or for a runner that cannot list single tests', async () => {

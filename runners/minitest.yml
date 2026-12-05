@@ -3,7 +3,10 @@ detect:
   - exists: [Gemfile, test]
 list:
   files: find test -name '*_test.rb' | sort
-  tests: grep -H -o 'def test_[A-Za-z0-9_?!]*' $(find test -name '*_test.rb' | sort) | sed 's/:def /:/'
+  tests: >-
+    for file in $(find test -name '*_test.rb' | sort); do
+    if grep -q -E "^[[:space:]]*(test|it|describe)[ (][\"']" "$file" || ! grep -q 'def test_' "$file"; then echo "$file";
+    else grep -o 'def test_[A-Za-z0-9_?!]*' "$file" | sort -u | sed "s|^def |$file:|"; fi; done
 run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
 serve: bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"
 setup:

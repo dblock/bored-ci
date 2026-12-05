@@ -246,7 +246,10 @@ export interface RecipeOptions {
 }
 
 // Renders the jobs of a workflow that runs a runner's tests across workers, as in docs/runners.
+// It lists single tests when the runner can, which spread over the workers better than files do, and then serves when
+// the runner can, since single tests are what an adapter runs.
 export function recipe(runner: Runner, { workers, batch, qualified, custom }: RecipeOptions): string {
+  const tests = Object.hasOwn(runner.list, 'tests');
   const input = custom === undefined ? '' : `          runner: ${custom}\n`;
   const matrix = Array.from({ length: workers }, (_, index) => index + 1).join(', ');
   return `permissions:
@@ -260,7 +263,7 @@ jobs:
       - uses: actions/checkout@v7
 ${runner.coordinator}      - uses: dblock/bored-ci/coordinator@v0
         with:
-${input}          list: ${qualified ? `${runner.id}:` : ''}files
+${input}          list: ${qualified ? `${runner.id}:` : ''}${tests ? 'tests' : 'files'}
 ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
   worker:
     runs-on: ubuntu-latest
@@ -272,7 +275,7 @@ ${batch === 'auto' ? '' : `          batch: ${batch}\n`}
       - uses: actions/checkout@v7
 ${runner.worker}      - uses: dblock/bored-ci/worker@v0
         with:
-${input}          run: ${runner.id}
+${input}          ${tests && runner.serve !== undefined ? 'serve' : 'run'}: ${runner.id}
 `;
 }
 
