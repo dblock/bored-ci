@@ -89,3 +89,30 @@ export interface Queue {
   summary(): Promise<Summary>;
   close(): void;
 }
+
+// The queue that a worker's queue input names, of the coordinator with an id, in a store and in the names of artifacts
+// and timings. Names hold no slash, so the key of a queue in the store is never that of another coordinator.
+export function queueKey(id: string, queue: string | undefined, separator: '/' | '-'): string {
+  return queue === undefined ? id : `${id}${separator}${queue}`;
+}
+
+// What a worker hears when it joins a coordinator with the name of its queue: that the coordinator holds the queue, or
+// that it does not, with the queues it holds, because it has as many queues as it expects, or has finished.
+export type Joined = { joined: true } | { joined: false; reason: 'full' | 'finished'; queues: string[] };
+
+// The queues that workers ask a coordinator for by name, which it fills as it hears of them. Each kind of store in
+// src/stores implements it.
+export interface Registry {
+  // Limits how many queues may join.
+  limit(queues: number): Promise<void>;
+  // Asks for a queue, which the coordinator then fills.
+  join(queue: string): Promise<Joined>;
+  // The queues that workers have asked for.
+  joined(): Promise<string[]>;
+  // Tells workers that a queue is filled.
+  ready(queue: string): Promise<void>;
+  isReady(queue: string): Promise<boolean>;
+  // Stops more queues from joining, unless more have joined than the given number, returning whether it did.
+  finish(queues: number): Promise<boolean>;
+  close(): void;
+}

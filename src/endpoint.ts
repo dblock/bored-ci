@@ -96,12 +96,14 @@ export async function publishFailure(
   await upload(artifactName(name), { error }, artifacts);
 }
 
-// Tells workers that start later that every task has a final result and the queue is going away.
+// Tells workers that start later that every task has a final result and the coordinator's queues are going away:
+// the queues that workers named, and '' for the one of workers that named none.
 export async function publishDone(
   name: string,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
+  queues: string[] = [''],
 ): Promise<void> {
-  await upload(doneArtifactName(name), { done: true }, artifacts);
+  await upload(doneArtifactName(name), { done: true, queues }, artifacts);
 }
 
 // Publishes the results of the run attempt, kept as long as the repository keeps artifacts, for bored-ci status.
@@ -119,11 +121,33 @@ export async function coordinatorDone(
   name: string,
   client: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<boolean> {
+  return (await finishedQueues(name, client)) !== undefined;
+}
+
+// Every queue, when a coordinator that is done does not say which queues it finished.
+export const EVERY_QUEUE = 'every';
+
+// The queues that a coordinator that is done finished, with '' for the one of workers that named none, or every queue
+// when it does not say, and undefined when it has not published that it is done.
+export async function finishedQueues(
+  name: string,
+  client: ArtifactClient = new DefaultArtifactClient(),
+): Promise<string[] | typeof EVERY_QUEUE | undefined> {
+  let id;
   try {
-    await client.getArtifact(doneArtifactName(name));
-    return true;
+    ({
+      artifact: { id },
+    } = await client.getArtifact(doneArtifactName(name)));
   } catch {
-    return false;
+    return undefined;
+  }
+  try {
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
+    await client.downloadArtifact(id, { path: dir });
+    const { queues } = JSON.parse(await readFile(join(dir, FILE), 'utf8')) as { queues?: unknown };
+    return Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE;
+  } catch {
+    return EVERY_QUEUE;
   }
 }
 
@@ -174,12 +198,14 @@ export interface Previous {
 
 // Finds the results of the latest attempt before this one whose coordinator finished. Re-running only failed jobs
 // does not run that coordinator again, so the workers that failed can replay its failed tasks. Any error counts as no
-// earlier results, so that a worker goes on to wait for a coordinator as before.
+// earlier results, so that a worker goes on to wait for a coordinator as before. The results of a queue that workers
+// name are under the key of that queue.
 export async function previousResults(
   name: string,
   attempt: number,
   log: (line: string) => void,
   client: ArtifactClient = new DefaultArtifactClient(),
+  key = name,
 ): Promise<Previous | undefined> {
   for (let earlier = attempt - 1; earlier >= 1; earlier -= 1) {
     try {
@@ -189,7 +215,7 @@ export async function previousResults(
       log(`Could not read ${doneArtifactName(name, String(earlier))}: ${message(error)}`);
       return undefined;
     }
-    const artifact = resultsArtifactName(name, String(earlier));
+    const artifact = resultsArtifactName(key, String(earlier));
     try {
       const { artifact: found } = await client.getArtifact(artifact);
       const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));

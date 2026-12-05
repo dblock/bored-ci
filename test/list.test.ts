@@ -77,6 +77,43 @@ describe('list', () => {
     expect((await capture(['list', '--workflow', '.github/workflows/b.yml', '--name', 'unit'], cwd)).code).toBe(0);
   });
 
+  it('finds a coordinator by its id, and counts the workers of one of its queues', async () => {
+    const queues = `jobs:
+  coordinator:
+    steps:
+      - uses: dblock/bored-ci/coordinator@v0
+        with:
+          id: suites
+          name: Suites
+          queues: 2
+          list: seq 12
+  worker:
+    strategy:
+      matrix:
+        entry:
+          - { os: linux, worker: 1 }
+          - { os: linux, worker: 2 }
+          - { os: windows, worker: 1 }
+          - { os: windows, worker: 2 }
+    steps:
+      - uses: dblock/bored-ci/worker@v0
+        with:
+          coordinator: suites
+          queue: \${{ matrix.entry.os }}
+          run: echo
+`;
+    const cwd = await project({ 'a.yml': WORKFLOW, 'b.yml': queues });
+    expect((await capture(['list', '--name', 'suites'], cwd)).out).toContain(
+      'from .github/workflows/b.yml.\n2 workers with batch auto (up to 10)',
+    );
+    expect((await capture(['list', '--name', 'Suites'], cwd)).err).toContain('Found no Suites coordinator');
+    // Without a number of queues, the matrix does not say how many workers each has.
+    const unknown = await project({
+      'b.yml': queues.replace('          queues: 2\n', '').replace('worker: 2 }', 'w: 3 }'),
+    });
+    expect((await capture(['list', '--name', 'suites'], unknown)).out).toContain('4 workers with batch');
+  });
+
   it('falls back to 3 workers when the workflow does not say how many', async () => {
     const cwd = await project({
       'ci.yml': `jobs:

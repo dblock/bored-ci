@@ -14,6 +14,7 @@ import {
   parseBatch,
   parseInteger,
   parseName,
+  parseOptionalName,
   parseOptionalInteger,
   parseStandby,
   parseRole,
@@ -192,6 +193,14 @@ describe('parseName', () => {
 
   it.each(['', '-a', 'a b', 'a:b', 'a/b'])('rejects %j', (value) => {
     expect(() => parseName(value)).toThrow('Input name must start with a letter or digit');
+  });
+});
+
+describe('parseOptionalName', () => {
+  it('is undefined without a value, and names its input when the value is invalid', () => {
+    expect(parseOptionalName(' ', 'queue')).toBeUndefined();
+    expect(parseOptionalName(' windows ', 'queue')).toBe('windows');
+    expect(() => parseOptionalName('a/b', 'queue')).toThrow('Input queue must start with a letter or digit');
   });
 });
 
@@ -408,6 +417,9 @@ describe('renderSummary', () => {
   });
 
   it('omits empty sections', () => {
+    expect(renderSummary({ workers: [], results: {} }, 0, undefined, 'Rubies linux')).toMatch(
+      /^## bored-ci: Rubies linux\n/,
+    );
     const markdown = renderSummary({ workers: [], results: {} }, 0);
     expect(markdown).toBe('## bored-ci\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n');
   });

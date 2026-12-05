@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   coordinatorDone,
+  EVERY_QUEUE,
+  finishedQueues,
   CoordinatorFailedError,
   discoverEndpoint,
   pollInterval,
@@ -89,6 +91,26 @@ describe('publishEndpoint and discoverEndpoint', () => {
   });
 });
 
+describe('finishedQueues', () => {
+  it('reads which queues the coordinator finished', async () => {
+    const artifacts = new MemoryArtifacts();
+    expect(await finishedQueues('done', artifacts.client())).toBeUndefined();
+    await publishDone('done', artifacts.client(), ['linux', 'windows']);
+    expect(await finishedQueues('done', artifacts.client())).toEqual(['linux', 'windows']);
+    await publishDone('one', artifacts.client());
+    expect(await finishedQueues('one', artifacts.client())).toEqual(['']);
+  });
+
+  it('counts every queue as finished when the coordinator does not say which', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishDone('done', artifacts.client());
+    artifacts.artifacts.get(doneArtifactName('done'))!.files.set('endpoint.json', '{"done":true}');
+    expect(await finishedQueues('done', artifacts.client())).toBe(EVERY_QUEUE);
+    artifacts.artifacts.get(doneArtifactName('done'))!.files.set('endpoint.json', 'not JSON');
+    expect(await finishedQueues('done', artifacts.client())).toBe(EVERY_QUEUE);
+  });
+});
+
 describe('previousResults', () => {
   const results: Results = { total: 2, workers: [], results: { a: 'passed', b: 'failed' } };
 
@@ -109,6 +131,9 @@ describe('previousResults', () => {
       attempt: 2,
       results,
     });
+    // The results of a queue that workers name are under its key, beside the coordinator's done artifact.
+    await publishResults('queue-linux', { ...results, total: 7 }, artifacts.client());
+    expect((await previousResults('queue', 2, () => {}, artifacts.client(), 'queue-linux'))?.results.total).toBe(7);
     expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toEqual({
       attempt: 1,
       results: { ...results, results: { a: 'failed' } },

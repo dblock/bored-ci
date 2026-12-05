@@ -12,7 +12,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - `src/cli.ts` is the `bored-ci` command, with a module per subcommand in `src/cli`; `runners` holds a file for each test runner, with how to detect it, its list, run and serve commands and the steps that set it up; `src/runner-files.ts` reads them for the build and the tests, which compile them into `src/runners.ts`, which renders the workflow recipes, and reads the custom runner that the `runner` input names. `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time; change both together, as tests compare them. `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
 - `src/queue.ts` is the `Queue` interface; `src/stores` holds the stores that implement it and the container that runs them; `src/tunnels` holds the tunnels.
 - `docs` holds the user documentation: failure handling, a page for each store in `docs/stores` and tunnel in `docs/tunnels`, and examples for test runners in `docs/runners`; add a page with each new store or tunnel.
-- `test` holds the Vitest tests, `bench` the queue benchmark, `test/adapters` the tests of the adapters in `worker/adapters`, `demo` the RSpec specs that the `Demo` and `Windows Demo` workflows run end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
+- `test` holds the Vitest tests, `bench` the queue benchmark, `test/adapters` the tests of the adapters in `worker/adapters`, `demo` the RSpec specs that the `Demo` workflow runs end to end, and `scripts/logo.ts` draws `assets/logo.svg`.
 
 ## Invariants
 

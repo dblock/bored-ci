@@ -33,8 +33,12 @@ inputs:
     description: How long to wait for all workers to finish before failing, in seconds.
     default: '1800'
   name:
-    description: Names the queue, to run more than one coordinator in a workflow; workers must use the same name.
+    description: Names the coordinator, to run more than one in a workflow; its workers use the same name. With the id input, it is only a label in the summary.
     default: bored-ci
+  id:
+    description: The id by which workers find the coordinator, with their coordinator input; the default is the name input.
+  queues:
+    description: The number of queues to wait for, when workers name their queues with the queue input; without it, the coordinator finishes when every queue it has heard from is done.
   store:
     description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1, or with another image, such as valkey=public.ecr.aws/valkey/valkey:9.2-alpine.
     default: valkey

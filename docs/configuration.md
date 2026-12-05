@@ -20,7 +20,9 @@
 | `bail`    | `0`        | Stop after this many tasks fail; `0` runs every task. See [Bail](failures.md#bail).                                                                                                                                                                                                        |
 | `standby` | `0`        | How many idle workers stay to pick up the tasks of a worker that is lost; `0` lets every worker exit when the queue is empty. See [Lost Workers](failures.md#lost-workers).                                                                                                                |
 | `timeout` | `1800`     | How long to wait for the workers to finish, in seconds.                                                                                                                                                                                                                                    |
-| `name`    | `bored-ci` | Names the queue, to run more than one coordinator in a workflow; its workers take the same `name`.                                                                                                                                                                                         |
+| `name`    | `bored-ci` | Names the coordinator, to run more than one in a workflow; its workers take the same `name`. With `id`, it is only a label in the summary.                                                                                                                                                 |
+| `id`      | the `name` | The id by which workers find the coordinator, with their `coordinator` input.                                                                                                                                                                                                              |
+| `queues`  |            | The number of queues to wait for, when workers name their queues. See [Several Queues](#several-queues).                                                                                                                                                                                   |
 | `store`   | `valkey`   | The store that holds the queue, [`valkey`](stores/valkey.md), optionally with an image tag, such as `valkey:8.1`, or another image, such as `valkey=ghcr.io/valkey-io/valkey:9.2`.                                                                                                         |
 | `tunnel`  | `pinggy`   | How workers reach the queue: [`pinggy`](tunnels/pinggy.md) or [`bore`](tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.                                                                                                                                      |
 | `auth`    | `oidc`     | `oidc` admits only jobs of the same run, and needs the `id-token: write` permission; `none` leaves the queue open. See [Security](security.md).                                                                                                                                            |
@@ -31,19 +33,59 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 `dblock/bored-ci/worker@v0` runs tasks from the queue.
 
-| Input    | Default     | Description                                                                                                                                                                                                                   |
-| -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run`    |             | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line, or the name of a test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest`, `go` or `cargo`.                          |
-| `serve`  |             | Instead of `run`, starts the test runner once and gives it every batch: `rspec`, `minitest`, `jest` or `vitest`, or a bash command that speaks the [serve protocol](../DESIGN.md#serve), on Linux, macOS and Windows runners. |
-| `runner` |             | The file of a [custom runner](runners/custom.md), as in the coordinator.                                                                                                                                                      |
-| `name`   | `bored-ci`  | The `name` of the coordinator.                                                                                                                                                                                                |
-| `wait`   | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                                             |
-| `replay` | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                                             |
-| `jobs`   | matrix size | The number of worker jobs. Set it only when the jobs of the matrix are not exactly the workers of the queue.                                                                                                                  |
+| Input         | Default     | Description                                                                                                                                                                                                                   |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run`         |             | A bash command that runs a batch of tasks, given as arguments and in `BORED_CI_TASKS`, one per line, or the name of a test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest`, `go` or `cargo`.                          |
+| `serve`       |             | Instead of `run`, starts the test runner once and gives it every batch: `rspec`, `minitest`, `jest` or `vitest`, or a bash command that speaks the [serve protocol](../DESIGN.md#serve), on Linux, macOS and Windows runners. |
+| `runner`      |             | The file of a [custom runner](runners/custom.md), as in the coordinator.                                                                                                                                                      |
+| `name`        | `bored-ci`  | The `name` of the coordinator.                                                                                                                                                                                                |
+| `coordinator` | the `name`  | The `id` of the coordinator.                                                                                                                                                                                                  |
+| `queue`       |             | The queue to take tasks from, for a group of workers that runs every task. See [Several Queues](#several-queues).                                                                                                             |
+| `wait`        | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                                             |
+| `replay`      | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                                             |
+| `jobs`        | matrix size | The number of worker jobs. Set it only when the jobs of the matrix are not exactly the workers of the queue.                                                                                                                  |
 
 It sets the `tasks` output to the number of tasks it ran.
 
 `list` and `run` also take a bash command, for any test runner: `list` prints one task per line, and `run` gets a batch of tasks as arguments.
+
+## Several Queues
+
+A workflow that runs the same tests in several groups of workers, such as one for each operating system, needs only one coordinator. Each worker names its group in `queue`, and the coordinator fills a queue with every task for each group that asks, in one store behind one tunnel, having listed the tasks once.
+
+```yaml
+jobs:
+  coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dblock/bored-ci/coordinator@v0
+        with:
+          list: files
+          queues: 2
+
+  worker:
+    runs-on: ${{ matrix.entry.os }}
+    strategy:
+      matrix:
+        entry:
+          - { os: ubuntu-latest, worker: 1 }
+          - { os: ubuntu-latest, worker: 2 }
+          - { os: windows-latest, worker: 1 }
+          - { os: windows-latest, worker: 2 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dblock/bored-ci/worker@v0
+        with:
+          queue: ${{ matrix.entry.os }}
+          jobs: 2
+          run: rspec
+```
+
+- `queues` is how many queues the coordinator waits for, so that it does not finish while the runners of one group are still starting. A worker that names one queue too many fails at once, with the queues that the coordinator has.
+- Without `queues`, the coordinator finishes when every queue it has heard from is done. Workers that ask for another queue after that fail, and say to set `queues`, rather than pass without running anything.
+- The other inputs apply to each queue: `workers` is the number of workers of one queue, and so is a worker's `jobs`, which is otherwise the size of the whole matrix. `timeout` is for all of them together.
+- Each queue has its own section in the summary, its own [timings](../DESIGN.md#timings), and its own results, which `bored-ci status` prints with `--queue`.
 
 ## One Action
 

@@ -1,10 +1,11 @@
 import * as core from '@actions/core';
-import { message } from '../client.js';
+import { message, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
 import {
-  coordinatorDone,
   CoordinatorFailedError,
   discoverEndpoint,
+  EVERY_QUEUE,
+  finishedQueues,
   pollInterval,
   previousResults,
 } from '../endpoint.js';
@@ -15,15 +16,19 @@ import {
   parseName,
   parseCustomRunner,
   parseOptionalInteger,
+  parseOptionalName,
   parseRunner,
 } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
+import { queueKey } from '../queue.js';
 import { Server } from '../serve.js';
-import { findStore } from '../stores/index.js';
+import { findStore, type StoreKind } from '../stores/index.js';
 import { replay, work } from '../worker.js';
 
 async function main(): Promise<void> {
-  const name = parseName(core.getInput('name'));
+  // The coordinator's id is the coordinator input, or else the name input, as it is the coordinator's.
+  const id = parseOptionalName(core.getInput('coordinator'), 'coordinator') ?? parseName(core.getInput('name'));
+  const group = parseOptionalName(core.getInput('queue'), 'queue');
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
@@ -40,7 +45,7 @@ async function main(): Promise<void> {
   const ready = server?.start();
   ready?.catch(() => {});
   try {
-    await runQueue(name, waitSeconds, replaySeconds, runner.command, server, ready);
+    await runQueue(id, group, waitSeconds, replaySeconds, runner.command, server, ready);
   } finally {
     const status = await server?.stop();
     // Such as when a hook that the runner runs once, after every batch, failed.
@@ -49,7 +54,8 @@ async function main(): Promise<void> {
 }
 
 async function runQueue(
-  name: string,
+  id: string,
+  group: string | undefined,
   waitSeconds: number,
   replaySeconds: number,
   run: string,
@@ -62,10 +68,11 @@ async function runQueue(
   // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
   // does run, the worker replays the tasks that failed in that coordinator's attempt.
   const attempt = Number(process.env.GITHUB_RUN_ATTEMPT ?? '1');
-  const previous = attempt > 1 ? await previousResults(name, attempt, core.info) : undefined;
+  const previous =
+    attempt > 1 ? await previousResults(id, attempt, core.info, undefined, queueKey(id, group, '-')) : undefined;
   let endpoint;
   try {
-    endpoint = await discoverEndpoint(name, (previous ? replaySeconds : waitSeconds) * 1000, pollInterval, core.info);
+    endpoint = await discoverEndpoint(id, (previous ? replaySeconds : waitSeconds) * 1000, pollInterval, core.info);
   } catch (error) {
     if (!previous || error instanceof CoordinatorFailedError) throw error;
     core.info(
@@ -75,7 +82,14 @@ async function runQueue(
     const result = await replay(previous.results, runBatch);
     return report(result.tasks, result.failed, `This worker replayed ${result.tasks.length} task(s).`);
   }
-  if (await coordinatorDone(name)) return nothingLeft();
+  // Whether the coordinator finished this worker's queue, which leaves nothing to run, or finished without it.
+  const done = async (): Promise<boolean> => {
+    const finished = await finishedQueues(id);
+    if (finished === undefined) return false;
+    if (finished === EVERY_QUEUE || finished.includes(group ?? '')) return true;
+    throw new Error(missed(group));
+  };
+  if (await done()) return nothingLeft();
   const store = findStore(endpoint.store);
   core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
   let passage: Passage | undefined;
@@ -86,11 +100,12 @@ async function runQueue(
       // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
       await passage.check();
     }
-    queue = await store.connect(passage ?? endpoint, name, 60_000);
+    if (group !== undefined) await join(store, passage ?? endpoint, id, group);
+    queue = await store.connect(passage ?? endpoint, queueKey(id, group, '/'), 60_000);
   } catch (error) {
     passage?.close();
     // The coordinator may have finished while this worker was connecting.
-    if (await coordinatorDone(name)) return nothingLeft();
+    if (await done()) return nothingLeft();
     throw error;
   }
   let ran = 0;
@@ -114,11 +129,41 @@ async function runQueue(
     report(result.tasks, result.failed, `Worker ${result.id} ran ${result.tasks.length} task(s).`);
   } catch (error) {
     // A worker that registers just as the coordinator stops has run nothing and loses the queue, which is not a failure.
-    if (ran === 0 && (await coordinatorDone(name))) return nothingLeft();
+    if (ran === 0 && (await done())) return nothingLeft();
     throw error;
   } finally {
     queue.close();
     passage?.close();
+  }
+}
+
+// Why a worker whose queue the coordinator finished without cannot run.
+function missed(group: string | undefined): string {
+  return group === undefined
+    ? 'The coordinator finished the queues that its workers named, and this worker names none; set its queue input.'
+    : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.`;
+}
+
+// Asks the coordinator for the queue that this worker names, and waits until it has filled it.
+async function join(store: StoreKind, endpoint: Endpoint, id: string, group: string): Promise<void> {
+  const registry = await store.registry(endpoint, id, 60_000);
+  try {
+    const answer = await registry.join(group);
+    if (!answer.joined) {
+      throw new Error(
+        answer.reason === 'finished'
+          ? missed(group)
+          : `The coordinator has as many queues as its queues input says, ${answer.queues.join(', ')}, so it has none for ${group}.`,
+      );
+    }
+    const deadline = Date.now() + 120_000;
+    while (!(await registry.isReady(group))) {
+      if (Date.now() >= deadline)
+        throw new Error(`The coordinator did not fill the ${group} queue within 120 seconds.`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  } finally {
+    registry.close();
   }
 }
 

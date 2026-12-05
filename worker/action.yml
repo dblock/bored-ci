@@ -26,8 +26,12 @@ inputs:
     description: How long to wait for a coordinator when re-running only failed jobs before replaying the failed tasks, in seconds.
     default: '60'
   name:
-    description: The name of the coordinator's queue.
+    description: The name of the coordinator.
     default: bored-ci
+  coordinator:
+    description: The id of the coordinator, from its id input; the default is the name input.
+  queue:
+    description: The queue to take tasks from, for a group of workers that runs every task, such as one for each operating system that share a coordinator; without it, the coordinator's one queue.
   jobs:
     description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
     default: ${{ strategy.job-total }}
