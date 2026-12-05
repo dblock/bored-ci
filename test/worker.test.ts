@@ -63,6 +63,29 @@ describe('work', () => {
     expect(result.tasks).toEqual(['a']);
   });
 
+  it('stops when the queue is empty and another worker stands by', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
+    const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
+    await q.take(lost, fixed(1));
+    const standing = work(q, { ...options, info: { job: 'worker', runner: 'standing' }, run: async () => [] });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const lines: string[] = [];
+    const idle = await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'idle' },
+      log: (line) => lines.push(line),
+      run: async () => [],
+    });
+    expect(idle.tasks).toEqual([]);
+    expect(lines).toContain(
+      'The queue is empty and enough workers stand by for tasks that come back, so this worker is done.',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    expect(await q.requeueLost()).toEqual([lost]);
+    expect((await standing).tasks).toEqual(['a']);
+  });
+
   it('sends heartbeats while running a batch', async () => {
     const q = queue();
     await q.fill(['slow'], { batching: fixed(1), retries: 0 });

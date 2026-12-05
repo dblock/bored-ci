@@ -8,6 +8,7 @@
 - [#44](https://github.com/dblock/bored-ci/pull/44): Workers check for the coordinator's queue every second in their first minute, rather than every 5 seconds - [@dblock](https://github.com/dblock).
 - [#46](https://github.com/dblock/bored-ci/pull/46): Add an action at the root of the repository, `dblock/bored-ci`, which is the coordinator with `list` and a worker with `run` or `serve`, so that GitHub Marketplace can list bored-ci - [@dblock](https://github.com/dblock).
 - [#47](https://github.com/dblock/bored-ci/pull/47): Count the jobs of the workers' matrix in `auto` and `time` batches when the coordinator has no `workers` input, so that the first worker to start no longer takes a batch sized for a queue of its own - [@dblock](https://github.com/dblock).
+- [#48](https://github.com/dblock/bored-ci/pull/48): Let workers exit when the queue is empty, except for one that stands by for tasks that come back, or as many as the coordinator's new `standby` input says, and those with a task that is being retried, so that worker jobs no longer all last as long as the slowest - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

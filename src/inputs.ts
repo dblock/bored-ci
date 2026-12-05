@@ -12,6 +12,16 @@ export function parseInteger(name: string, value: string, min: number): number {
   return Number(trimmed);
 }
 
+// Parses the standby input, how many workers stand by when the queue is empty, which is at most the number of workers
+// when that is known.
+export function parseStandby(value: string, workers: number | undefined): number {
+  const standby = parseInteger('standby', value, 0);
+  if (workers !== undefined && standby > workers) {
+    throw new Error(`Input standby must be at most the number of workers, ${workers}, not "${value}".`);
+  }
+  return standby;
+}
+
 // Parses an optional integer input, which is undefined when empty.
 export function parseOptionalInteger(name: string, value: string, min: number): number | undefined {
   return value.trim() === '' ? undefined : parseInteger(name, value, min);

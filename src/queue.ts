@@ -22,6 +22,8 @@ export interface QueueOptions {
   workers?: number;
   // How many tasks may finally fail before workers stop taking tasks; without it, every task runs.
   bail?: number;
+  // How many workers stand by when the queue is empty, for tasks that come back from lost workers; one without it.
+  standby?: number;
 }
 
 export interface WorkerInfo {
@@ -74,6 +76,10 @@ export interface Queue {
   progress(): Promise<Progress>;
   // Whether every task has a final result, or the queue stopped after bail failures.
   drained(): Promise<boolean>;
+  // Whether a worker that found the queue empty waits for tasks to come back: as many workers as the standby option says
+  // stand by, for the given number of seconds unless they ask again, and so does every worker with a task that is being
+  // retried.
+  standby(id: string, seconds: number): Promise<boolean>;
   // Waits up to the given number of seconds for a worker to finish, returning its id, if any.
   waitForSignal(seconds: number): Promise<string | undefined>;
   // Puts the tasks of workers whose heartbeat has expired back on the queue, returning the ids of those workers.
