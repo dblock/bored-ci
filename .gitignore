@@ -6,3 +6,5 @@ cli/dist/
 coverage/
 demo/vendor/
 demo/.bundle/
+__pycache__/
+.pytest_cache/

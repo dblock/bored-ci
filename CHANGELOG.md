@@ -14,6 +14,7 @@
 - [#51](https://github.com/dblock/bored-ci/pull/51): Add custom runners: the `runner` input names a file that adds a test runner, or replaces one that comes with bored-ci, looked for in the working directory, the root of the repository and `.github/bored-ci/runners` - [@dblock](https://github.com/dblock).
 - [#52](https://github.com/dblock/bored-ci/pull/52): List single tests in the recipe of a runner that can, as `bored-ci init` then does for Minitest with `list: tests` and `serve: minitest`, and list a Minitest file whole when it declares tests in a way that `list: tests` cannot read - [@dblock](https://github.com/dblock).
 - [#54](https://github.com/dblock/bored-ci/pull/54): List the single examples of RSpec with `list: tests`, which the RSpec adapter fails one by one, and name the strategy of a runner's recipe with `default` in its file - [@dblock](https://github.com/dblock).
+- [#55](https://github.com/dblock/bored-ci/pull/55): List the single tests of pytest with `list: tests` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

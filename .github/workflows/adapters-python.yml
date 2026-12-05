@@ -1,0 +1,38 @@
+name: Python Adapters
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  adapter:
+    name: ${{ matrix.entry.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { name: pytest, test: pytest, python: '3.x' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.entry.python }}
+      - name: Install pytest
+        run: pip install pytest
+      - name: Install Dependencies
+        run: npm ci
+      - name: Run Tests
+        run: npm run test:adapters -- test/adapters/${{ matrix.entry.test }}.test.ts
