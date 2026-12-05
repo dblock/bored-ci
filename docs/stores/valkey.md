@@ -1,6 +1,6 @@
 # Valkey
 
-[Valkey](https://valkey.io) is the default store, and the only one so far. The coordinator runs the `valkey/valkey:9.2` image with Docker, so it needs a Linux runner with Docker, such as `ubuntu-latest`. It publishes the Valkey port only on the runner's loopback interface, and workers reach it through the tunnel, [Pinggy](../tunnels/pinggy.md) or [bore](../tunnels/bore.md).
+[Valkey](https://valkey.io) is the default store, and the only one so far. The coordinator runs the `valkey/valkey:9.2-alpine` image with Docker, half the download of the Debian one, so it needs a Linux runner with Docker, such as `ubuntu-latest`. It publishes the Valkey port only on the runner's loopback interface, and workers reach it through the tunnel, [Pinggy](../tunnels/pinggy.md) or [bore](../tunnels/bore.md).
 
 ## Configuration
 

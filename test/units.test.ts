@@ -235,7 +235,7 @@ describe('waitForPing', () => {
 
 describe('parseStore', () => {
   it('runs the pinned image of a kind', () => {
-    expect(parseStore(' valkey ')).toEqual({ kind: STORES.valkey, image: 'valkey/valkey:9.2' });
+    expect(parseStore(' valkey ')).toEqual({ kind: STORES.valkey, image: 'valkey/valkey:9.2-alpine' });
   });
 
   it('runs another tag of the image', () => {

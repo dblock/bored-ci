@@ -22,6 +22,7 @@
 - [#59](https://github.com/dblock/bored-ci/pull/59): Start the coordinator's store, tunnel and list of tasks at the same time, so that workers connect sooner - [@dblock](https://github.com/dblock).
 - [#61](https://github.com/dblock/bored-ci/pull/61): Publish the coordinator's results and that it is done at the same time, so that it finishes sooner - [@dblock](https://github.com/dblock).
 - [#62](https://github.com/dblock/bored-ci/pull/62): Default the coordinator's `standby` input to `0`, so that no worker waits for the slowest one; set it to `1` to keep a worker for the tasks of a lost one - [@dblock](https://github.com/dblock).
+- [#63](https://github.com/dblock/bored-ci/pull/63): Run the Alpine image of Valkey, half the download, so that the coordinator's store starts sooner - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

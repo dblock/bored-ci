@@ -13,7 +13,7 @@ export interface StoreKind {
 }
 
 export const STORES: Record<string, StoreKind> = {
-  valkey: { name: 'valkey', image: 'valkey/valkey', tag: '9.2', port: 6379, connect: connectValkey },
+  valkey: { name: 'valkey', image: 'valkey/valkey', tag: '9.2-alpine', port: 6379, connect: connectValkey },
 };
 
 // Finds a kind of store by name, such as the one in the endpoint that the coordinator publishes.
