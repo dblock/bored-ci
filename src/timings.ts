@@ -1,5 +1,5 @@
 // How long tasks take, learned from earlier runs, so that the coordinator can queue the slowest tasks first and size
-// auto batches by time rather than by count.
+// batches by their estimated time.
 
 export interface Timings {
   // The seconds that a batch takes beyond its tasks, such as starting the test runner.

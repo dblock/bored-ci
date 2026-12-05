@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoBatchSize, plan, timedBatchSize } from '../src/plan.js';
+import { autoBatchSize, cappedBatchSize, plan, timedBatchSize } from '../src/plan.js';
 import { AUTO_BATCH_MAX, type Batching } from '../src/queue.js';
 import { fixed, queue } from './valkey.js';
 
@@ -33,6 +33,44 @@ describe('plan', () => {
     expect(timedBatchSize(10, [2, 1, 1, 1], 5, 1, 3)).toBe(2);
     expect(timedBatchSize(2, [1, 1, 1], 30, 1, 0)).toBe(2);
     expect(timedBatchSize(10, [50], 50, 0, 0)).toBe(1);
+  });
+
+  it('stops auto batches at a share of the time left, at most their size by count', () => {
+    expect(cappedBatchSize(10, [90, 40, 5, 5, 5, 5], 150, 3)).toBe(1);
+    expect(cappedBatchSize(10, [5, 5, 5, 5, 5, 5, 5], 35, 1)).toBe(4);
+    expect(cappedBatchSize(2, [1, 1, 1, 1, 1, 1], 6, 1)).toBe(2);
+    expect(cappedBatchSize(10, [0, 0, 0, 0], 0, 1)).toBe(2);
+    expect(cappedBatchSize(10, [50], 50, 0)).toBe(1);
+  });
+
+  it('matches the capped auto batches that workers take from Valkey', async () => {
+    const seconds = [30, 24, 20, 12, 9, 7, 5, 4, 3, 3, 2, 2, 1, 1, 1, 0.5, 0.5, 0.2];
+    for (const { workers, max } of [
+      { workers: 3, max: AUTO_BATCH_MAX },
+      { workers: 2, max: 3 },
+      { workers: 5, max: AUTO_BATCH_MAX },
+    ]) {
+      const batching = auto(max);
+      const tasks = seconds.map((_, index) => `task-${index}`);
+      const ms = seconds.map((value) => value * 1000);
+      const q = queue();
+      await q.fill(
+        tasks,
+        { batching, retries: 0 },
+        { overhead: 2, tasks: Object.fromEntries(tasks.map((t, i) => [t, seconds[i]!])) },
+      );
+      const ids: string[] = [];
+      for (let index = 0; index < workers; index++)
+        ids.push(await q.register({ job: 'worker', runner: `r${index}` }, 60));
+      for (let taken = 0, turn = 0; taken < tasks.length; turn++) {
+        const front = ms.slice(taken);
+        const remaining = front.reduce((total, value) => total + value, 0);
+        const size = cappedBatchSize(max, front, remaining, workers);
+        const batch = await q.take(ids[turn % workers]!, batching);
+        expect(batch, `${workers} workers, ${taken} taken`).toEqual(tasks.slice(taken, taken + size));
+        taken += size;
+      }
+    }
   });
 
   it('matches the timed batches that workers take from Valkey', async () => {
