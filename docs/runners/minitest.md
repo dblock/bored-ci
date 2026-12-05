@@ -51,6 +51,7 @@ A task is one test, such as `test/user_test.rb:test_name`, so workers share the 
 - Tasks are single tests, test files, or directories of `_test.rb` files.
 - Only the tests that failed fail, not the whole batch. A test file that does not load fails, and an error outside tests fails the batch.
 - `serve: minitest --seed 1` passes its arguments, such as `--seed`, `--name` or `--exclude`, to every batch.
+- `serve: minitest` loads Minitest plugins as Minitest does: Minitest 5 loads every plugin it finds, and Minitest 6 only those that the project loads, with `Minitest.load` or `Minitest.load_plugins`, usually in its `test_helper`.
 - `serve: minitest` runs `bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`, with `test` and `lib` on the load path. To run it in a subdirectory, write the command out, as in `serve: cd app && bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"`.
 
 Batches share one process, so what a test leaves behind, such as globals and constants, carries over to the next batch, and `Minitest.after_run` hooks run once, when the worker is done, where one that fails fails the worker. Rails projects need the setup of `rails test`, such as fixtures and the test database, loaded by their `test_helper`, as it usually is.

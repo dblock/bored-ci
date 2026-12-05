@@ -36,6 +36,14 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     expect(await failing.server.stop()).toBe(1);
   }, 60_000);
 
+  // Minitest 6 loads no plugin that the project does not ask for, and its sprint plugin adds to the load path.
+  it('loads only the plugins that Minitest loads', async () => {
+    const { server: s, dir } = await server();
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+    expect(readFileSync(join(dir, 'plugins'), 'utf8').split(' ')).not.toContain('sprint');
+  }, 60_000);
+
   it('runs single tests of a file and replies with those that failed', async () => {
     const { server: s, loads } = await server();
     expect(await s.run(['test/fail_test.rb:test_passes', 'test/pass_test.rb:test_passes'])).toEqual([]);
