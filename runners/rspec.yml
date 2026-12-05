@@ -1,0 +1,12 @@
+name: RSpec
+detect:
+  - exists: [Gemfile, spec]
+list:
+  files: find spec -name '*_spec.rb' | sort
+run: bundle exec rspec
+serve: bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
+setup:
+  worker:
+    - uses: ruby/setup-ruby@v1
+      with:
+        bundler-cache: true

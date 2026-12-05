@@ -1,4 +1,4 @@
-import { runCommand as namedRunCommand } from './runners.js';
+import { adapterCommand, runCommand as namedRunCommand } from './runners.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
@@ -64,18 +64,10 @@ export function parseTimings(value: string): string | undefined {
 
 export type Runner = { kind: 'run' | 'serve'; command: string };
 
-// The adapters that come with the worker, in the BORED_CI_ADAPTERS directory, and the commands that run them.
-export const ADAPTERS: Record<string, string> = {
-  rspec: 'bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"',
-  minitest: 'bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"',
-  jest: 'node "$BORED_CI_ADAPTERS/jest.mjs"',
-  vitest: 'node "$BORED_CI_ADAPTERS/vitest.mjs"',
-};
-
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
 // serve starts one once that speaks the serve protocol. A run input that is the id of a test runner runs its usual
-// command. A serve input that names an adapter, with or without arguments
-// for it, runs that adapter.
+// command. A serve input that names a test runner with an adapter, with or
+// without arguments for it, runs that adapter.
 export function parseRunner(run: string, serve: string): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
@@ -83,7 +75,7 @@ export function parseRunner(run: string, serve: string): Runner {
   }
   if (runCommand !== '') return { kind: 'run', command: namedRunCommand(runCommand) };
   const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
-  const adapter = Object.hasOwn(ADAPTERS, name) ? ADAPTERS[name] : undefined;
+  const adapter = adapterCommand(name);
   return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };
 }
 

@@ -27,6 +27,19 @@ npm run build
 
 TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
+## Test Runners
+
+A test runner is a file in [`runners`](runners), named by the id that the `list`, `run` and `serve` inputs and `bored-ci init --runner` take, such as [`runners/minitest.yml`](runners/minitest.yml). Adding one needs no code, only the file, a page in [`docs/runners`](docs/runners) whose first YAML block is the recipe that the file renders, and its id in the descriptions of the `run` and `serve` inputs; tests check all three.
+
+| Field    | Required | Description                                                                                                                                                                                                                             |
+| -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | yes      | The name to show.                                                                                                                                                                                                                       |
+| `detect` | yes      | Rules that find the runner in a project's root directory, the first that holds winning: `exists` with files that are all there, `matches` with a regular expression for a file name, or `file` with a regular expression in `mentions`. |
+| `list`   | yes      | Commands that print tasks, by the strategy that names them in `list: <strategy>`: `files` is required, and `tests` lists single tests for an adapter that runs them.                                                                    |
+| `run`    | yes      | The command that runs a batch, which `run: <id>` names.                                                                                                                                                                                 |
+| `serve`  |          | The command that runs the runner's adapter in [`worker/adapters`](worker/adapters), which `serve: <id>` names.                                                                                                                          |
+| `setup`  |          | The steps after checkout that the `coordinator` and the `worker` jobs of the recipe need.                                                                                                                                               |
+
 ## Tests
 
 Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers, each test isolated under its own key prefix. Endpoint tests pass an in-memory artifact client; the Pinggy test puts a fake `ssh` on the `PATH`; the bore test downloads the real bore release into a temporary tool cache and tunnels to Valkey through a local bore server, so it needs to reach GitHub releases. Command tests call `cli` in temporary directories, and one runs the built bundle as the package `bin`. The adapter tests in `test/adapters` start each adapter with the worker's serve protocol against fixture projects in `test/fixtures`; the `Ruby Adapters` workflow runs each Ruby adapter in its own job, with the Ruby and gems that it needs, against both Minitest 6 and 5, and the `Node Adapters` workflow runs the Jest and Vitest adapters. The action entry points in `src/main` run only end to end in the `Demo` workflow, where a coordinator and three workers run the RSpec specs in [`demo`](demo) through the public tunnel, and in the `Root Action Demo` workflow, which does the same with the action at the root of the repository. Add behavioral tests for new behavior and its errors, and keep coverage of `src` outside `src/main` complete except for defensive fallbacks.

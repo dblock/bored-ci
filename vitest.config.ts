@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { defineRunners } from './scripts/runners.ts';
 
 export default defineConfig({
+  // The test runners in the runners directory, which src/runners.ts reads as BORED_CI_RUNNERS, as the build defines it.
+  define: defineRunners(),
   test: {
     testTimeout: 20_000,
     // The adapter tests need the test runners that they adapt rather than Valkey, so they run on their own, in the

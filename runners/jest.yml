@@ -1,0 +1,20 @@
+name: Jest
+detect:
+  - matches: ^jest\.config\.(js|ts|mjs|cjs|json)$
+  - file: package.json
+    mentions: '"jest"\s*:'
+list:
+  files: npx jest --listTests | sed "s|^$PWD/||" | sort
+run: npx jest --runTestsByPath
+serve: node "$BORED_CI_ADAPTERS/jest.mjs"
+setup:
+  coordinator:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci
+  worker:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci

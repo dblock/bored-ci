@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { init, WORKFLOW } from '../src/cli/init.js';
 import { listTasks } from '../src/commands.js';
-import { findRunner, listCommand, recipe, runCommand, RUNNERS, workflow } from '../src/runners.js';
+import { parse } from 'yaml';
+import { defineRunner, findRunner, listCommand, recipe, runCommand, RUNNERS, workflow } from '../src/runners.js';
+import { loadRunners } from '../scripts/runners.ts';
 import { capture, directory } from './helpers/cli.js';
 
 const exec = promisify(execFile);
@@ -45,9 +47,9 @@ describe('runners', () => {
 
   it('name the list commands of the runner that a project uses as files and tests', async () => {
     const cwd = await project({ Gemfile: '', 'test/': '' });
-    expect(await listCommand(' files ', cwd)).toBe(findRunner('minitest').list);
-    expect(await listCommand('tests', cwd)).toBe(findRunner('minitest').tests);
-    expect(await listCommand('rspec:files', cwd)).toBe(findRunner('rspec').list);
+    expect(await listCommand(' files ', cwd)).toBe(findRunner('minitest').list.files);
+    expect(await listCommand('tests', cwd)).toBe(findRunner('minitest').list.tests);
+    expect(await listCommand('rspec:files', cwd)).toBe(findRunner('rspec').list.files);
     expect(await listCommand('find test -name files', cwd)).toBe('find test -name files');
     expect(await listCommand('ls tests', cwd)).toBe('ls tests');
   });
@@ -63,14 +65,18 @@ describe('runners', () => {
 
   it('fail to name a list command without one runner, or for a runner that cannot list single tests', async () => {
     await expect(listCommand('files', await project({ 'README.md': '' }))).rejects.toThrow(
-      'Could not detect a test runner for list: files; name one of rspec, minitest, jest, vitest, pytest and go, as in list: rspec:files.',
+      'Could not detect a test runner for list: files; name one of go, jest, minitest, pytest, rspec and vitest, as in list: rspec:files.',
     );
     await expect(listCommand('tests', await project({ 'go.mod': '', 'pytest.ini': '' }))).rejects.toThrow(
-      'Detected pytest and Go for list: tests; name one, as in list: pytest:tests.',
+      'Detected Go and pytest for list: tests; name one, as in list: go:tests.',
     );
     await expect(listCommand('tests', await project({ 'go.mod': '' }))).rejects.toThrow(
-      'bored-ci cannot list the single tests of Go; use list: files, or a command that prints them.',
+      'bored-ci cannot list the tests of Go; use list: files, or a command that prints them.',
     );
+    await expect(listCommand('minitest:suites', '.')).rejects.toThrow(
+      'bored-ci cannot list the suites of Minitest; use list: files or tests, or a command that prints them.',
+    );
+    expect(await listCommand('suites', '.')).toBe('suites');
     await expect(listCommand('mocha:files', '.')).rejects.toThrow('bored-ci has no runner named "mocha"');
   });
 
@@ -81,8 +87,92 @@ describe('runners', () => {
 
   it('fail on an unknown runner', () => {
     expect(() => findRunner('mocha')).toThrow(
-      'bored-ci has no runner named "mocha"; the runners are rspec, minitest, jest, vitest, pytest and go.',
+      'bored-ci has no runner named "mocha"; the runners are go, jest, minitest, pytest, rspec and vitest.',
     );
+  });
+
+  it('are the files in the runners directory', () => {
+    const files = loadRunners();
+    expect(Object.keys(files)).toEqual(RUNNERS.map((runner) => runner.id));
+    for (const runner of RUNNERS)
+      expect(defineRunner(runner.id, files[runner.id]).list, runner.id).toEqual(runner.list);
+    expect(() => loadRunners('test/fixtures/runners')).toThrow(/^test\/fixtures\/runners\/broken\.yml: /);
+  });
+
+  it('name adapters that come with the worker, and are all named by the inputs that take them', async () => {
+    const worker = parse(await readFile('worker/action.yml', 'utf8')) as {
+      inputs: Record<string, { description: string }>;
+    };
+    const named = (input: string): string[] =>
+      RUNNERS.filter(({ id }) => new RegExp(String.raw`\b${id}\b`).test(worker.inputs[input]!.description)).map(
+        ({ id }) => id,
+      );
+    expect(named('run')).toEqual(RUNNERS.map((runner) => runner.id));
+    expect(named('serve')).toEqual(RUNNERS.filter((runner) => runner.serve).map((runner) => runner.id));
+    for (const { serve } of RUNNERS) {
+      if (serve === undefined) continue;
+      const [, adapter] = /"\$BORED_CI_ADAPTERS\/([^"]+)"$/.exec(serve) ?? [];
+      await access(`worker/adapters/${adapter}`);
+    }
+  });
+
+  it('take a list strategy, an adapter and setup steps from data alone', async () => {
+    const mocha = defineRunner('mocha', {
+      name: 'Mocha',
+      detect: [{ matches: String.raw`^\.mocharc\.(json|yml)$` }, { file: 'package.json', mentions: '"mocha"' }],
+      list: { files: 'find test -name "*.test.js"', suites: 'ls test' },
+      run: 'npx mocha',
+      serve: 'node mocha.mjs',
+      setup: { worker: '- run: npm ci\n- run: npm run build\n' },
+    });
+    expect(mocha.list.suites).toBe('ls test');
+    expect(mocha.serve).toBe('node mocha.mjs');
+    expect(mocha.coordinator).toBe('');
+    expect(mocha.worker).toBe('      - run: npm ci\n      - run: npm run build\n');
+    expect(await mocha.detect(await project({ '.mocharc.yml': '', '.mocharc.json': '' }))).toEqual(['.mocharc.json']);
+    expect(await mocha.detect(await project({ 'package.json': '{ "mocha": {} }' }))).toEqual(['package.json']);
+    expect(await mocha.detect(await project({ 'package.json': '{}' }))).toBeUndefined();
+    expect(await mocha.detect('/nonexistent')).toBeUndefined();
+  });
+
+  it('fail on data that is not a runner', () => {
+    const valid = { name: 'Mocha', detect: [{ exists: ['.mocharc.yml'] }], list: { files: 'ls' }, run: 'npx mocha' };
+    expect(defineRunner('mocha', valid).id).toBe('mocha');
+    for (const [id, data, problem] of [
+      ['Mocha', valid, 'needs a name of lowercase letters, digits and dashes'],
+      ['mocha', 'npx mocha', 'needs to be a mapping'],
+      ['mocha', { ...valid, command: 'mocha' }, 'has an unknown command'],
+      ['mocha', { ...valid, name: ' ' }, 'needs name to be text'],
+      ['mocha', { ...valid, run: 1 }, 'needs run to be text'],
+      ['mocha', { ...valid, serve: [] }, 'needs serve to be text'],
+      ['mocha', { ...valid, detect: [] }, 'needs detect to be a list of rules'],
+      ['mocha', { ...valid, detect: ['.mocharc.yml'] }, 'needs each rule of detect to be a mapping'],
+      ['mocha', { ...valid, detect: [{ exists: [] }] }, 'needs detect.exists to be a list of files'],
+      ['mocha', { ...valid, detect: [{ exists: [1] }] }, 'needs each file of detect.exists to be text'],
+      ['mocha', { ...valid, detect: [{ matches: '(' }] }, 'needs detect.matches to be a regular expression'],
+      [
+        'mocha',
+        { ...valid, detect: [{ file: 'a', mentions: '[' }] },
+        'needs detect.mentions to be a regular expression',
+      ],
+      [
+        'mocha',
+        { ...valid, detect: [{ file: 'package.json' }] },
+        'needs each rule of detect to have exists, matches, or file and mentions',
+      ],
+      ['mocha', { ...valid, list: { tests: 'ls' } }, 'needs list.files'],
+      [
+        'mocha',
+        { ...valid, list: { files: 'ls', 'By Name': 'ls' } },
+        'needs the list strategy "By Name" to be lowercase',
+      ],
+      ['mocha', { ...valid, list: { files: '' } }, 'needs list.files to be text'],
+      ['mocha', { ...valid, setup: [] }, 'needs setup to be a mapping'],
+      ['mocha', { ...valid, setup: { workers: '' } }, 'has an unknown setup.workers'],
+      ['mocha', { ...valid, setup: { worker: 1 } }, 'needs setup.worker to be text'],
+    ] as const) {
+      expect(() => defineRunner(id, data), problem).toThrow(`The runner in runners/${id}.yml ${problem}`);
+    }
   });
 });
 
@@ -116,7 +206,7 @@ describe('init', () => {
     const { code, err } = await capture(['init'], cwd);
     expect(code).toBe(1);
     expect(err).toBe(
-      `Could not detect a test runner; pass --runner with one of rspec, minitest, jest, vitest, pytest and go.\n\n${init.usage}`,
+      `Could not detect a test runner; pass --runner with one of go, jest, minitest, pytest, rspec and vitest.\n\n${init.usage}`,
     );
   });
 
@@ -124,7 +214,7 @@ describe('init', () => {
     const cwd = await project({ 'go.mod': '', 'pytest.ini': '' });
     const { code, err } = await capture(['init'], cwd);
     expect(code).toBe(1);
-    expect(err).toBe(`Detected pytest and Go; pass --runner with one of them.\n\n${init.usage}`);
+    expect(err).toBe(`Detected Go and pytest; pass --runner with one of them.\n\n${init.usage}`);
     expect((await capture(['init', '--runner', 'go', '--output', '-'], cwd)).out).toContain(
       '          list: go:files\n',
     );
@@ -193,7 +283,7 @@ describe('init', () => {
       ],
       [
         ['--runner', 'mocha'],
-        'bored-ci has no runner named "mocha"; the runners are rspec, minitest, jest, vitest, pytest and go.',
+        'bored-ci has no runner named "mocha"; the runners are go, jest, minitest, pytest, rspec and vitest.',
       ],
     ]) {
       const { code, out, err } = await capture(['init', ...args!], cwd);

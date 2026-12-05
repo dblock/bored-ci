@@ -1,0 +1,13 @@
+name: Minitest
+detect:
+  - exists: [Gemfile, test]
+list:
+  files: find test -name '*_test.rb' | sort
+  tests: grep -H -o 'def test_[A-Za-z0-9_?!]*' $(find test -name '*_test.rb' | sort) | sed 's/:def /:/'
+run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
+serve: bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"
+setup:
+  worker:
+    - uses: ruby/setup-ruby@v1
+      with:
+        bundler-cache: true
