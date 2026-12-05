@@ -39,6 +39,40 @@ def failed_tasks(tasks, examples)
   end
 end
 
+# Runs the suite hooks once for the worker, as rspec does for a whole suite, rather than for every batch, since an
+# after(:suite) hook may take apart what nothing builds again: before(:suite) hooks run before the first batch after
+# they are registered, and again for the next batch when they fail, and after(:suite) hooks run when the worker is done.
+# A hook that a spec file registers is one hook, although every batch with the file loads it and registers it again.
+module SuiteHooksOnce
+  def with_suite_hooks
+    return yield if dry_run?
+
+    @suite_hooks_ran ||= {}
+    RSpec.current_scope = :before_suite_hook if RSpec.respond_to?(:current_scope=)
+    @before_suite_hooks.each do |hook|
+      next if @suite_hooks_ran[hook.block.source_location || hook]
+
+      run_suite_hooks('a `before(:suite)` hook', [hook])
+      # A hook that fails stops the batch, and the hooks after it wait for it.
+      break if RSpec.world.wants_to_quit
+
+      @suite_hooks_ran[hook.block.source_location || hook] = true
+    end
+    yield
+  end
+
+  # Runs the after(:suite) hooks, when a batch ran, and returns whether none of them failed.
+  def finish_suite_hooks
+    return true if @suite_hooks_ran.nil?
+
+    RSpec.world.non_example_failure = false
+    RSpec.current_scope = :after_suite_hook if RSpec.respond_to?(:current_scope=)
+    run_suite_hooks('an `after(:suite)` hook', @after_suite_hooks.uniq { |hook| hook.block.source_location || hook })
+    !RSpec.world.non_example_failure
+  end
+end
+RSpec.configuration.singleton_class.prepend(SuiteHooksOnce)
+
 replies.puts 'ready'
 $stdin.each_line do |line|
   tasks = JSON.parse(line)
@@ -53,3 +87,5 @@ $stdin.each_line do |line|
   failed = tasks if status != 0 && failed.empty?
   replies.puts JSON.generate(failed)
 end
+# No batch is left to fail for an after(:suite) hook that fails, so the adapter does, which fails the worker.
+exit 1 unless RSpec.configuration.finish_suite_hooks

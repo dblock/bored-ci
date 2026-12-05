@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture, WINDOWS } from './helpers.js';
 
@@ -17,6 +19,21 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     expect(await s.stop()).toBe(0);
     expect(await loads()).toBe(1);
     expect(lines).toEqual([]);
+  }, 60_000);
+
+  it('runs after_run hooks once, when the worker is done, and exits with an error when one fails', async () => {
+    const { server: s, dir } = await server();
+    const after = join(dir, 'after');
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    expect(await s.run(['test/pass_test.rb'])).toEqual([]);
+    expect(existsSync(after)).toBe(false);
+    expect(await s.stop()).toBe(0);
+    // Ruby ends the line as its platform does.
+    expect(readFileSync(after, 'utf8').trim()).toBe('after');
+    const failing = await server();
+    writeFileSync(join(failing.dir, 'fail-after'), '');
+    expect(await failing.server.run(['test/pass_test.rb'])).toEqual([]);
+    expect(await failing.server.stop()).toBe(1);
   }, 60_000);
 
   it('runs single tests of a file and replies with those that failed', async () => {
