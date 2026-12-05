@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dblock/bored-ci/coordinator@v0
         with:
-          list: find tests -name 'test_*.py' | sort
+          list: files
 
   worker:
     runs-on: ubuntu-latest
@@ -33,5 +33,7 @@ jobs:
         with:
           run: pytest
 ```
+
+`list: files` is short for `list: find tests -name 'test_*.py' | sort`, and `run: pytest` for `run: pytest`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: pytest:files` names it where a project has several.
 
 The coordinator needs no Python, since `find` lists the files; match the pattern to the `python_files` setting when the project changes it. `pytest` exits with an error when it collects no tests, so list only files that hold tests.

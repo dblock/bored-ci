@@ -6,7 +6,7 @@ branding:
   color: purple
 inputs:
   list:
-    description: A bash command that prints the tasks to distribute, one per line, such as spec files; setting it makes the job the coordinator.
+    description: A bash command that prints the tasks to distribute, one per line, such as spec files, or files for the test files or tests for the single tests of the project's test runner; setting it makes the job the coordinator.
     required: false
   workers:
     description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.
@@ -44,7 +44,7 @@ inputs:
   run:
     description: >-
       A bash command that runs a batch of tasks, which are appended to it as arguments and also given in
-      BORED_CI_TASKS, one per line; setting run or serve makes the job a worker.
+      BORED_CI_TASKS, one per line, or the name of a test runner for its usual command, rspec, minitest, jest, vitest, pytest or go; setting run or serve makes the job a worker.
     required: false
   serve:
     description: >-

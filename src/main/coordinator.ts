@@ -2,6 +2,7 @@ import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
+import { listCommand } from '../runners.js';
 import { coordinate } from '../coordinator.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
@@ -34,7 +35,8 @@ const log = { info: (line: string) => core.info(line), warning: (line: string) =
 let published = false;
 
 async function main(name: string): Promise<void> {
-  const list = core.getInput('list', { required: true });
+  const input = core.getInput('list', { required: true });
+  const list = await listCommand(input, process.cwd());
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const batching = parseBatch(core.getInput('batch'));
   const retries = parseInteger('retries', core.getInput('retries'), 0);
@@ -53,6 +55,7 @@ async function main(name: string): Promise<void> {
     );
   }
 
+  if (list !== input) core.info(`Listing ${input.trim()} with: ${list}`);
   const listed = await listTasks(list);
   core.info(`Found ${listed.length} task(s).`);
   const { tasks, timings } = timed ? await orderByTimings(timed, listed, cache, log) : { tasks: listed };

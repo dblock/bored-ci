@@ -2,6 +2,7 @@ import { captureTasks, listTasks } from '../commands.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer } from '../stores/container.js';
 import { parseStore } from '../stores/index.js';
+import { runCommand } from '../runners.js';
 import { renderText } from '../summary.js';
 import { work } from '../worker.js';
 import { UsageError, type Command } from './command.js';
@@ -74,7 +75,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
             pollMs: 200,
             log: () => {},
             run: async (batch) => {
-              const { passed, output } = await captureTasks(command, batch, { cwd: context.cwd, env });
+              const { passed, output } = await captureTasks(runCommand(command), batch, { cwd: context.cwd, env });
               context.out(`[${runner}] ${passed ? 'passed' : 'failed'}: ${batch.join(' ')}\n`);
               if (!passed || values.verbose)
                 context.out(output.endsWith('\n') || output === '' ? output : `${output}\n`);

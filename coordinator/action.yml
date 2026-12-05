@@ -6,7 +6,7 @@ branding:
   color: purple
 inputs:
   list:
-    description: A bash command that prints the tasks to distribute, one per line, such as spec files.
+    description: A bash command that prints the tasks to distribute, one per line, such as spec files, or files for the test files or tests for the single tests of the project's test runner.
     required: true
   workers:
     description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts.

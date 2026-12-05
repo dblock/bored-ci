@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { parseName } from '../inputs.js';
+import { listCommand } from '../runners.js';
 import type { Batching } from '../queue.js';
 import { UsageError, type Values } from './command.js';
 import { batch, integer, option } from './options.js';
@@ -136,5 +137,15 @@ export async function resolveSettings(values: Values, cwd: string): Promise<Reso
   const workers =
     values.workers === undefined ? (settings?.workers ?? 3) : integer('workers', values.workers as string, 1);
   const batching = batch((values.batch as string | undefined) ?? settings?.inputs.batch ?? 'auto');
-  return { name, settings, list, workers, batching };
+  return {
+    name,
+    settings,
+    list: await listCommand(list, cwd).catch((error: unknown) =>
+      option(() => {
+        throw error;
+      }),
+    ),
+    workers,
+    batching,
+  };
 }

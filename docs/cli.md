@@ -4,7 +4,7 @@ The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a 
 
 ## Init
 
-`bored-ci init` writes `.github/workflows/bored-ci.yml`, a workflow that runs the project's tests across worker jobs on pushes to the default branch and on pull requests, with the recipe for its test runner from [RSpec](runners/rspec.md), [Jest](runners/jest.md), [pytest](runners/pytest.md) or [Go](runners/go.md).
+`bored-ci init` writes `.github/workflows/bored-ci.yml`, a workflow that runs the project's tests across worker jobs on pushes to the default branch and on pull requests, with the recipe for its test runner from [RSpec](runners/rspec.md), [Minitest](runners/minitest.md), [Jest](runners/jest.md), [Vitest](runners/vitest.md), [pytest](runners/pytest.md) or [Go](runners/go.md).
 
 ```console
 $ npx bored-ci init
@@ -12,11 +12,11 @@ Detected RSpec (Gemfile and spec).
 Wrote .github/workflows/bored-ci.yml, which runs the tests on 3 worker(s) with batch auto (up to 10) on pushes to main and on pull requests.
 ```
 
-It detects the runner from files in the current directory: a `Gemfile` and a `spec` directory for RSpec, a Jest configuration or `jest` in `package.json` for Jest, a pytest configuration or `pytest` in `pyproject.toml`, `requirements.txt` or `setup.cfg` for pytest, and `go.mod` for Go. When it finds none or more than one, pass `--runner`.
+It detects the runner from files in the current directory: a `Gemfile` and a `spec` directory for RSpec, a `Gemfile` and a `test` directory for Minitest, a Jest configuration or `jest` in `package.json` for Jest, a Vitest configuration or `vitest` in `package.json` for Vitest, a pytest configuration or `pytest` in `pyproject.toml`, `requirements.txt` or `setup.cfg` for pytest, and `go.mod` for Go. When it finds none or more than one, pass `--runner`; the workflow then names the runner in the coordinator's `list` input, as in `list: rspec:files`, since the coordinator detects it the same way.
 
 | Option      | Default                          | Description                                                                |
 | ----------- | -------------------------------- | -------------------------------------------------------------------------- |
-| `--runner`  | detected                         | The test runner: `rspec`, `jest`, `pytest` or `go`.                        |
+| `--runner`  | detected                         | The test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest` or `go`.  |
 | `--workers` | `3`                              | The number of worker jobs.                                                 |
 | `--batch`   | `auto`                           | The coordinator's [`batch`](../README.md#coordinator) input.               |
 | `--branch`  | the repository's default branch  | The branch that pushes run the workflow on.                                |

@@ -144,4 +144,16 @@ describe('describeSizes', () => {
     expect(describeSizes([3, 3, 2, 1, 1, 1, 1])).toBe('3 ×2, 2, 1 ×4');
     expect(describeSizes([])).toBe('');
   });
+
+  it('lists with a named strategy', async () => {
+    const cwd = await directory();
+    await mkdir(join(cwd, 'spec'));
+    for (const file of ['Gemfile', 'spec/b_spec.rb', 'spec/a_spec.rb']) await writeFile(join(cwd, file), '');
+    expect((await capture(['list', '--list', 'files', '--tasks'], cwd)).out).toBe('spec/a_spec.rb\nspec/b_spec.rb\n');
+    const { code, err } = await capture(['list', '--list', 'tests', '--tasks'], cwd);
+    expect(code).toBe(1);
+    expect(err).toContain(
+      'bored-ci cannot list the single tests of RSpec; use list: files, or a command that prints them.',
+    );
+  });
 });
