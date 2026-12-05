@@ -36,18 +36,18 @@ Listed 42 tasks with find spec -name '*_spec.rb' | sort from .github/workflows/b
 Each worker would run 14, 14, 14 tasks, if every task took as long.
 ```
 
-The estimate assumes that every task takes as long and that the workers start together, taking batches as the [Valkey](stores/valkey.md) store hands them out; real tasks vary, so treat it as a guide. The number of workers comes from the `workers` input of the workers that [set it for their queue](configuration.md#settings-of-a-queue), else from the coordinator's, else from a worker job's matrix with one list, such as `worker: [1, 2, 3]`; the batch comes from the workers' `batch` input before the coordinator's.
+The estimate assumes that every task takes as long and that the workers start together, taking batches as the [Valkey](stores/valkey.md) store hands them out; real tasks vary, so treat it as a guide. The number of workers comes from the `workers` input of the workers that [set it for their queue](queues.md#settings-of-a-queue), else from the coordinator's, else from a worker job's matrix with one list, such as `worker: [1, 2, 3]`; the batch comes from the workers' `batch` input before the coordinator's.
 
-| Option        | Default                                | Description                                                                                                                 |
-| ------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `--list`      | the coordinator's `list`               | The list command, run with `bash` in the current directory.                                                                 |
-| `--runner`    | the coordinator's `runner`             | The file of a [custom runner](runners/custom.md).                                                                           |
-| `--workers`   | the workflow's, else `3`               | The number of worker jobs.                                                                                                  |
-| `--processes` | the worker's `processes`, else `1`     | In how many [processes](configuration.md#several-processes) each worker runs batches; `auto` in the workflow counts as `1`. |
-| `--batch`     | the coordinator's `batch`, else `auto` | The [`batch`](configuration.md#coordinator) input.                                                                          |
-| `--workflow`  | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                                                                 |
-| `--name`      | `bored-ci`                             | The coordinator's `id` input, or else its `name`, for workflows with more than one coordinator.                             |
-| `--tasks`     |                                        | Print only the tasks, one per line, such as to check what the list command finds.                                           |
+| Option        | Default                                | Description                                                                                                   |
+| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--list`      | the coordinator's `list`               | The list command, run with `bash` in the current directory.                                                   |
+| `--runner`    | the coordinator's `runner`             | The file of a [custom runner](runners/custom.md).                                                             |
+| `--workers`   | the workflow's, else `3`               | The number of worker jobs.                                                                                    |
+| `--processes` | the worker's `processes`, else `1`     | In how many [processes](workers.md#processes) each worker runs batches; `auto` in the workflow counts as `1`. |
+| `--batch`     | the coordinator's `batch`, else `auto` | The [`batch`](configuration.md#coordinator) input.                                                            |
+| `--workflow`  | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                                                   |
+| `--name`      | `bored-ci`                             | The coordinator's `id` input, or else its `name`, for workflows with more than one coordinator.               |
+| `--tasks`     |                                        | Print only the tasks, one per line, such as to check what the list command finds.                             |
 
 ## Run
 
@@ -100,10 +100,10 @@ Flaky:
 
 It exits with 1 and says why when the run has no results artifact: while the workers are still running, when the coordinator failed, has another name or queue, or predates the artifact, or once the repository's artifact retention has expired.
 
-| Option      | Default                                        | Description                                                                                      |
-| ----------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `--repo`    | the one in the URL, else the `origin` remote's | The repository, as `owner/repo`.                                                                 |
-| `--attempt` | the one in the URL, else the latest            | The run attempt.                                                                                 |
-| `--name`    | `bored-ci`                                     | The coordinator's `id` input, or else its `name`.                                                |
-| `--queue`   |                                                | The `queue` input of the workers, when they [name their queue](configuration.md#several-queues). |
-| `--json`    |                                                | Print the results as JSON.                                                                       |
+| Option      | Default                                        | Description                                                                |
+| ----------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
+| `--repo`    | the one in the URL, else the `origin` remote's | The repository, as `owner/repo`.                                           |
+| `--attempt` | the one in the URL, else the latest            | The run attempt.                                                           |
+| `--name`    | `bored-ci`                                     | The coordinator's `id` input, or else its `name`.                          |
+| `--queue`   |                                                | The `queue` input of the workers, when they [name their queue](queues.md). |
+| `--json`    |                                                | Print the results as JSON.                                                 |
