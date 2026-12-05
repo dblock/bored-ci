@@ -1,6 +1,6 @@
 # pytest
 
-The commands that `list: files`, `list: tests` and `run: pytest` name are those of the runner in [`runners/pytest.yml`](../../runners/pytest.yml); a [custom runner](custom.md) changes them.
+The commands on this page come from [`runners/pytest.yml`](../../runners/pytest.yml). To change one, write it out in the workflow, or use a [custom runner](custom.md).
 
 The coordinator lists test files, and each worker runs a batch of them with `pytest`:
 
@@ -36,13 +36,16 @@ jobs:
           run: pytest
 ```
 
-`list: files` is short for `list: find tests -name 'test_*.py' | sort`, and `run: pytest` for `run: pytest`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: pytest:files` names it where a project has several.
+- `list: files` runs `find tests -name 'test_*.py' | sort`.
+- `run: pytest` runs `pytest` with the batch as arguments.
 
-The coordinator needs no Python, since `find` lists the files; match the pattern to the `python_files` setting when the project changes it. `pytest` exits with an error when it collects no tests, so list only files that hold tests.
+In a project with several test runners, name this one with `list: pytest:files`.
+
+The coordinator needs no Python, since `find` lists the files. When the project changes the `python_files` setting, list with a command that matches it. List only files that hold tests, since `pytest` fails a batch in which it finds none.
 
 ## Single Tests
 
-A slow test file keeps one worker busy while the others run out of work, since a file is the smallest task. With `list: tests`, a task is one test, by the id that pytest gives it, such as `tests/test_user.py::test_name`, so workers share the tests of a slow file, and timings are kept for each test, so the slowest run first. pytest lists the tests, so the coordinator needs Python and the project's packages, as the workers do:
+A slow test file keeps one worker busy while the others run out of work. With `list: tests`, a task is one test, such as `tests/test_user.py::test_name`, so workers share the tests of a slow file, and the slowest tests run first. pytest lists the tests, so the coordinator needs Python and the project's packages:
 
 ```yaml
 - uses: actions/setup-python@v7
@@ -55,4 +58,7 @@ A slow test file keeps one worker busy while the others run out of work, since a
     list: tests
 ```
 
-`list: tests` runs `pytest --collect-only -q` and prints the id of each test, with one for each set of parameters of a parametrized test. It imports every test file, and fails with what pytest printed when one does not import or when there are no tests. It reads the quiet output of pytest, so a project whose `addopts` raise the verbosity, such as with `-v`, needs a command of its own. Workers run the ids with `run: pytest`, which takes them as it takes files.
+- `list: tests` runs `pytest --collect-only -q`, which imports every test file. A parametrized test is one task for each set of parameters.
+- It fails when a file does not import or when there are no tests.
+- It reads the quiet output of pytest, so a project whose `addopts` raise the verbosity, such as with `-v`, needs a list command of its own.
+- Workers need no change: `run: pytest` takes tests as it takes files.

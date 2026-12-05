@@ -1,6 +1,6 @@
 # Cargo
 
-The commands that `list: files` and `run: cargo` name are those of the runner in [`runners/cargo.yml`](../../runners/cargo.yml); a [custom runner](custom.md) changes them.
+The commands on this page come from [`runners/cargo.yml`](../../runners/cargo.yml). To change one, write it out in the workflow, or use a [custom runner](custom.md).
 
 The coordinator lists the tests of a Rust project, and each worker runs a batch of them with `cargo test`:
 
@@ -33,10 +33,13 @@ jobs:
           run: cargo
 ```
 
-`list: files` is short for `list: cargo test --tests -- --list --format terse | sed -n 's/: test$//p' | sort -u`, and `run: cargo` for `run: cargo test --tests -- --exact`; write a command out to change it, such as to add `--workspace` or `--all-features` before the `--`. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: cargo:files` names it where a project has several.
+- `list: files` runs `cargo test --tests -- --list --format terse | sed -n 's/: test$//p' | sort -u`.
+- `run: cargo` runs `cargo test --tests -- --exact`.
 
-Tasks are single tests rather than files, by the names that `cargo test` prints, such as `queue::tests::takes_a_batch`, since `cargo test` takes names, and `list: tests` lists the same. They are the unit tests and the integration tests in `tests`. A name that two test binaries share is one task, which runs both tests.
+Write a command out to change it, such as to add `--workspace` or `--all-features` before the `--`. In a project with several test runners, name this one with `list: cargo:files`.
 
-The coordinator builds the tests to list them, and each worker builds them once, before its first batch; [`Swatinem/rust-cache`](https://github.com/Swatinem/rust-cache) keeps the build between runs. GitHub's runners come with Rust; add a step that installs a toolchain where the project needs another.
+Tasks are single tests rather than files, such as `queue::tests::takes_a_batch`, since `cargo test` takes names; `list: tests` lists the same. They are the unit tests and the integration tests in `tests`. Two tests with the same name in different test binaries are one task, which runs both.
 
-Documentation tests are not tasks, since rustdoc does not run them by exact name. Run them in a job of their own with `cargo test --doc`.
+The coordinator builds the tests to list them, and each worker builds them before its first batch; [`Swatinem/rust-cache`](https://github.com/Swatinem/rust-cache) keeps the build between runs. GitHub's runners come with Rust, so install a toolchain only when the project needs another.
+
+Documentation tests are not tasks. Run them in a job of their own with `cargo test --doc`.

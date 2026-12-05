@@ -1,6 +1,6 @@
 # Go
 
-The commands that `list: files` and `run: go` name are those of the runner in [`runners/go.yml`](../../runners/go.yml); a [custom runner](custom.md) changes them.
+The commands on this page come from [`runners/go.yml`](../../runners/go.yml). To change one, write it out in the workflow, or use a [custom runner](custom.md).
 
 The coordinator lists the packages that have tests, and each worker runs a batch of them with `go test`:
 
@@ -34,6 +34,9 @@ jobs:
           run: go
 ```
 
-`list: files` is short for `list: find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u`, and `run: go` for `run: go test`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: go:files` names it where a project has several.
+- `list: files` runs `find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u`.
+- `run: go` runs `go test`.
 
-Tasks are package directories, such as `./internal/queue`, which `go test` takes as arguments. The coordinator needs no Go, since `find` lists them; with Go set up in the coordinator, `go list ./...` lists every package instead, including those without tests.
+In a project with several test runners, name this one with `list: go:files`.
+
+Tasks are package directories, such as `./internal/queue`. The coordinator needs no Go, since `find` lists them. With Go set up in the coordinator, `list: go list ./...` lists every package instead, including those without tests.
