@@ -1,7 +1,11 @@
-import { execFileSync } from 'node:child_process';
-import { cp, mkdtemp, readFile } from 'node:fs/promises';
+import { execFile, execFileSync } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { captureTasks } from '../../src/commands.js';
+import { findRunner } from '../../src/runners.js';
 import { Server } from '../../src/serve.js';
 
 // The tests of the Ruby adapters run with the gems of BUNDLE_GEMFILE, which the Adapters workflow sets for each, or
@@ -31,4 +35,69 @@ export async function serveFixture(fixture: string, command: string, env: NodeJS
   const lines: string[] = [];
   const server = new Server(command, { cwd: dir, env, log: (line) => lines.push(line) });
   return { server, lines, loads: async () => Number(await readFile(join(dir, 'loads'), 'utf8')) };
+}
+
+// Whether a command of a test runner is on the PATH.
+export function hasCommand(command: string, args = ['--version']): boolean {
+  try {
+    execFileSync(command, args, { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface RunnerProject {
+  // Whether the test runner is installed; without it the tests skip, but not in CI, where they fail.
+  available: boolean;
+  // The fixture project in test/fixtures, which the tests copy unless they run in place.
+  fixture: string;
+  // Runs in the fixture itself, for a runner that the fixture resolves from the repository's node_modules.
+  inPlace?: boolean;
+  // Files to leave out of the copy, such as one that does not load.
+  remove?: string[];
+  env?: NodeJS.ProcessEnv;
+  // The tasks that each list strategy of the runner prints, for every strategy that it has.
+  list: Record<string, string[]>;
+  // Tasks that the run command passes, and tasks that it fails.
+  passes: string[];
+  fails: string[];
+}
+
+// Tests the list commands and the run command of a runner in runners with the real test runner, in a fixture project.
+// Every runner needs these tests and a job that runs them in an adapters workflow, which a test in test/init.test.ts
+// checks.
+export function describeRunner(id: string, project: RunnerProject): void {
+  describe.skipIf(!process.env.CI && !project.available)(`the ${id} runner`, () => {
+    const runner = findRunner(id);
+    const env = project.env ?? process.env;
+    let copy: Promise<string> | undefined;
+    const cwd = (): Promise<string> =>
+      (copy ??= (async () => {
+        if (project.inPlace) return resolve('test/fixtures', project.fixture);
+        const dir = await mkdtemp(join(tmpdir(), `bored-ci-${id}-runner-`));
+        await cp(resolve('test/fixtures', project.fixture), dir, { recursive: true });
+        for (const file of project.remove ?? []) await rm(join(dir, file));
+        return dir;
+      })());
+
+    it('lists the tasks of a project with every strategy', async () => {
+      expect(Object.keys(project.list).sort()).toEqual(Object.keys(runner.list).sort());
+      for (const [strategy, tasks] of Object.entries(project.list)) {
+        const { stdout } = await promisify(execFile)('bash', ['-eo', 'pipefail', '-c', runner.list[strategy]!], {
+          cwd: await cwd(),
+          env,
+        });
+        expect(stdout.split('\n').filter(Boolean), strategy).toEqual(tasks);
+      }
+    }, 300_000);
+
+    it('runs a batch of tasks, and fails when one of them fails', async () => {
+      const options = { cwd: await cwd(), env };
+      const passed = await captureTasks(runner.run, project.passes, options);
+      expect(passed.passed, passed.output).toBe(true);
+      const failed = await captureTasks(runner.run, [...project.passes, ...project.fails], options);
+      expect(failed.passed, failed.output).toBe(false);
+    }, 300_000);
+  });
 }

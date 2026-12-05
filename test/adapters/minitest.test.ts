@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { adapter, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
+import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
 
 const minitest = adapter('minitest.rb');
 
@@ -53,4 +53,22 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
       /Run this adapter with the serve input of the bored-ci worker/,
     );
   });
+});
+
+describeRunner('minitest', {
+  available: hasGem('minitest'),
+  fixture: 'minitest',
+  env,
+  list: {
+    files: ['test/broken_test.rb', 'test/fail_test.rb', 'test/nested/spec_test.rb', 'test/pass_test.rb'],
+    tests: [
+      'test/broken_test.rb',
+      'test/fail_test.rb:test_fails',
+      'test/fail_test.rb:test_passes',
+      'test/nested/spec_test.rb',
+      'test/pass_test.rb:test_passes',
+    ],
+  },
+  passes: ['test/pass_test.rb'],
+  fails: ['test/fail_test.rb'],
 });

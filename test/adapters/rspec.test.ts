@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findRunner } from '../../src/runners.js';
-import { adapter, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
+import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture } from './helpers.js';
 
 const rspec = adapter('rspec.rb');
 
@@ -67,4 +67,23 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
       /Run this adapter with the serve input of the bored-ci worker/,
     );
   });
+});
+
+describeRunner('rspec', {
+  available: hasGem('rspec/core'),
+  fixture: 'rspec',
+  remove: ['spec/broken_spec.rb'],
+  env,
+  list: {
+    files: ['spec/fail_spec.rb', 'spec/nested/tagged_spec.rb', 'spec/pass_spec.rb'],
+    tests: [
+      'spec/fail_spec.rb[1:1]',
+      'spec/fail_spec.rb[1:2]',
+      'spec/nested/tagged_spec.rb[1:1]',
+      'spec/nested/tagged_spec.rb[1:2]',
+      'spec/pass_spec.rb[1:1]',
+    ],
+  },
+  passes: ['spec/pass_spec.rb', 'spec/fail_spec.rb[1:1]'],
+  fails: ['spec/fail_spec.rb[1:2]'],
 });

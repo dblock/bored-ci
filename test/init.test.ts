@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { access, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -74,6 +74,26 @@ describe('runners', () => {
     expect(() => defineRunner('pytest', { ...data, default: 'suites' })).toThrow(
       'The runner in runners/pytest.yml needs default to be one of its list strategies, files or tests.',
     );
+  });
+
+  it('have tests with the real test runner, which a job of an adapters workflow runs', async () => {
+    const workflows = (await readdir('.github/workflows')).filter((file) => /^adapters-.+\.yml$/.test(file));
+    const tested = new Set<string>();
+    for (const file of workflows) {
+      const { jobs } = parse(await readFile(join('.github/workflows', file), 'utf8')) as {
+        jobs: Record<string, { strategy?: { matrix?: { entry?: { test?: string }[] } } }>;
+      };
+      for (const job of Object.values(jobs)) {
+        for (const entry of job.strategy?.matrix?.entry ?? []) if (entry.test !== undefined) tested.add(entry.test);
+      }
+    }
+    for (const { id } of RUNNERS) {
+      const tests = await readFile(`test/adapters/${id}.test.ts`, 'utf8').catch(() => '');
+      expect(tests, `test/adapters/${id}.test.ts needs describeRunner('${id}', ...).`).toContain(
+        `describeRunner('${id}', {`,
+      );
+      expect([...tested], `An adapters workflow needs a matrix entry with test: ${id}.`).toContain(id);
+    }
   });
 
   it('name the list commands of the runner that a project uses as files and tests', async () => {
