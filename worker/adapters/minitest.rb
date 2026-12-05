@@ -3,8 +3,9 @@
 # Runs Minitest for the serve input of the bored-ci worker: it loads each test file once, in the same process, and runs
 # each batch with only the test classes of its files, so batches skip loading the application. It reads each batch on
 # standard input as a JSON array of tasks on a line and replies on file descriptor 3, first with ready, then with a JSON
-# array of the tasks that failed in each batch. A task is a test file or a directory of _test.rb files. Its arguments,
-# such as --seed or --name, go to every batch.
+# array of the tasks that failed in each batch. A task is a test file, a directory of _test.rb files, or a test file
+# and the name of one of its tests, such as test/user_test.rb:test_name. Its arguments, such as --seed or --name, go to
+# every batch.
 
 require 'json'
 require 'minitest'
@@ -23,11 +24,13 @@ Minitest.class_variable_set(:@@installed_at_exit, true)
 %w[lib test].reverse_each { |dir| $LOAD_PATH.unshift(File.expand_path(dir)) if File.directory?(dir) }
 Minitest.load_plugins
 
-# Collects the names of the test classes that failed in a batch.
+# Collects the tests that failed in a batch, as the names of their class and test, and limits the test classes that a
+# batch names single tests of to those tests.
 module BoredCI
   class << self
-    attr_accessor :failed
+    attr_accessor :failed, :only
   end
+  self.only = {}
 
   def self.minitest_plugin_init(_options)
     Minitest.reporter << Recorder.new
@@ -35,11 +38,19 @@ module BoredCI
 
   class Recorder < Minitest::AbstractReporter
     def record(result)
-      BoredCI.failed << result.klass unless result.passed? || result.skipped?
+      BoredCI.failed << [result.klass, result.name] unless result.passed? || result.skipped?
+    end
+  end
+
+  module Only
+    def runnable_methods
+      names = BoredCI.only[name]
+      names ? super & names : super
     end
   end
 end
 Minitest.register_plugin(BoredCI)
+[Minitest::Runnable, Minitest::Test].each { |klass| klass.singleton_class.prepend(BoredCI::Only) }
 
 # The test classes of each test file, loaded once, or nil for a file that did not load.
 classes = {}
@@ -60,20 +71,47 @@ every = Minitest::Runnable.runnables.dup
 replies.puts 'ready'
 $stdin.each_line do |line|
   tasks = JSON.parse(line)
-  files = tasks.to_h do |task|
-    path = File.expand_path(task)
-    [task, File.directory?(path) ? Dir.glob(File.join(path, '**', '*_test.rb')) : [path]]
+  # The file or directory of each task, and the name of its test when it names one.
+  wanted = tasks.to_h do |task|
+    file, name = task.match(/\A(.+\.rb):([^:]+)\z/)&.captures unless File.exist?(task)
+    [task, [file || task, name]]
+  end
+  files = wanted.transform_values do |(target, _)|
+    path = File.expand_path(target)
+    File.directory?(path) ? Dir.glob(File.join(path, '**', '*_test.rb')) : [path]
   end
   loaded = files.transform_values { |paths| paths.map { |path| load_file.call(path) } }
   every |= loaded.values.flatten(1).compact.flatten
   broken = loaded.select { |_, list| list.include?(nil) }.keys
+  only = {}
+  whole = []
+  wanted.each do |task, (_, name)|
+    next if broken.include?(task)
+
+    classes_of_task = loaded[task].flatten
+    if name.nil?
+      whole.concat(classes_of_task.map(&:name))
+    elsif classes_of_task.any? { |klass| klass.method_defined?(name) }
+      classes_of_task.each { |klass| (only[klass.name] ||= []) << name }
+    else
+      # A test that does not exist would otherwise pass without running.
+      warn "#{task} names a test that its file does not define."
+      broken << task
+    end
+  end
   batch = loaded.values.flatten.compact
   Minitest::Runnable.runnables.replace(batch.uniq)
   BoredCI.failed = []
+  BoredCI.only = only.except(*whole)
   passed = Minitest.run(ARGV.dup)
+  BoredCI.only = {}
   Minitest::Runnable.runnables.replace(every)
-  names = BoredCI.failed.to_set
-  failed = tasks.select { |task| broken.include?(task) || loaded[task].flatten.compact.any? { |k| names.include?(k.name) } }
+  failed = tasks.select do |task|
+    next true if broken.include?(task)
+
+    names = loaded[task].flatten.map(&:name)
+    BoredCI.failed.any? { |klass, test| names.include?(klass) && [nil, test].include?(wanted[task].last) }
+  end
   # Errors outside tests, such as in an after_run hook, fail the whole batch.
   failed = tasks if !passed && failed.empty?
   replies.puts JSON.generate(failed)

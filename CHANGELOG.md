@@ -4,6 +4,7 @@
 
 - [#41](https://github.com/dblock/bored-ci/pull/41): Stop an auto batch once its tasks reach a share of the estimated time left, so that the slowest tasks no longer share the first batch - [@dblock](https://github.com/dblock).
 - [#42](https://github.com/dblock/bored-ci/pull/42): Document that the `workers` input sizes the first batches and that workers wait for every task to finish - [@dblock](https://github.com/dblock).
+- [#43](https://github.com/dblock/bored-ci/pull/43): Run single tests with `serve: minitest`, from tasks that name a test file and a test, such as `test/user_test.rb:test_name` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)
