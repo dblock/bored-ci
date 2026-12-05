@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { runTasks } from '../commands.js';
@@ -14,7 +15,14 @@ async function main(): Promise<void> {
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'));
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
   // A runner that starts once loads while the worker waits for the queue, and every batch then skips its start-up.
-  const server = runner.kind === 'serve' ? new Server(runner.command, { log: core.info }) : undefined;
+  const server =
+    runner.kind === 'serve'
+      ? new Server(runner.command, {
+          // The adapters next to the bundled action, in worker/adapters.
+          env: { ...process.env, BORED_CI_ADAPTERS: fileURLToPath(new URL('../adapters', import.meta.url)) },
+          log: core.info,
+        })
+      : undefined;
   const ready = server?.start();
   ready?.catch(() => {});
   try {

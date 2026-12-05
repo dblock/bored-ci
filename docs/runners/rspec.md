@@ -32,6 +32,20 @@ jobs:
           run: bundle exec rspec
 ```
 
-The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a spec file. `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
+The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a spec file, or load it [once](#loading-once). `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
+
+## Loading Once
+
+With `serve: rspec` instead of `run`, each worker loads RSpec and the application once and runs every batch in the same process, using the adapter that comes with the worker:
+
+```yaml
+- uses: dblock/bored-ci/worker@v0
+  with:
+    serve: rspec
+```
+
+The adapter runs `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`, and `serve: rspec --tag ~slow` passes its arguments to every batch. To run it elsewhere, such as in a subdirectory, write the command out, as in `serve: cd app && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`. It reports the spec files that failed, so a failing example no longer fails the whole batch; a spec file that does not load, or an error outside examples, still does.
+
+Batches share the process, so state that a spec leaves behind, such as globals, constants or `before(:suite)` hooks, which run again for every batch, carries over to the next batch. RSpec loads each batch's spec files again, so a spec file retried on the same worker redefines what it defines.
 
 The [`Test` workflow](../../.github/workflows/test.yml) runs the specs in [`demo`](../../demo) this way.
