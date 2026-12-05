@@ -7,9 +7,15 @@ export type TaskResult = 'passed' | 'failed' | 'flaky' | 'retrying';
 export type WorkerStatus = 'running' | 'passed' | 'failed' | 'lost';
 
 // How a worker sizes its batches: auto batches shrink as the queue empties, from at most max tasks down to one, so
-// that workers finish close together, and stop early at a share of the estimated time left; time batches shrink the same way by the estimated time of their tasks, and by
-// count without estimates; fixed batches always hold size tasks, except the last.
+// that workers finish close together, and stop early at a share of the estimated time left; time batches shrink the
+// same way by the estimated time of their tasks, and by count without estimates; fixed batches always hold size tasks,
+// except the last.
 export type Batching = { kind: 'auto' | 'time'; max: number } | { kind: 'fixed'; size: number };
+
+// The most tasks that a batch holds: the size of fixed batches, or the largest auto or time batch.
+export function batchLimit(batching: Batching): number {
+  return batching.kind === 'fixed' ? batching.size : batching.max;
+}
 
 // The largest auto or time batch unless the batch input names another.
 export const AUTO_BATCH_MAX = 10;
