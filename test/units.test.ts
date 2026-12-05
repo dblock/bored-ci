@@ -417,6 +417,23 @@ describe('renderSummary', () => {
     expect(markdown).toContain('### Flaky\n\n- `b`');
   });
 
+  it('says how many processes each worker ran when one ran several', () => {
+    const markdown = renderSummary(
+      {
+        workers: [
+          { id: '1', job: 'worker', runner: 'r1', processes: 3, status: 'passed', started: 0, tasks: ['a'] },
+          { id: '2', job: 'worker', runner: 'r2', status: 'passed', started: 0, tasks: [] },
+        ],
+        results: { a: 'passed' },
+      },
+      1,
+    );
+    expect(markdown).toContain('| Worker | Job | Runner | Processes | Tasks | Failed | Duration | Status |');
+    expect(markdown).toContain('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    expect(markdown).toContain('| 1 | worker | r1 | 3 | 1 | 0 |  | ✅ passed |');
+    expect(markdown).toContain('| 2 | worker | r2 | 1 | 0 | 0 |  | ✅ passed |');
+  });
+
   it('lists the overhead and the slowest tasks', () => {
     const tasks = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`t${index}`, index]));
     const markdown = renderSummary({ workers: [], results: {} }, 12, { overhead: 3.25, tasks });
@@ -453,6 +470,13 @@ describe('renderText', () => {
         '  r1 (worker): 2 task(s), 0 failed in 1m 15s, passed.\n' +
         '  r2 (worker): 1 task(s), 1 failed, running.\n' +
         'Failed:\n  c\nFlaky:\n  b\n',
+    );
+  });
+
+  it('says how many processes a worker ran when it ran several', () => {
+    const workers = [{ id: '1', job: 'worker', runner: 'r1', processes: 2, status: 'running', started: 0, tasks: [] }];
+    expect(renderText({ workers, results: {} } as Parameters<typeof renderText>[0], 0)).toContain(
+      '  r1 (worker): 0 task(s) in 2 processes, 0 failed, running.\n',
     );
   });
 

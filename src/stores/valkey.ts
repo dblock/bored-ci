@@ -182,14 +182,15 @@ export class ValkeyRegistry implements Registry {
 // lost between taking it and recording it, and nothing once the queue stopped after bail failures. Retried tasks come
 // first, one at a time. An auto batch takes a share of the queue that leaves each worker still running, or expected and
 // not yet finished, about two more batches, so that batches shrink to one task as the queue empties, and no worker is
-// left with a large batch while the others have nothing to do. When the tasks have estimates, it also stops once its
+// left with a large batch while the others have nothing to do. A worker counts as many times as it runs processes, and
+// one that is expected as many times as the worker that takes the batch. When the tasks have estimates, it also stops once its
 // tasks reach the same share of the estimated time left, so that the slowest tasks do not share a batch. A time batch
 // takes that share of the estimated time left, but never less than the overhead of a batch, taking tasks from the front
 // of the queue while they fit in it, at least one and at most the largest batch; without estimates it is an auto batch.
-// It records when the worker took the batch, in the server's time, so that reporting it can time it.
+// It records when the worker's process took the batch, in the server's time, so that reporting it can time it.
 const TAKE = `${NOW}
 local function started()
-  redis.call('HSET', KEYS[8], ARGV[3], string.format('%d', now()))
+  redis.call('HSET', KEYS[8], ARGV[4], string.format('%d', now()))
 end
 if redis.call('EXISTS', KEYS[10]) == 1 then
   return {}
@@ -204,7 +205,12 @@ local size = tonumber(ARGV[2])
 if ARGV[1] ~= 'fixed' then
   local done = redis.call('SCARD', KEYS[5])
   local expected = tonumber(redis.call('HGET', KEYS[9], 'workers') or redis.call('HGET', KEYS[9], 'jobs') or '0')
-  local active = math.max(redis.call('SCARD', KEYS[4]) - done, expected - done, 1)
+  local running = 0
+  for _, processes in ipairs(redis.call('HVALS', KEYS[4])) do
+    running = running + tonumber(processes)
+  end
+  local own = tonumber(redis.call('HGET', KEYS[4], ARGV[3]) or '1')
+  local active = math.max(running, (expected - done) * own, 1)
   local share = math.max(math.min(size, math.ceil(redis.call('LLEN', KEYS[2]) / (2 * active))), 1)
   local overhead = redis.call('HGET', KEYS[9], 'overhead')
   if overhead then
@@ -250,18 +256,18 @@ return tasks
 // Records the result of a batch, given its failed tasks and then all of its tasks. A task counts only if it is still
 // in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
 // it is ignored. A failed task goes on the retry list while it has retries left, and is complete when it passes or runs
-// out of retries. The tasks that count, and the milliseconds since the worker took them, go on the list of timed
-// batches. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
+// out of retries. The tasks that count, and the milliseconds since the worker's process took them, go on the list of
+// timed batches. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
 // many tasks failed, so that workers take no more.
 const COMPLETE = `${NOW}
 local retries = tonumber(ARGV[1])
 local count = tonumber(ARGV[3])
 local failed = {}
-for i = 4, 3 + count do
+for i = 5, 4 + count do
   failed[ARGV[i]] = true
 end
 local counted = {}
-for i = 4 + count, #ARGV do
+for i = 5 + count, #ARGV do
   local t = ARGV[i]
   if redis.call('LREM', KEYS[1], 1, t) == 1 then
     table.insert(counted, t)
@@ -288,12 +294,12 @@ for i = 4 + count, #ARGV do
     end
   end
 end
-local started = redis.call('HGET', KEYS[7], ARGV[2])
+local started = redis.call('HGET', KEYS[7], ARGV[4])
 if started and #counted > 0 then
   local ms = now() - tonumber(started)
   redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted, worker = ARGV[2]}))
 end
-redis.call('HDEL', KEYS[7], ARGV[2])
+redis.call('HDEL', KEYS[7], ARGV[4])
 return 1
 `;
 
@@ -313,7 +319,8 @@ return 1
 `;
 
 // Puts a lost worker's in-flight tasks back at the front of the queue, in order, adding their estimates back to the
-// time left, and marks the worker lost and done. Its batch is never timed, since a late report finds no tasks to count.
+// time left, and marks the worker lost and done. Its batches are never timed, since a late report finds no tasks to
+// count.
 const REQUEUE = `
 local count = 0
 while true do
@@ -329,11 +336,20 @@ while true do
   count = count + 1
 end
 redis.call('HDEL', KEYS[8], ARGV[1])
+for process = 2, tonumber(redis.call('HGET', KEYS[9], ARGV[1]) or '1') do
+  redis.call('HDEL', KEYS[8], ARGV[1] .. ':' .. process)
+end
+redis.call('HDEL', KEYS[9], ARGV[1])
 redis.call('HSET', KEYS[3], 'status', 'lost')
 redis.call('SADD', KEYS[4], ARGV[1])
 redis.call('RPUSH', KEYS[5], ARGV[1])
 return count
 `;
+
+// The field of the started hash for the batch that a process of a worker runs, the first under the worker's id alone.
+function batchOf(id: string, process: number): string {
+  return process === 1 ? id : `${id}:${process}`;
+}
 
 // The queue in Valkey, all under one key prefix, kept atomic with Lua scripts.
 export class ValkeyQueue implements Queue {
@@ -405,11 +421,14 @@ export class ValkeyQueue implements Queue {
   // Registers a worker and starts its heartbeat, returning its id.
   async register(info: WorkerInfo, heartbeatSeconds: number): Promise<string> {
     const id = String(await this.client.incr(this.key('sequence')));
+    const processes = info.processes ?? 1;
     const multi = this.client.multi();
     if (info.jobs !== undefined) multi.hset(this.key('options'), 'jobs', info.jobs);
+    if (processes > 1) multi.hset(this.key('worker', id), 'processes', processes);
     await multi
       .hset(this.key('worker', id), 'job', info.job, 'runner', info.runner, 'status', 'running', 'started', Date.now())
       .sadd(this.key('workers'), id)
+      .hset(this.key('processes'), id, processes)
       .set(this.key('heartbeat', id), 1, 'EX', heartbeatSeconds)
       .exec();
     return id;
@@ -419,14 +438,14 @@ export class ValkeyQueue implements Queue {
     await this.client.set(this.key('heartbeat', id), 1, 'EX', heartbeatSeconds);
   }
 
-  async take(id: string, batching: Batching): Promise<string[]> {
+  async take(id: string, batching: Batching, process = 1): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
       10,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
-      this.key('workers'),
+      this.key('processes'),
       this.key('done'),
       this.key('estimates'),
       this.key('estimated'),
@@ -436,10 +455,11 @@ export class ValkeyQueue implements Queue {
       batching.kind,
       batchLimit(batching),
       id,
+      batchOf(id, process),
     )) as string[];
   }
 
-  async complete(id: string, tasks: string[], failed: string[], retries: number): Promise<void> {
+  async complete(id: string, tasks: string[], failed: string[], retries: number, process = 1): Promise<void> {
     if (tasks.length === 0) return;
     await this.client.eval(
       COMPLETE,
@@ -459,6 +479,7 @@ export class ValkeyQueue implements Queue {
       retries,
       id,
       failed.length,
+      batchOf(id, process),
       ...failed,
       ...tasks,
     );
@@ -472,6 +493,7 @@ export class ValkeyQueue implements Queue {
       .multi()
       .hset(this.key('worker', id), 'status', failed.length > 0 ? 'failed' : 'passed', 'finished', Date.now())
       .sadd(this.key('done'), id)
+      .hdel(this.key('processes'), id)
       .rpush(this.key('signals'), id)
       .exec();
     return failed;
@@ -540,7 +562,7 @@ export class ValkeyQueue implements Queue {
       if ((await this.client.exists(this.key('heartbeat', id))) === 1) continue;
       await this.client.eval(
         REQUEUE,
-        8,
+        9,
         this.key('inflight', id),
         this.key('queue'),
         this.key('worker', id),
@@ -549,6 +571,7 @@ export class ValkeyQueue implements Queue {
         this.key('estimates'),
         this.key('estimated'),
         this.key('started'),
+        this.key('processes'),
         id,
       );
       lost.push(id);
@@ -575,6 +598,7 @@ export class ValkeyQueue implements Queue {
           id,
           job: hash.job ?? '',
           runner: hash.runner ?? '',
+          ...(hash.processes === undefined ? {} : { processes: Number(hash.processes) }),
           status: (hash.status ?? 'running') as WorkerStatus,
           started: Number(hash.started ?? 0),
           finished: hash.finished === undefined ? undefined : Number(hash.finished),

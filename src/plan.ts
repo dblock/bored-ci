@@ -46,6 +46,8 @@ export function cappedBatchSize(max: number, front: number[], remaining: number,
 export interface PlannedBatch {
   // The worker that takes the batch, from 1.
   worker: number;
+  // The process of the worker that takes it, from 1.
+  process: number;
   size: number;
 }
 
@@ -57,22 +59,23 @@ export interface Plan {
 }
 
 // Estimates how workers that start together split the tasks when every task takes as long, and so with timings as
-// without: each worker takes its next batch when it finishes the last one, the worker that is free first
-// taking first.
-export function plan(total: number, workers: number, batching: Batching): Plan {
-  const free = Array.from({ length: workers }, () => 0);
+// without: each process of each worker takes its next batch when it finishes the last one, the one that is free first
+// taking first, and the first processes of the workers before their second ones.
+export function plan(total: number, workers: number, batching: Batching, processes = 1): Plan {
+  const free = Array.from({ length: workers * processes }, () => 0);
   const tasks = Array.from({ length: workers }, () => 0);
   const batches: PlannedBatch[] = [];
   let queued = total;
   while (queued > 0) {
-    const worker = free.indexOf(Math.min(...free));
+    const turn = free.indexOf(Math.min(...free));
+    const worker = turn % workers;
     const size = Math.min(
       queued,
-      batching.kind === 'fixed' ? batching.size : autoBatchSize(batching.max, queued, workers),
+      batching.kind === 'fixed' ? batching.size : autoBatchSize(batching.max, queued, free.length),
     );
-    batches.push({ worker: worker + 1, size });
+    batches.push({ worker: worker + 1, process: Math.floor(turn / workers) + 1, size });
     tasks[worker]! += size;
-    free[worker]! += size;
+    free[turn]! += size;
     queued -= size;
   }
   return { batches, tasks };

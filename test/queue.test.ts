@@ -371,4 +371,79 @@ describe('ValkeyQueue', () => {
     expect(await waiting).toBe(id);
     expect(await q.waitForSignal(1)).toBeUndefined();
   });
+
+  it('lets each process of a worker take a batch, and times each', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
+    const id = await q.register({ ...info, processes: 2 }, 30);
+    expect(await q.take(id, fixed(1), 1)).toEqual(['a']);
+    expect(await q.take(id, fixed(1), 2)).toEqual(['b']);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await q.complete(id, ['b'], ['b'], 0, 2);
+    expect(await q.take(id, fixed(1), 2)).toEqual(['c']);
+    await q.complete(id, ['a'], [], 0, 1);
+    await q.complete(id, ['c'], [], 0, 2);
+    const batches = await q.batches();
+    expect(batches.map(({ tasks, worker }) => [tasks, worker])).toEqual([
+      [['b'], id],
+      [['a'], id],
+      [['c'], id],
+    ]);
+    // The first process ran its batch all along, and the second took another one meanwhile.
+    expect(batches[0]!.seconds).toBeGreaterThanOrEqual(0.04);
+    expect(batches[1]!.seconds).toBeGreaterThanOrEqual(batches[0]!.seconds);
+    expect(batches[2]!.seconds).toBeLessThan(batches[1]!.seconds);
+    expect(await q.finish(id)).toEqual(['b']);
+    const [worker] = (await q.summary()).workers;
+    expect(worker).toMatchObject({ id, processes: 2, status: 'failed', tasks: ['b', 'a', 'c'] });
+    expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1, registered: 1 });
+  });
+
+  it('counts the processes of workers when it sizes auto batches', async () => {
+    const batching = { kind: 'auto', max: 10 } as const;
+    const tasks = Array.from({ length: 40 }, (_, index) => `task-${index}`);
+    const q = queue();
+    await q.fill(tasks, { batching, retries: 0 });
+    const single = await q.register(info, 30);
+    // One worker with one process takes the largest batch, a share of 40 tasks that leaves it two more.
+    expect(await q.take(single, batching)).toHaveLength(10);
+    const several = await q.register({ ...info, processes: 4 }, 30);
+    // Five processes share the 30 tasks left.
+    expect(await q.take(several, batching, 1)).toHaveLength(3);
+    // A worker that finished no longer counts, and neither do its processes.
+    await q.finish(several);
+    expect(await q.take(single, batching)).toHaveLength(10);
+  });
+
+  it('counts each expected worker as many times as the worker that takes a batch has processes', async () => {
+    const batching = { kind: 'auto', max: 10 } as const;
+    const q = queue();
+    await q.fill(
+      Array.from({ length: 40 }, (_, index) => `task-${index}`),
+      { batching, retries: 0, workers: 2 },
+    );
+    const first = await q.register({ ...info, processes: 2 }, 30);
+    // The worker that has yet to start is expected to run two processes too.
+    expect(await q.take(first, batching, 1)).toHaveLength(5);
+  });
+
+  it('puts back the batches of every process of a lost worker, which then no longer counts', async () => {
+    const batching = { kind: 'auto', max: 10 } as const;
+    const q = queue();
+    await q.fill(
+      Array.from({ length: 16 }, (_, index) => `task-${index}`),
+      { batching, retries: 0 },
+    );
+    const lost = await q.register({ ...info, processes: 4 }, 1);
+    expect(await q.take(lost, batching, 1)).toEqual(['task-0', 'task-1']);
+    expect(await q.take(lost, batching, 3)).toEqual(['task-2', 'task-3']);
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    expect(await q.requeueLost()).toEqual([lost]);
+    // A late report from one of its processes counts no tasks and times no batch.
+    await q.complete(lost, ['task-2', 'task-3'], [], 0, 3);
+    expect(await q.batches()).toEqual([]);
+    const next = await q.register(info, 30);
+    // All 16 tasks are back, in order, for one process.
+    expect(await q.take(next, batching)).toEqual(Array.from({ length: 8 }, (_, index) => `task-${index}`));
+  });
 });

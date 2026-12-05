@@ -25,6 +25,15 @@ describe('plan', () => {
     expect(plan(5, 2, fixed(2)).batches.map(({ worker }) => worker)).toEqual([1, 2, 1]);
     expect(plan(3, 4, fixed(1)).tasks).toEqual([1, 1, 1, 0]);
     expect(plan(0, 2, auto())).toEqual({ batches: [], tasks: [0, 0] });
+    // Two workers with two processes each: every worker's first process takes a batch before any second one.
+    expect(plan(5, 2, fixed(1), 2).batches.map(({ worker, process }) => `${worker}.${process}`)).toEqual([
+      '1.1',
+      '2.1',
+      '1.2',
+      '2.2',
+      '1.1',
+    ]);
+    expect(plan(40, 1, auto(), 4).batches[0]).toEqual({ worker: 1, process: 1, size: 5 });
     expect(plan(42, 3, { kind: 'time', max: AUTO_BATCH_MAX })).toEqual(plan(42, 3, auto()));
   });
 
@@ -105,10 +114,13 @@ describe('plan', () => {
   });
 
   it('matches the batches that workers take from Valkey', async () => {
-    for (const [total, workers, batching] of [
-      [42, 3, auto()],
-      [200, 5, auto(20)],
-      [7, 2, fixed(3)],
+    for (const [total, workers, batching, processes] of [
+      [42, 3, auto(), 1],
+      [200, 5, auto(20), 1],
+      [7, 2, fixed(3), 1],
+      [42, 1, auto(), 3],
+      [200, 2, auto(20), 4],
+      [7, 2, fixed(2), 2],
     ] as const) {
       const q = queue();
       await q.fill(
@@ -117,12 +129,12 @@ describe('plan', () => {
       );
       const ids: string[] = [];
       for (let index = 0; index < workers; index++)
-        ids.push(await q.register({ job: 'worker', runner: `r${index}` }, 60));
-      for (const { worker, size } of plan(total, workers, batching).batches) {
+        ids.push(await q.register({ job: 'worker', runner: `r${index}`, processes }, 60));
+      for (const { worker, process, size } of plan(total, workers, batching, processes).batches) {
         const id = ids[worker - 1]!;
-        const tasks = await q.take(id, batching);
-        expect(tasks, `${total} tasks on ${workers} workers`).toHaveLength(size);
-        await q.complete(id, tasks, [], 0);
+        const tasks = await q.take(id, batching, process);
+        expect(tasks, `${total} tasks on ${workers} workers with ${processes} processes`).toHaveLength(size);
+        await q.complete(id, tasks, [], 0, process);
       }
       expect(await q.drained()).toBe(true);
     }

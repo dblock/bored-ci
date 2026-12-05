@@ -37,6 +37,8 @@ export interface WorkerInfo {
   runner: string;
   // The number of jobs in the worker's matrix, which batches count as workers when the coordinator was given no number.
   jobs?: number;
+  // The number of processes in which the worker runs batches at once, one without it.
+  processes?: number;
 }
 
 export interface Worker extends WorkerInfo {
@@ -71,11 +73,12 @@ export interface Queue {
   // Registers a worker and starts its heartbeat, returning its id.
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
   heartbeat(id: string, heartbeatSeconds: number): Promise<void>;
-  // Takes the next batch for a worker, retried tasks first, one at a time.
-  take(id: string, batching: Batching): Promise<string[]>;
-  // Records the result of a batch, in which the given tasks failed and the others passed, ignoring tasks that are no
-  // longer the worker's.
-  complete(id: string, tasks: string[], failed: string[], retries: number): Promise<void>;
+  // Takes the next batch for a worker, retried tasks first, one at a time, for one of its processes, counted from 1,
+  // each of which runs a batch at a time.
+  take(id: string, batching: Batching, process?: number): Promise<string[]>;
+  // Records the result of a batch that a process of a worker took, in which the given tasks failed and the others
+  // passed, ignoring tasks that are no longer the worker's.
+  complete(id: string, tasks: string[], failed: string[], retries: number, process?: number): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.
   finish(id: string): Promise<string[]>;
   failedTasks(id: string): Promise<string[]>;

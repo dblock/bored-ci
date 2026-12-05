@@ -102,6 +102,69 @@ describe('work', () => {
     expect(result.failed).toEqual([]);
   });
 
+  it('runs a batch in each of its processes at once, as one worker', async () => {
+    const q = queue();
+    const tasks = Array.from({ length: 12 }, (_, i) => `spec/${i}_spec.rb`);
+    await q.fill(tasks, { batching: fixed(1), retries: 0 });
+    const lines: string[] = [];
+    const used = new Set<number>();
+    let running = 0;
+    let most = 0;
+    const result = await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner', processes: 3 },
+      log: (line) => lines.push(line),
+      run: async (_batch, process) => {
+        used.add(process);
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        running -= 1;
+        return [];
+      },
+    });
+    expect([...result.tasks].sort()).toEqual([...tasks].sort());
+    expect([...used].sort()).toEqual([1, 2, 3]);
+    expect(most).toBe(3);
+    expect(await q.progress()).toEqual({ total: 12, completed: 12, done: 1, registered: 1 });
+    expect(lines).toEqual([`Registered as worker ${result.id}.`]);
+  });
+
+  it('says once that it is done when others stand by, whatever its processes', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
+    const other = await q.register({ job: 'worker', runner: 'other' }, 30);
+    await q.take(other, fixed(1));
+    expect(await q.standby(other, 30)).toBe(true);
+    const lines: string[] = [];
+    await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner', processes: 3 },
+      log: (line) => lines.push(line),
+      run: async () => [],
+    });
+    expect(lines.filter((line) => line.startsWith('The queue is empty'))).toHaveLength(1);
+  });
+
+  it('stops its other processes and fails when one cannot run a batch', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching: fixed(1), retries: 0 });
+    const ran: string[] = [];
+    const working = work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner', processes: 2 },
+      run: async (batch, process) => {
+        ran.push(...batch);
+        if (process === 2) throw new Error('The runner broke.');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return [];
+      },
+    });
+    await expect(working).rejects.toThrow('The runner broke.');
+    // The first process finished the batch that it was running and took no other.
+    expect(ran).toEqual(['a', 'b']);
+    expect((await q.progress()).completed).toBe(1);
+  });
+
   it('logs heartbeats that fail and goes on working', async () => {
     const q = queue();
     await q.fill(['a'], { batching: fixed(1), retries: 0 });
