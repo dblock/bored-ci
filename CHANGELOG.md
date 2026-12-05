@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (Next)
+## 0.3.0 (2026/12/05)
 
 - [#41](https://github.com/dblock/bored-ci/pull/41): Stop an auto batch once its tasks reach a share of the estimated time left, so that the slowest tasks no longer share the first batch - [@dblock](https://github.com/dblock).
 - [#42](https://github.com/dblock/bored-ci/pull/42): Document that the `workers` input sizes the first batches and that workers wait for every task to finish - [@dblock](https://github.com/dblock).
@@ -25,7 +25,6 @@
 - [#63](https://github.com/dblock/bored-ci/pull/63): Run the Alpine image of Valkey, half the download, so that the coordinator's store starts sooner - [@dblock](https://github.com/dblock).
 - [#64](https://github.com/dblock/bored-ci/pull/64): Let the coordinator's `store` input name a whole image, such as `valkey=public.ecr.aws/valkey/valkey:9.2-alpine`, to pull it from another registry - [@dblock](https://github.com/dblock).
 - [#65](https://github.com/dblock/bored-ci/pull/65): Stop a worker's `serve` runner that is still starting when the worker finishes, such as one that starts after the coordinator is done, instead of hanging until the job times out - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.2.0 (2026/12/05)
 
