@@ -9,6 +9,7 @@ Pinggy's
 Posebook
 Posebook's
 pytest
+rustdoc
 rubygems
 tinybench
 Valkey

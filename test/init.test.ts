@@ -46,6 +46,7 @@ const PROJECTS: Record<string, Record<string, string>[]> = {
     { 'requirements.txt': 'pytest==9.0.0\n' },
   ],
   go: [{ 'go.mod': 'module example.com/project\n' }],
+  cargo: [{ 'Cargo.toml': '[package]\nname = "project"\n' }],
 };
 
 describe('runners', () => {
@@ -102,7 +103,7 @@ describe('runners', () => {
 
   it('fail to name a list command without one runner, or for a runner that cannot list single tests', async () => {
     await expect(listCommand('files', await project({ 'README.md': '' }))).rejects.toThrow(
-      'Could not detect a test runner for list: files; name one of go, jest, minitest, pytest, rspec and vitest, as in list: rspec:files.',
+      'Could not detect a test runner for list: files; name one of cargo, go, jest, minitest, pytest, rspec and vitest, as in list: rspec:files.',
     );
     await expect(listCommand('tests', await project({ 'go.mod': '', 'pytest.ini': '' }))).rejects.toThrow(
       'Detected Go and pytest for list: tests; name one, as in list: go:tests.',
@@ -124,7 +125,7 @@ describe('runners', () => {
 
   it('fail on an unknown runner', () => {
     expect(() => findRunner('mocha')).toThrow(
-      'bored-ci has no runner named "mocha"; the runners are go, jest, minitest, pytest, rspec and vitest.',
+      'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, pytest, rspec and vitest.',
     );
   });
 
@@ -262,7 +263,7 @@ setup:
   it('are named like the ones that come with bored-ci, and are the runner of list strategies', async () => {
     const cwd = await withFiles({ 'ci/mocha.yml': MOCHA, Gemfile: '', 'spec/a_spec.rb': '' });
     const mocha = customRunner('ci/mocha.yml', cwd);
-    expect(runnerIds(mocha)).toBe('go, jest, minitest, mocha, pytest, rspec and vitest');
+    expect(runnerIds(mocha)).toBe('cargo, go, jest, minitest, mocha, pytest, rspec and vitest');
     expect(await mocha.detect(cwd)).toBeUndefined();
     expect(await listCommand('files', cwd, mocha)).toBe("find test -name '*.test.js' | sort");
     expect(await listCommand('suites', cwd, mocha)).toBe('ls -d test/*/');
@@ -361,7 +362,7 @@ describe('init', () => {
     const { code, err } = await capture(['init'], cwd);
     expect(code).toBe(1);
     expect(err).toBe(
-      `Could not detect a test runner; pass --runner with one of go, jest, minitest, pytest, rspec and vitest, or with the file of a custom runner.\n\n${init.usage}`,
+      `Could not detect a test runner; pass --runner with one of cargo, go, jest, minitest, pytest, rspec and vitest, or with the file of a custom runner.\n\n${init.usage}`,
     );
   });
 
@@ -438,7 +439,7 @@ describe('init', () => {
       ],
       [
         ['--runner', 'mocha'],
-        'bored-ci has no runner named "mocha"; the runners are go, jest, minitest, pytest, rspec and vitest.',
+        'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, pytest, rspec and vitest.',
       ],
     ]) {
       const { code, out, err } = await capture(['init', ...args!], cwd);

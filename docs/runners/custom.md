@@ -1,6 +1,6 @@
 # Custom Runners
 
-bored-ci knows the usual commands of [RSpec](rspec.md), [Minitest](minitest.md), [Jest](jest.md), [Vitest](vitest.md), [pytest](pytest.md) and [Go](go.md), so that a workflow says `list: files` and `run: rspec`. A project adds a custom runner, or changes one of these, with a file that the `runner` input of the coordinator and the workers names. The runners that come with bored-ci are files in the same format, in [`runners`](../../runners), such as [`runners/minitest.yml`](../../runners/minitest.yml), and make good starting points.
+bored-ci knows the usual commands of [RSpec](rspec.md), [Minitest](minitest.md), [Jest](jest.md), [Vitest](vitest.md), [pytest](pytest.md), [Go](go.md) and [Cargo](cargo.md), so that a workflow says `list: files` and `run: rspec`. A project adds a custom runner, or changes one of these, with a file that the `runner` input of the coordinator and the workers names. The runners that come with bored-ci are files in the same format, in [`runners`](../../runners), such as [`runners/minitest.yml`](../../runners/minitest.yml), and make good starting points.
 
 ```yaml
 # ci/mocha.yml
