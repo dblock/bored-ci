@@ -10,6 +10,9 @@ detect:
     mentions: \bpytest\b
 list:
   files: find tests -name 'test_*.py' | sort
+  tests: >-
+    out=$(pytest --collect-only -q) || { echo "$out" >&2; exit 1; };
+    echo "$out" | grep '::'
 run: pytest
 setup:
   worker:

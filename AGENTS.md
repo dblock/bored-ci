@@ -36,7 +36,7 @@ npm test
 npm run build
 ```
 
-`npm test` needs a Valkey server (see CONTRIBUTING) and reports coverage. After changing an adapter, also run `npm run test:adapters`, which needs `bundle install` in `demo` for the Ruby adapters; add a job for a new adapter to the `Ruby Adapters` or `Node Adapters` workflow. Add behavioral tests for new behavior and errors, aim for full coverage of `src` outside the action entry points, and explain any remaining gap in the pull request.
+`npm test` needs a Valkey server (see CONTRIBUTING) and reports coverage. After changing an adapter, also run `npm run test:adapters`, which needs `bundle install` in `demo` for the Ruby adapters; add a job for a new adapter to the `Ruby Adapters`, `Node Adapters` or `Python Adapters` workflow, which also test the list commands that need a test runner. Add behavioral tests for new behavior and errors, aim for full coverage of `src` outside the action entry points, and explain any remaining gap in the pull request.
 
 ## Pull Requests
 
