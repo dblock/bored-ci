@@ -119,7 +119,10 @@ $stdin.each_line do |line|
     names = loaded[task].flatten.map(&:name)
     BoredCI.failed.any? { |klass, test| names.include?(klass) && [nil, test].include?(wanted[task].last) }
   end
-  # Errors outside tests, such as in an after_run hook, fail the whole batch.
+  # Errors outside tests, such as in a reporter, fail the whole batch.
   failed = tasks if !passed && failed.empty?
   replies.puts JSON.generate(failed)
 end
+# The after_run hooks run once, when the worker is done, as minitest/autorun runs them, and one that fails fails the
+# adapter, which fails the worker.
+Minitest.class_variable_get(:@@after_run).reverse_each(&:call)

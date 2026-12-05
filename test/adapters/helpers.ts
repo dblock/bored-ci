@@ -30,7 +30,7 @@ export function adapter(file: string): string {
   return resolve('worker/adapters', file);
 }
 
-// A server for a command in a copy of a fixture project, with the lines it logs and how many times the fixture's
+// A server for a command in a copy of a fixture project, with the copy, the lines it logs and how many times the fixture's
 // helper loaded, which it counts in a loads file. The command replies where the worker's platform has it reply, unless
 // told where.
 export async function serveFixture(
@@ -43,7 +43,7 @@ export async function serveFixture(
   await cp(resolve('test/fixtures', fixture), dir, { recursive: true });
   const lines: string[] = [];
   const server = new Server(command, { cwd: dir, env, log: (line) => lines.push(line), replies });
-  return { server, lines, loads: async () => Number(await readFile(join(dir, 'loads'), 'utf8')) };
+  return { server, lines, dir, loads: async () => Number(await readFile(join(dir, 'loads'), 'utf8')) };
 }
 
 // Whether a command of a test runner is on the PATH.
