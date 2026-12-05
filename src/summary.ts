@@ -41,8 +41,14 @@ function tasksWith(summary: Summary, result: TaskResult): string[] {
 }
 
 // Renders the coordinator's job summary as Markdown, with the timings that it learned, if any, under the name of the
-// queue when the coordinator holds several.
-export function renderSummary(summary: Summary, total: number, timings?: Timings, name?: string): string {
+// queue when the coordinator holds several, and with the settings of the queue, if given.
+export function renderSummary(
+  summary: Summary,
+  total: number,
+  timings?: Timings,
+  name?: string,
+  settings?: string,
+): string {
   const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, ''];
   const failed = tasksWith(summary, 'failed');
   const flaky = tasksWith(summary, 'flaky');
@@ -50,6 +56,7 @@ export function renderSummary(summary: Summary, total: number, timings?: Timings
     `Ran ${total} task(s) on ${summary.workers.length} worker(s): ${failed.length} failed, ${flaky.length} flaky.`,
     '',
   );
+  if (settings !== undefined) lines.push(`Settings: ${settings}.`, '');
   if (summary.workers.length > 0) {
     lines.push(
       '| Worker | Job | Runner | Tasks | Failed | Duration | Status |',

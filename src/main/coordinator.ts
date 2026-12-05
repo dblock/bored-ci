@@ -18,8 +18,9 @@ import {
   parseTimings,
 } from '../inputs.js';
 import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
-import { queueKey, type Queue, type Registry } from '../queue.js';
+import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues } from '../queues.js';
+import { describeOptions, queueOptions } from '../settings.js';
 import { freePort, pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
 import { busySeconds, renderPhases, Stopwatch } from '../phases.js';
 import { parseStore } from '../stores/index.js';
@@ -56,17 +57,17 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const list = await listCommand(input, process.cwd(), custom);
   const workers = parseOptionalInteger('workers', core.getInput('workers'), 1);
   const expected = parseOptionalInteger('queues', core.getInput('queues'), 1);
-  const batching = parseBatch(core.getInput('batch'));
-  const retries = parseInteger('retries', core.getInput('retries'), 0);
+  const batching = parseBatch(core.getInput('batch') || 'auto');
+  const retries = parseInteger('retries', core.getInput('retries') || '0', 0);
   const bail = parseInteger('bail', core.getInput('bail') || '0', 0);
   const standby = parseStandby(core.getInput('standby') || '0', workers);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
-  // Fixed batches hold as many tasks as they are told to, so only auto and time batches use timings.
   const prefix = parseTimings(core.getInput('timings'));
-  const timed = prefix !== undefined && batching.kind !== 'fixed';
+  // The options of every queue whose workers give none of their own.
+  const defaults: QueueOptions = { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) };
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
@@ -112,25 +113,24 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (list !== input) core.info(`Listing ${input.trim()} with: ${list}`);
     const listed = await stopwatch.time('list', listTasks(list));
     core.info(`Found ${listed.length} task(s).`);
-    // Every queue holds the same tasks, in the order of its own timings.
-    const order = async (name?: string) => {
+    // Every queue holds the same tasks, in the order of its own timings. Fixed batches hold as many tasks as they are
+    // told to, so only auto and time batches use timings.
+    const order = async (name: string | undefined, options: QueueOptions) => {
+      const timed = prefix !== undefined && options.batching.kind !== 'fixed';
       const key = timed ? `${prefix}-${queueKey(id, name, '-')}` : undefined;
       const say = labelled(name);
-      return { key, say, ...(key ? await orderByTimings(key, listed, cache, say) : { tasks: listed }) };
+      return { key, say, options, ...(key ? await orderByTimings(key, listed, cache, say) : { tasks: listed }) };
     };
     // The queue of workers that name none is filled before workers hear of the coordinator.
-    const first = await order();
+    const first = await order(undefined, defaults);
     const started = await starting;
     core.info(`Started ${store.image} in container ${started.container}.`);
-    const fill = async (name: string | undefined, { key, say, tasks, timings }: typeof first) => {
+    const fill = async (name: string | undefined, { key, say, options, tasks, timings }: typeof first) => {
       const queue = await store.kind.connect(started, queueKey(id, name, '/'), 60_000);
       queues.push(queue);
-      await queue.fill(
-        tasks,
-        { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) },
-        timings,
-      );
-      return { queue, key, say, timings };
+      await queue.fill(tasks, options, timings);
+      const waited = options.workers === undefined ? {} : { workers: options.workers };
+      return { queue, key, say, options, timings, ...waited };
     };
     const unnamed = await fill(undefined, first);
     const joining = (registry = await store.kind.registry(started, id, 60_000));
@@ -156,25 +156,32 @@ async function main(id: string, label: string | undefined): Promise<void> {
       unnamed,
       // A queue that workers name is filled when its first worker asks for it.
       open: async (name) => {
-        const filled = await fill(name, await order(name));
-        filled.say.info(`Queued ${listed.length} task(s) for the workers that asked for this queue.`);
+        // With the options of the coordinator, except where the first worker of the queue gave its own.
+        const options = queueOptions(defaults, await joining.settings(name));
+        const filled = await fill(name, await order(name, options));
+        filled.say.info(
+          `Queued ${listed.length} task(s) for the workers that asked for this queue, with ${describeOptions(options)}.`,
+        );
         return filled;
       },
       ...(expected === undefined ? {} : { expected }),
       tasks: listed.length,
-      ...(workers === undefined ? {} : { workers }),
       timeoutMs: timeoutSeconds * 1000,
       log: (name) => labelled(name).info,
     });
     stopwatch.lap('run');
     const results = [];
     for (const { name, opened: about, outcome } of held) {
-      const { queue, key, say, timings } = about;
+      const { queue, key, say, options, timings } = about;
       const summary = await queue.summary();
       const busy = busySeconds(await queue.batches().catch(() => []));
       const learned = key ? await recordTimings(key, queue, listed, timings, cache, say) : undefined;
       const heading = [label, name].filter((part) => part !== undefined).join(' ');
-      core.summary.addRaw(renderSummary(summary, listed.length, learned, heading === '' ? undefined : heading));
+      // A queue that workers named says what it ran with, which its first worker may have set.
+      const settings = name === undefined ? undefined : describeOptions(options);
+      core.summary.addRaw(
+        renderSummary(summary, listed.length, learned, heading === '' ? undefined : heading, settings),
+      );
       results.push({ name, say, outcome, results: { total: listed.length, ...summary, timings: learned, busy } });
     }
     await core.summary.write();

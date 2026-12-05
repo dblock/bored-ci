@@ -43,6 +43,11 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 | `queue`       |             | The queue to take tasks from, for a group of workers that runs every task. See [Several Queues](#several-queues).                                                                                                             |
 | `wait`        | `600`       | How long to wait for the coordinator, in seconds.                                                                                                                                                                             |
 | `replay`      | `60`        | When re-running only failed jobs, how long to wait for a coordinator before running the failed tasks again, in seconds; see [Running Jobs Again](failures.md#running-jobs-again).                                             |
+| `workers`     |             | The number of workers of the worker's `queue`, in place of the coordinator's `workers` for that queue. See [Several Queues](#several-queues).                                                                                 |
+| `batch`       |             | The `batch` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                           |
+| `retries`     |             | The `retries` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                         |
+| `bail`        |             | The `bail` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                            |
+| `standby`     |             | The `standby` of the worker's `queue`, in place of the coordinator's.                                                                                                                                                         |
 | `jobs`        | matrix size | The number of worker jobs. Set it only when the jobs of the matrix are not exactly the workers of the queue.                                                                                                                  |
 
 It sets the `tasks` output to the number of tasks it ran.
@@ -84,8 +89,37 @@ jobs:
 
 - `queues` is how many queues the coordinator waits for, so that it does not finish while the runners of one group are still starting. A worker that names one queue too many fails at once, with the queues that the coordinator has.
 - Without `queues`, the coordinator finishes when every queue it has heard from is done. Workers that ask for another queue after that fail, and say to set `queues`, rather than pass without running anything.
-- The other inputs apply to each queue: `workers` is the number of workers of one queue, and so is a worker's `jobs`, which is otherwise the size of the whole matrix. `timeout` is for all of them together.
+- The coordinator's other inputs apply to each queue: `workers` is the number of workers of one queue, and so is a worker's `jobs`, which is otherwise the size of the whole matrix. `timeout` is for all of them together.
 - Each queue has its own section in the summary, its own [timings](../DESIGN.md#timings), and its own results, which `bored-ci status` prints with `--queue`.
+
+### Settings of a Queue
+
+Queues that differ, such as one with slow tests that needs more workers and smaller batches, set `workers`, `batch`, `retries`, `bail` and `standby` on their workers. Each takes the place of the coordinator's input of the same name for that queue alone, and a queue whose workers leave one out takes the coordinator's.
+
+```yaml
+worker:
+  runs-on: ${{ matrix.entry.os }}
+  strategy:
+    matrix:
+      entry:
+        - { os: ubuntu-latest, worker: 1, workers: 3, batch: 'auto:5' }
+        - { os: ubuntu-latest, worker: 2, workers: 3, batch: 'auto:5' }
+        - { os: ubuntu-latest, worker: 3, workers: 3, batch: 'auto:5' }
+        - { os: windows-latest, worker: 1, workers: 1, batch: 20 }
+  steps:
+    - uses: actions/checkout@v7
+    - uses: dblock/bored-ci/worker@v0
+      with:
+        queue: ${{ matrix.entry.os }}
+        workers: ${{ matrix.entry.workers }}
+        batch: ${{ matrix.entry.batch }}
+        run: rspec
+```
+
+- The coordinator fills a queue when its first worker asks, with that worker's settings, so every worker of a queue gives the same ones. A worker that gives others fails at once, without running a task, and says which input differs.
+- `workers` is how many workers the coordinator waits for in that queue, and what `auto` and `time` batches count from the start, in place of `jobs`.
+- These inputs need `queue`: a worker that names no queue fails with them, since the coordinator fills its one queue before any worker starts. Set them on the coordinator instead.
+- The summary of each queue says what it ran with.
 
 ## One Action
 

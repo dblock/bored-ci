@@ -32,6 +32,16 @@ inputs:
     description: The id of the coordinator, from its id input; the default is the name input.
   queue:
     description: The queue to take tasks from, for a group of workers that runs every task, such as one for each operating system that share a coordinator; without it, the coordinator's one queue.
+  workers:
+    description: The number of workers of the worker's queue, in place of the coordinator's workers input for that queue; like batch, retries, bail and standby here, it needs the queue input, and every worker of a queue gives the same.
+  batch:
+    description: How many tasks a worker of the worker's queue takes at once, in place of the coordinator's batch input for that queue.
+  retries:
+    description: How many times to retry a failed task of the worker's queue, in place of the coordinator's retries input for that queue.
+  bail:
+    description: Stop the worker's queue after this many tasks fail, in place of the coordinator's bail input for that queue.
+  standby:
+    description: How many workers of the worker's queue stand by when it is empty, in place of the coordinator's standby input for that queue.
   jobs:
     description: The number of worker jobs, which batches count from the start when the coordinator has no workers input; the default is the number of jobs in the job's matrix.
     default: ${{ strategy.job-total }}

@@ -57,11 +57,16 @@ function find(document: unknown, name: string): Omit<Settings, 'path'> | undefin
   const mine = (step: Step) => uses(step, 'worker') && id(step, 'coordinator');
   const workerJob = jobs.find((job) => steps(job).some(mine));
   const worker = workerJob && steps(workerJob).find(mine);
-  if (worker?.with?.run !== undefined && inputs(worker).run !== undefined) settings.inputs.run = inputs(worker).run!;
-  const workers = settings.inputs.workers === undefined ? undefined : Number(settings.inputs.workers);
-  // A matrix of workers that name their queues holds the workers of every queue, as many for each.
+  const given = worker ? inputs(worker) : {};
+  if (given.run !== undefined) settings.inputs.run = given.run;
+  // Workers that name their queue may give its batch and its number of workers in place of the coordinator's.
+  if (given.batch !== undefined) settings.inputs.batch = given.batch;
+  const count = given.workers ?? settings.inputs.workers;
+  const workers = count === undefined ? undefined : Number(count);
+  // A matrix of workers that name their queues holds the workers of every queue, as many for each unless the workers
+  // say how many their queue has, as in an expression, which only the run knows.
   const queues = worker?.with?.queue === undefined ? 1 : Number(settings.inputs.queues ?? 1);
-  const jobsInMatrix = matrixSize(workerJob?.strategy?.matrix);
+  const jobsInMatrix = worker?.with?.workers === undefined ? matrixSize(workerJob?.strategy?.matrix) : undefined;
   const each =
     jobsInMatrix !== undefined && Number.isInteger(jobsInMatrix / queues) ? jobsInMatrix / queues : undefined;
   settings.workers = Number.isInteger(workers) ? workers : each;

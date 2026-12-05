@@ -8,6 +8,7 @@ import type {
   Joined,
   Queue,
   QueueOptions,
+  QueueSettings,
   Registry,
   Summary,
   TaskResult,
@@ -79,10 +80,11 @@ export async function connectValkeyRegistry(endpoint: Endpoint, id: string, time
 }
 
 // Adds a queue to those that joined, in one step with the checks that it may: a queue that joined before always may,
-// and a new one may not once the coordinator finished or has as many queues as it expects.
+// and a new one may not once the coordinator finished or has as many queues as it expects. A new queue keeps the
+// settings of the worker that asks, and every worker hears the settings that its queue kept.
 const JOIN = `
 if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then
-  return {'joined'}
+  return {'joined', redis.call('HGET', KEYS[4], ARGV[1]) or '{}'}
 end
 local reason
 if redis.call('EXISTS', KEYS[2]) == 1 then
@@ -99,7 +101,8 @@ if reason then
   return queues
 end
 redis.call('SADD', KEYS[1], ARGV[1])
-return {'joined'}
+redis.call('HSET', KEYS[4], ARGV[1], ARGV[2])
+return {'joined', ARGV[2]}
 `;
 
 // Stops more queues from joining, in one step with the check that no more have than the coordinator knows of.
@@ -130,18 +133,24 @@ export class ValkeyRegistry implements Registry {
     await this.client.set(this.key('limit'), queues);
   }
 
-  async join(queue: string): Promise<Joined> {
-    const [reason, ...queues] = (await this.client.eval(
+  async join(queue: string, settings: QueueSettings = {}): Promise<Joined> {
+    const [reason, ...rest] = (await this.client.eval(
       JOIN,
-      3,
+      4,
       this.key('joined'),
       this.key('finished'),
       this.key('limit'),
+      this.key('settings'),
       queue,
+      JSON.stringify(settings),
     )) as string[];
     return reason === 'joined'
-      ? { joined: true }
-      : { joined: false, reason: reason as 'full' | 'finished', queues: queues.sort() };
+      ? { joined: true, settings: JSON.parse(rest[0]!) as QueueSettings }
+      : { joined: false, reason: reason as 'full' | 'finished', queues: rest.sort() };
+  }
+
+  async settings(queue: string): Promise<QueueSettings> {
+    return JSON.parse((await this.client.hget(this.key('settings'), queue)) ?? '{}') as QueueSettings;
   }
 
   async joined(): Promise<string[]> {

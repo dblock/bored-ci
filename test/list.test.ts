@@ -112,6 +112,13 @@ describe('list', () => {
       'b.yml': queues.replace('          queues: 2\n', '').replace('worker: 2 }', 'w: 3 }'),
     });
     expect((await capture(['list', '--name', 'suites'], unknown)).out).toContain('4 workers with batch');
+    // Workers that give the batch and the number of workers of their queue replace the coordinator's.
+    const settings = (lines: string) => queues.replace('          run: echo\n', `          run: echo\n${lines}`);
+    const own = await project({ 'b.yml': settings('          workers: 5\n          batch: 4\n') });
+    expect((await capture(['list', '--name', 'suites'], own)).out).toContain('5 workers with batch 4');
+    // In an expression, only the run knows how many workers a queue has.
+    const varying = await project({ 'b.yml': settings('          workers: ${{ matrix.entry.workers }}\n') });
+    expect((await capture(['list', '--name', 'suites'], varying)).out).toContain('3 workers with batch auto');
   });
 
   it('falls back to 3 workers when the workflow does not say how many', async () => {

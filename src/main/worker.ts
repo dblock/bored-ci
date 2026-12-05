@@ -20,7 +20,8 @@ import {
   parseRunner,
 } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
-import { queueKey } from '../queue.js';
+import { queueKey, type QueueSettings } from '../queue.js';
+import { disagreement, parseSettings } from '../settings.js';
 import { Server } from '../serve.js';
 import { findStore, type StoreKind } from '../stores/index.js';
 import { replay, work } from '../worker.js';
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
   // The coordinator's id is the coordinator input, or else the name input, as it is the coordinator's.
   const id = parseOptionalName(core.getInput('coordinator'), 'coordinator') ?? parseName(core.getInput('name'));
   const group = parseOptionalName(core.getInput('queue'), 'queue');
+  const settings = parseSettings((name) => core.getInput(name), group);
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
@@ -45,7 +47,7 @@ async function main(): Promise<void> {
   const ready = server?.start();
   ready?.catch(() => {});
   try {
-    await runQueue(id, group, waitSeconds, replaySeconds, runner.command, server, ready);
+    await runQueue(id, group, settings, waitSeconds, replaySeconds, runner.command, server, ready);
   } finally {
     const status = await server?.stop();
     // Such as when a hook that the runner runs once, after every batch, failed.
@@ -56,6 +58,7 @@ async function main(): Promise<void> {
 async function runQueue(
   id: string,
   group: string | undefined,
+  settings: QueueSettings,
   waitSeconds: number,
   replaySeconds: number,
   run: string,
@@ -100,7 +103,7 @@ async function runQueue(
       // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
       await passage.check();
     }
-    if (group !== undefined) await join(store, passage ?? endpoint, id, group);
+    if (group !== undefined) await join(store, passage ?? endpoint, id, group, settings);
     queue = await store.connect(passage ?? endpoint, queueKey(id, group, '/'), 60_000);
   } catch (error) {
     passage?.close();
@@ -144,11 +147,18 @@ function missed(group: string | undefined): string {
     : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.`;
 }
 
-// Asks the coordinator for the queue that this worker names, and waits until it has filled it.
-async function join(store: StoreKind, endpoint: Endpoint, id: string, group: string): Promise<void> {
+// Asks the coordinator for the queue that this worker names, with the settings it gives for it, and waits until it
+// has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
+async function join(
+  store: StoreKind,
+  endpoint: Endpoint,
+  id: string,
+  group: string,
+  settings: QueueSettings,
+): Promise<void> {
   const registry = await store.registry(endpoint, id, 60_000);
   try {
-    const answer = await registry.join(group);
+    const answer = await registry.join(group, settings);
     if (!answer.joined) {
       throw new Error(
         answer.reason === 'finished'
@@ -156,6 +166,8 @@ async function join(store: StoreKind, endpoint: Endpoint, id: string, group: str
           : `The coordinator has as many queues as its queues input says, ${answer.queues.join(', ')}, so it has none for ${group}.`,
       );
     }
+    const differs = disagreement(group, settings, answer.settings);
+    if (differs !== undefined) throw new Error(differs);
     const deadline = Date.now() + 120_000;
     while (!(await registry.isReady(group))) {
       if (Date.now() >= deadline)

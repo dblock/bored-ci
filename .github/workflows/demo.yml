@@ -15,7 +15,9 @@ concurrency:
 jobs:
   # One coordinator, found by its id, holds a queue for each group of workers, and each group runs the RSpec specs in
   # demo end to end, through the public tunnels: two workers on Linux, one on Windows, where bash does not pass file
-  # descriptor 3 on to the serve command, and one that uses the action at the root of the repository.
+  # descriptor 3 on to the serve command, and one that uses the action at the root of the repository. The queues differ:
+  # the workers on Linux and on Windows give the number of workers and the batch of theirs, and the third takes the
+  # coordinator's.
   coordinator:
     name: Coordinator
     runs-on: ubuntu-latest
@@ -53,10 +55,10 @@ jobs:
       fail-fast: false
       matrix:
         entry:
-          - { name: Linux Worker 1, os: ubuntu-latest, queue: linux, jobs: 2, action: worker }
-          - { name: Linux Worker 2, os: ubuntu-latest, queue: linux, jobs: 2, action: worker }
-          - { name: Windows Worker, os: windows-latest, queue: windows, jobs: 1, action: worker }
-          - { name: Root Action Worker, os: ubuntu-latest, queue: root, jobs: 1, action: root }
+          - { name: Linux Worker 1, os: ubuntu-latest, queue: linux, workers: 2, batch: 1, action: worker }
+          - { name: Linux Worker 2, os: ubuntu-latest, queue: linux, workers: 2, batch: 1, action: worker }
+          - { name: Windows Worker, os: windows-latest, queue: windows, workers: 1, batch: 'auto:4', action: worker }
+          - { name: Root Action Worker, os: ubuntu-latest, queue: root, action: root }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -76,7 +78,8 @@ jobs:
         with:
           coordinator: demo
           queue: ${{ matrix.entry.queue }}
-          jobs: ${{ matrix.entry.jobs }}
+          workers: ${{ matrix.entry.workers }}
+          batch: ${{ matrix.entry.batch }}
           serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
       - name: Work with the Root Action
         if: matrix.entry.action == 'root'
@@ -84,5 +87,6 @@ jobs:
         with:
           coordinator: demo
           queue: ${{ matrix.entry.queue }}
-          jobs: ${{ matrix.entry.jobs }}
+          workers: ${{ matrix.entry.workers }}
+          batch: ${{ matrix.entry.batch }}
           serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

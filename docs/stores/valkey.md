@@ -30,7 +30,7 @@ Valkey runs without a password behind the coordinator's gate, which lets a conne
 
 ## Keys
 
-The queue's keys all start with the queue's name, `bored-ci` by default. A queue that workers name with the `queue` input has the keys of its own under `<name>/<queue>`, and the coordinator's registry of those queues is under `<name>/registry`: the `joined` set of the queues that workers asked for, the `ready` set of those that the coordinator has filled, the `limit` from the `queues` input, and `finished` once no more may join.
+The queue's keys all start with the queue's name, `bored-ci` by default. A queue that workers name with the `queue` input has the keys of its own under `<name>/<queue>`, and the coordinator's registry of those queues is under `<name>/registry`: the `joined` set of the queues that workers asked for, the `settings` hash of what the first worker of each gave for its `workers`, `batch`, `retries`, `bail` and `standby` inputs, as JSON, the `ready` set of those that the coordinator has filled, the `limit` from the `queues` input, and `finished` once no more may join.
 
 | Key                  | Type       | Holds                                                                                                                                                                                         |
 | -------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
