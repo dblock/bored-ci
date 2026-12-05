@@ -7,6 +7,9 @@ import {
   publishDone,
   publishEndpoint,
   publishFailure,
+  previousResults,
+  publishResults,
+  type Results,
 } from '../src/endpoint.js';
 import { MemoryArtifacts } from './helpers/artifacts.js';
 
@@ -69,5 +72,52 @@ describe('publishEndpoint and discoverEndpoint', () => {
     await expect(discoverEndpoint('queue', 1_000, 100, () => {}, artifacts.client())).rejects.toThrow(
       'The coordinator did not publish queue-endpoint-1 within 1 second(s); check that a coordinator with the same name runs in this workflow.',
     );
+  });
+});
+
+describe('previousResults', () => {
+  const results: Results = { total: 2, workers: [], results: { a: 'passed', b: 'failed' } };
+
+  it('finds the latest earlier attempt whose coordinator finished, skipping attempts that replayed', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishResults('queue', { ...results, results: { a: 'failed' } }, artifacts.client());
+    await publishDone('queue', artifacts.client());
+    // Attempt 1's artifacts are named as such, so publish attempt 2's by hand.
+    process.env.GITHUB_RUN_ATTEMPT = '2';
+    try {
+      await publishResults('queue', results, artifacts.client());
+      await publishDone('queue', artifacts.client());
+    } finally {
+      delete process.env.GITHUB_RUN_ATTEMPT;
+    }
+    const lines: string[] = [];
+    expect(await previousResults('queue', 4, (line) => lines.push(line), artifacts.client())).toEqual({
+      attempt: 2,
+      results,
+    });
+    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toEqual({
+      attempt: 1,
+      results: { ...results, results: { a: 'failed' } },
+    });
+    expect(lines).toEqual([]);
+  });
+
+  it('finds nothing in a first attempt or when no earlier coordinator finished', async () => {
+    const artifacts = new MemoryArtifacts();
+    expect(await previousResults('queue', 1, () => {}, artifacts.client())).toBeUndefined();
+    await publishResults('queue', results, artifacts.client());
+    expect(await previousResults('queue', 3, () => {}, artifacts.client())).toBeUndefined();
+  });
+
+  it('finds nothing, saying why, when the artifacts cannot be read', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishDone('queue', artifacts.client());
+    const lines: string[] = [];
+    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
+    expect(lines).toEqual([expect.stringMatching(/^Could not read queue-results-1: /)]);
+    artifacts.failures = 1;
+    lines.length = 0;
+    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
+    expect(lines).toEqual(['Could not read queue-done-1: The artifact service is unavailable.']);
   });
 });
