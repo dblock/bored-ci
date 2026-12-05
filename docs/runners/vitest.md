@@ -1,5 +1,7 @@
 # Vitest
 
+The commands that `list: files` and `run: vitest` name are those of the runner in [`runners/vitest.yml`](../../runners/vitest.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists test files with the configuration of Vitest, and each worker runs a batch of them:
 
 ```yaml

@@ -1,5 +1,7 @@
 # Minitest
 
+The commands that `list: files` and `run: minitest` name are those of the runner in [`runners/minitest.yml`](../../runners/minitest.yml); a [custom runner](custom.md) changes them.
+
 The coordinator lists test files, and each worker requires a batch of them with Ruby, which runs their tests when it exits:
 
 ```yaml

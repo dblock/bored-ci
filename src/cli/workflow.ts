@@ -1,11 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { parseName } from '../inputs.js';
-import { listCommand } from '../runners.js';
+import { parseCustomRunner, parseName } from '../inputs.js';
+import { listCommand, type Runner } from '../runners.js';
 import type { Batching } from '../queue.js';
 import { UsageError, type Values } from './command.js';
-import { batch, integer, option } from './options.js';
+import { batch, git, integer, option } from './options.js';
 
 // The coordinator and worker settings in a workflow, for commands that run or plan what the workflow would.
 export interface Settings {
@@ -101,6 +101,7 @@ export async function readSettings(
 // The options that commands which run or plan what the workflow would share, with their help.
 export const WORKFLOW_OPTIONS = {
   list: { type: 'string' },
+  runner: { type: 'string' },
   workers: { type: 'string' },
   batch: { type: 'string' },
   workflow: { type: 'string' },
@@ -108,6 +109,7 @@ export const WORKFLOW_OPTIONS = {
 } as const;
 
 export const WORKFLOW_HELP = `  --list <command>    The list command (default the coordinator's list input).
+  --runner <path>     The file of a custom runner (default the coordinator's runner input).
   --workers <n>       The number of worker jobs (default the workflow's, else 3).
   --batch <batch>     The batch input, such as auto:20 or 5 (default the coordinator's, else auto).
   --workflow <path>   The workflow to read (default the one in .github/workflows with the coordinator).
@@ -118,8 +120,21 @@ export interface Resolved {
   name: string;
   settings?: Settings;
   list: string;
+  // The custom runner that the runner option or the coordinator's runner input names.
+  custom?: Runner;
   workers: number;
   batching: Batching;
+}
+
+// The root of the repository that a directory is in, where the actions run, or else the directory.
+export async function repositoryRoot(cwd: string): Promise<string> {
+  return (await git(cwd, 'rev-parse', '--show-toplevel')) ?? cwd;
+}
+
+// Reads the custom runner that a path names, looked for from the directory and then from the root of the repository.
+export async function customRunnerIn(path: string, cwd: string): Promise<Runner | undefined> {
+  const root = await repositoryRoot(cwd);
+  return option(() => parseCustomRunner(path, cwd, root));
 }
 
 // Resolves the list command, number of workers and batching from the options, else the workflow, else the defaults.
@@ -137,14 +152,16 @@ export async function resolveSettings(values: Values, cwd: string): Promise<Reso
   const workers =
     values.workers === undefined ? (settings?.workers ?? 3) : integer('workers', values.workers as string, 1);
   const batching = batch((values.batch as string | undefined) ?? settings?.inputs.batch ?? 'auto');
+  const custom = await customRunnerIn((values.runner as string | undefined) ?? settings?.inputs.runner ?? '', cwd);
   return {
     name,
     settings,
-    list: await listCommand(list, cwd).catch((error: unknown) =>
+    list: await listCommand(list, cwd, custom).catch((error: unknown) =>
       option(() => {
         throw error;
       }),
     ),
+    ...(custom ? { custom } : {}),
     workers,
     batching,
   };

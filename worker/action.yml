@@ -16,6 +16,9 @@ inputs:
       on a line and replies on file descriptor 3, first with ready and then with a JSON array of the failed tasks of
       each batch, or the name of an adapter that comes with the worker, rspec, minitest, jest or vitest; set either run or serve.
     required: false
+  runner:
+    description: >-
+      The file of a custom test runner, which the list, run and serve inputs then name like the ones that come with bored-ci, and which list: files uses. Looked for with or without .yml in the working directory, then in the root of the repository, then in .github/bored-ci/runners.
   wait:
     description: How long to wait for the coordinator to publish its queue, in seconds.
     default: '600'

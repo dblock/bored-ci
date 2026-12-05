@@ -1,4 +1,4 @@
-import { adapterCommand, runCommand as namedRunCommand } from './runners.js';
+import { adapterCommand, customRunner, runCommand as namedRunCommand, type Runner as TestRunner } from './runners.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Auth } from './endpoint.js';
@@ -67,15 +67,15 @@ export type Runner = { kind: 'run' | 'serve'; command: string };
 // Parses the worker's run and serve inputs, exactly one of which must be set: run starts a command for each batch, and
 // serve starts one once that speaks the serve protocol. A run input that is the id of a test runner runs its usual
 // command. A serve input that names a test runner with an adapter, with or
-// without arguments for it, runs that adapter.
-export function parseRunner(run: string, serve: string): Runner {
+// without arguments for it, runs that adapter. The test runners include a custom one.
+export function parseRunner(run: string, serve: string, custom?: TestRunner): Runner {
   const [runCommand, serveCommand] = [run.trim(), serve.trim()];
   if ((runCommand === '') === (serveCommand === '')) {
     throw new Error('Set exactly one of the run and serve inputs, not both or neither.');
   }
-  if (runCommand !== '') return { kind: 'run', command: namedRunCommand(runCommand) };
+  if (runCommand !== '') return { kind: 'run', command: namedRunCommand(runCommand, custom) };
   const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
-  const adapter = adapterCommand(name);
+  const adapter = adapterCommand(name, custom);
   return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };
 }
 
@@ -118,4 +118,9 @@ export function parseName(value: string): string {
     );
   }
   return trimmed;
+}
+
+// Reads the runner input of both actions, which names the file of a custom runner, when it is set.
+export function parseCustomRunner(path: string, cwd: string, root = cwd): TestRunner | undefined {
+  return path.trim() === '' ? undefined : customRunner(path.trim(), cwd, root);
 }

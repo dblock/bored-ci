@@ -14,14 +14,14 @@ Wrote .github/workflows/bored-ci.yml, which runs the tests on 3 worker(s) with b
 
 It detects the runner from files in the current directory: a `Gemfile` and a `spec` directory for RSpec, a `Gemfile` and a `test` directory for Minitest, a Jest configuration or `jest` in `package.json` for Jest, a Vitest configuration or `vitest` in `package.json` for Vitest, a pytest configuration or `pytest` in `pyproject.toml`, `requirements.txt` or `setup.cfg` for pytest, and `go.mod` for Go. When it finds none or more than one, pass `--runner`; the workflow then names the runner in the coordinator's `list` input, as in `list: rspec:files`, since the coordinator detects it the same way.
 
-| Option      | Default                          | Description                                                                |
-| ----------- | -------------------------------- | -------------------------------------------------------------------------- |
-| `--runner`  | detected                         | The test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest` or `go`.  |
-| `--workers` | `3`                              | The number of worker jobs.                                                 |
-| `--batch`   | `auto`                           | The coordinator's [`batch`](../README.md#coordinator) input.               |
-| `--branch`  | the repository's default branch  | The branch that pushes run the workflow on.                                |
-| `--output`  | `.github/workflows/bored-ci.yml` | Where to write the workflow, or `-` to print it.                           |
-| `--force`   |                                  | Overwrite an existing workflow; without it, `init` refuses to replace one. |
+| Option      | Default                          | Description                                                                                                                    |
+| ----------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--runner`  | detected                         | The test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest` or `go`, or the file of a [custom runner](runners/custom.md). |
+| `--workers` | `3`                              | The number of worker jobs.                                                                                                     |
+| `--batch`   | `auto`                           | The coordinator's [`batch`](../README.md#coordinator) input.                                                                   |
+| `--branch`  | the repository's default branch  | The branch that pushes run the workflow on.                                                                                    |
+| `--output`  | `.github/workflows/bored-ci.yml` | Where to write the workflow, or `-` to print it.                                                                               |
+| `--force`   |                                  | Overwrite an existing workflow; without it, `init` refuses to replace one.                                                     |
 
 The workflow is a starting point: adjust its setup steps, such as the Ruby, Node, Python or Go version and how dependencies install, to match the project.
 
@@ -41,6 +41,7 @@ The estimate assumes that every task takes as long and that the workers start to
 | Option       | Default                                | Description                                                                       |
 | ------------ | -------------------------------------- | --------------------------------------------------------------------------------- |
 | `--list`     | the coordinator's `list`               | The list command, run with `bash` in the current directory.                       |
+| `--runner`   | the coordinator's `runner`             | The file of a [custom runner](runners/custom.md).                                 |
 | `--workers`  | the workflow's, else `3`               | The number of worker jobs.                                                        |
 | `--batch`    | the coordinator's `batch`, else `auto` | The [`batch`](../README.md#coordinator) input.                                    |
 | `--workflow` | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                       |

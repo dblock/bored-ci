@@ -1,0 +1,78 @@
+# Custom Runners
+
+bored-ci knows the usual commands of [RSpec](rspec.md), [Minitest](minitest.md), [Jest](jest.md), [Vitest](vitest.md), [pytest](pytest.md) and [Go](go.md), so that a workflow says `list: files` and `run: rspec`. A project adds a custom runner, or changes one of these, with a file that the `runner` input of the coordinator and the workers names. The runners that come with bored-ci are files in the same format, in [`runners`](../../runners), such as [`runners/minitest.yml`](../../runners/minitest.yml), and make good starting points.
+
+```yaml
+# ci/mocha.yml
+name: Mocha
+list:
+  files: find test -name '*.test.js' | sort
+  suites: ls -d test/*/
+run: npx mocha
+setup:
+  worker:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci
+```
+
+The name of the file is the id of the runner, here `mocha`. A workflow then names Mocha as it would a runner that comes with bored-ci, in both jobs, which need the checkout to read the file.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  coordinator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dblock/bored-ci/coordinator@v0
+        with:
+          runner: ci/mocha.yml
+          list: files
+
+  worker:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          cache: npm
+      - run: npm ci
+      - uses: dblock/bored-ci/worker@v0
+        with:
+          runner: ci/mocha.yml
+          run: mocha
+```
+
+- `list: files` runs the `files` command of the custom runner, whichever runners the project's files show, and `list: suites` its `suites` command. `list: mocha:files` and `list: rspec:files` still name a runner.
+- `run: mocha` runs `npx mocha` with each batch of tasks as arguments, and `serve: mocha` would run the `serve` command of a runner that has one.
+- `npx bored-ci init --runner ci/mocha.yml` writes this workflow, with the `setup` steps. The [`bored-ci` command](../cli.md) reads the `runner` input from the workflow, or takes `--runner`.
+
+## Where the File Lives
+
+The `runner` input is a path, with or without `.yml`. bored-ci looks for it in the working directory, then in the root of the repository, then in `.github/bored-ci/runners` in the root, and takes the first file that exists. So `runner: mocha` finds `.github/bored-ci/runners/mocha.yml`, and `runner: ci/mocha.yml` finds the file above. It fails with the files that it looked for when there is none, and with what is wrong with a file that is not a valid runner.
+
+A file with the id of a runner that comes with bored-ci replaces it, for example `ci/rspec.yml` to list the specs of another directory.
+
+## Format
+
+| Field    | Required | Description                                                                                                                                                                                                                                                                                                        |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`   | yes      | The name to show.                                                                                                                                                                                                                                                                                                  |
+| `detect` |          | Rules by which `list: files` and `bored-ci init` find the runner in a project's root directory, which a custom runner does not need: the first that holds winning: `exists` with files that are all there, `matches` with a regular expression for a file name, or `file` with a regular expression in `mentions`. |
+| `list`   | yes      | Commands that print tasks, by the strategy that names them in `list: <strategy>`: `files` is required, and `tests` lists single tests for an adapter that runs them.                                                                                                                                               |
+| `run`    | yes      | The command that runs a batch, which `run: <id>` names.                                                                                                                                                                                                                                                            |
+| `serve`  |          | The command that runs the runner's adapter in [`worker/adapters`](../../worker/adapters), which `serve: <id>` names.                                                                                                                                                                                               |
+| `setup`  |          | The steps after checkout that the `coordinator` and the `worker` jobs of the recipe need.                                                                                                                                                                                                                          |
+
+A `serve` command that reads `$BORED_CI_ADAPTERS` runs an adapter that comes with the worker, such as `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`; a custom runner otherwise serves with a script of its own that speaks the [serve protocol](../../DESIGN.md#serve).
+
+See [Contributing](../../CONTRIBUTING.md#test-runners) to add a runner to [`runners`](../../runners) for everyone.
