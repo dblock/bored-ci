@@ -56,4 +56,4 @@ esbuild bundles each action and the `bored-ci` command with everything they impo
 
 ## Logo
 
-The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [`scripts/logo.ts`](scripts/logo.ts) draws [`assets/logo.svg`](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ. [`assets/demo.svg`](assets/demo.svg), the chart in the README [Demo](README.md#demo), is written by hand from the measured runs that the Demo lists; update its bars, labels and description together.
+The logo is a tunnel that tasks leave, fanning out to the workers that run them, in the green of a passing check. [`scripts/logo.ts`](scripts/logo.ts) draws [`assets/logo.svg`](assets/logo.svg); change the script and run `npm run logo` to redraw it, since a test fails when the two differ. [`assets/demo.svg`](assets/demo.svg), the chart in the README [Results](README.md#results), is the [demo](https://github.com/dblock/ci-queue-actions-demo)'s `assets/results.svg` with the bored-ci bar in green; copy it again when the demo's numbers change, and update the table in the README with it.

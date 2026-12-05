@@ -23,7 +23,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.
 - Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens; describe changes to the handshake in [Security](docs/security.md).
 - Messages are full sentences ending with a period.
-- Keep the README inputs tables in step with `coordinator/action.yml` and `worker/action.yml`, and the inputs of the root `action.yml` in step with both, which a test checks.
+- Keep the inputs tables in `docs/configuration.md` in step with `coordinator/action.yml` and `worker/action.yml`, and the inputs of the root `action.yml` in step with both, which a test checks.
 - The actions run on the runner's Node 24; do not add a step to the actions that installs Node.
 
 ## Validation

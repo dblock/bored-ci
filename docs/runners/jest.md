@@ -1,6 +1,6 @@
 # Jest
 
-The commands that `list: files` and `run: jest` name are those of the runner in [`runners/jest.yml`](../../runners/jest.yml); a [custom runner](custom.md) changes them.
+The commands on this page come from [`runners/jest.yml`](../../runners/jest.yml). To change one, write it out in the workflow, or use a [custom runner](custom.md).
 
 The coordinator lists test files with Jest's own configuration, and each worker runs a batch of them:
 
@@ -39,15 +39,18 @@ jobs:
           run: jest
 ```
 
-`list: files` is short for `list: npx jest --listTests | sed "s|^$PWD/||" | sort`, and `run: jest` for `run: npx jest --runTestsByPath`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: jest:files` names it where a project has several.
+- `list: files` runs `npx jest --listTests | sed "s|^$PWD/||" | sort`.
+- `run: jest` runs `npx jest --runTestsByPath`.
 
-`jest --listTests` prints absolute paths, so `sed` makes them relative to the repository, which keeps the summary short. `--runTestsByPath` runs exactly the files given, rather than treating them as patterns that may match others. Each batch starts Node and Jest again, which can instead start [once](#loading-once).
+In a project with several test runners, name this one with `list: jest:files`.
 
-To skip installing dependencies in the coordinator, list the files with `find` instead, such as `find src -name '*.test.js' | sort`, as long as it matches the files that Jest would run.
+Jest lists the files, so the coordinator installs the project's dependencies. To skip that, list them with `find`, such as `list: find src -name '*.test.js' | sort`, as long as it matches the files that Jest would run.
+
+Each batch starts Node and Jest again, which can instead start [once](#loading-once).
 
 ## Loading Once
 
-With `serve: jest` instead of `run`, each worker starts Node and Jest once and runs every batch in the same process, using the adapter that comes with the worker:
+With `serve: jest` instead of `run`, each worker starts Node and Jest once and runs every batch in the same process:
 
 ```yaml
 - uses: dblock/bored-ci/worker@v0
@@ -55,6 +58,8 @@ With `serve: jest` instead of `run`, each worker starts Node and Jest once and r
     serve: jest
 ```
 
-The adapter runs `node "$BORED_CI_ADAPTERS/jest.mjs"` with the Jest that the project installed, and `serve: jest --ci` passes its arguments, such as `--ci`, `--runInBand` or `--testNamePattern`, to every batch. To run it elsewhere, such as in a subdirectory, write the command out, as in `serve: cd app && node "$BORED_CI_ADAPTERS/jest.mjs"`. Tasks are test files, which it runs by path. It reports the test files that failed, including those that do not load or do not exist, so a failing test no longer fails the whole batch; an error outside test files, such as in a global setup, still does.
+- Only the test files that failed fail, not the whole batch. An error outside test files, such as in a global setup, still fails the batch.
+- `serve: jest --ci` passes its arguments, such as `--ci`, `--runInBand` or `--testNamePattern`, to every batch.
+- `serve: jest` runs `node "$BORED_CI_ADAPTERS/jest.mjs"` with the project's own Jest. To run it in a subdirectory, write the command out, as in `serve: cd app && node "$BORED_CI_ADAPTERS/jest.mjs"`.
 
-Jest still loads each test file and the modules it requires in a fresh module registry, so loading once saves starting Node and Jest and reading its configuration for every batch, not loading the code under test. Global setup and teardown run for every batch.
+This saves starting Node and Jest for every batch. Jest still loads each test file and the modules it requires afresh, and global setup and teardown run for every batch.

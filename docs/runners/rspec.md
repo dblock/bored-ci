@@ -1,6 +1,6 @@
 # RSpec
 
-The commands that `list: files`, `list: tests`, `run: rspec` and `serve: rspec` name are those of the runner in [`runners/rspec.yml`](../../runners/rspec.yml); a [custom runner](custom.md) changes them.
+The commands on this page come from [`runners/rspec.yml`](../../runners/rspec.yml). To change one, write it out in the workflow, or use a [custom runner](custom.md).
 
 The coordinator lists spec files, and each worker runs a batch of them with `rspec`:
 
@@ -34,7 +34,10 @@ jobs:
           run: rspec
 ```
 
-`list: files` is short for `list: find spec -name '*_spec.rb' | sort`, and `run: rspec` for `run: bundle exec rspec`; write a command out to change it. The coordinator finds the test runner from the files of the project, as [`bored-ci init`](../cli.md#init) does, and `list: rspec:files` names it where a project has several.
+- `list: files` runs `find spec -name '*_spec.rb' | sort`.
+- `run: rspec` runs `bundle exec rspec`.
+
+In a project with several test runners, name this one with `list: rspec:files`.
 
 The coordinator needs no Ruby, since `find` lists the files. Each batch starts a new `rspec` process, which loads the application again, so raise the largest batch, such as `batch: auto:20`, when loading takes long compared with running a spec file, or load it [once](#loading-once). `rspec` exits with an error when any example fails, which fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.
 

@@ -18,7 +18,7 @@ It detects the runner from files in the current directory: a `Gemfile` and a `sp
 | ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `--runner`  | detected                         | The test runner: `rspec`, `minitest`, `jest`, `vitest`, `pytest`, `go` or `cargo`, or the file of a [custom runner](runners/custom.md). |
 | `--workers` | `3`                              | The number of worker jobs.                                                                                                              |
-| `--batch`   | `auto`                           | The coordinator's [`batch`](../README.md#coordinator) input.                                                                            |
+| `--batch`   | `auto`                           | The coordinator's [`batch`](configuration.md#coordinator) input.                                                                        |
 | `--branch`  | the repository's default branch  | The branch that pushes run the workflow on.                                                                                             |
 | `--output`  | `.github/workflows/bored-ci.yml` | Where to write the workflow, or `-` to print it.                                                                                        |
 | `--force`   |                                  | Overwrite an existing workflow; without it, `init` refuses to replace one.                                                              |
@@ -43,7 +43,7 @@ The estimate assumes that every task takes as long and that the workers start to
 | `--list`     | the coordinator's `list`               | The list command, run with `bash` in the current directory.                       |
 | `--runner`   | the coordinator's `runner`             | The file of a [custom runner](runners/custom.md).                                 |
 | `--workers`  | the workflow's, else `3`               | The number of worker jobs.                                                        |
-| `--batch`    | the coordinator's `batch`, else `auto` | The [`batch`](../README.md#coordinator) input.                                    |
+| `--batch`    | the coordinator's `batch`, else `auto` | The [`batch`](configuration.md#coordinator) input.                                |
 | `--workflow` | the workflow with the coordinator      | The workflow to read, when more than one has a coordinator.                       |
 | `--name`     | `bored-ci`                             | The coordinator's `name` input, for workflows with more than one coordinator.     |
 | `--tasks`    |                                        | Print only the tasks, one per line, such as to check what the list command finds. |
@@ -76,7 +76,7 @@ It takes the options of [List](#list), except `--tasks`, and these:
 | `--run`     | the worker's `run`                       | The run command, which receives the tasks as arguments and in `BORED_CI_TASKS`. |
 | `--retries` | the coordinator's `retries`, else `0`    | How many times to retry a failed task.                                          |
 | `--bail`    | the coordinator's `bail`, else `0`       | Stop after this many tasks fail; `0` runs every task.                           |
-| `--store`   | the coordinator's `store`, else `valkey` | The [store](../README.md#coordinator), such as `valkey:8.1`.                    |
+| `--store`   | the coordinator's `store`, else `valkey` | The [store](configuration.md#coordinator), such as `valkey:8.1`.                |
 | `--verbose` |                                          | Print the output of every batch, not only of those that fail.                   |
 
 ## Status

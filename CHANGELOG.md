@@ -17,6 +17,7 @@
 - [#55](https://github.com/dblock/bored-ci/pull/55): List the single tests of pytest with `list: tests` - [@dblock](https://github.com/dblock).
 - [#53](https://github.com/dblock/bored-ci/pull/53): Add a Cargo runner for Rust, `list: files` and `run: cargo`, whose tasks are single tests - [@dblock](https://github.com/dblock).
 - [#56](https://github.com/dblock/bored-ci/pull/56): Test the list and run commands of every runner with its real test runner in CI, with new `Go Adapters` and `Rust Adapters` workflows, and require those tests of every runner - [@dblock](https://github.com/dblock).
+- [#57](https://github.com/dblock/bored-ci/pull/57): Reduce the README to getting started with the results of the [demo](https://github.com/dblock/ci-queue-actions-demo), move the inputs into `docs/configuration.md`, and shorten the test runner pages - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)
