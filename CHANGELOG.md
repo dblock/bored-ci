@@ -3,6 +3,7 @@
 ## 0.3.0 (Next)
 
 - [#41](https://github.com/dblock/bored-ci/pull/41): Stop an auto batch once its tasks reach a share of the estimated time left, so that the slowest tasks no longer share the first batch - [@dblock](https://github.com/dblock).
+- [#42](https://github.com/dblock/bored-ci/pull/42): Document that the `workers` input sizes the first batches and that workers wait for every task to finish - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.2.0 (2026/12/05)

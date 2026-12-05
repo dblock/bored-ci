@@ -24,6 +24,8 @@ Workers send a heartbeat every 10 seconds. A worker that sends none for 30 secon
 
 When every worker that started is lost with tasks left, the coordinator waits for another worker to start until `timeout`, then fails. With `workers` set, it fails as soon as that many workers are done or lost.
 
+A worker that finds the queue empty does not exit while other workers still run tasks, since a task that fails may be retried and a lost worker's tasks come back. It asks again every 2 seconds until every task has a final result, so every worker job lasts about as long as the slowest one.
+
 ## Late Workers
 
 The coordinator succeeds once every task has a final result and every worker that started has finished. It then publishes that it is done, so a worker that starts later exits successfully with nothing to run and sets its `tasks` output to `0`. With `workers` set, the coordinator also waits for that many workers to start, and fails after `timeout` when fewer do.
