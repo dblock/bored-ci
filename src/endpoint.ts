@@ -152,3 +152,40 @@ export async function discoverEndpoint(
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }
+
+// The results of an earlier attempt whose coordinator finished, and which attempt that was.
+export interface Previous {
+  attempt: number;
+  results: Results;
+}
+
+// Finds the results of the latest attempt before this one whose coordinator finished. Re-running only failed jobs
+// does not run that coordinator again, so the workers that failed can replay its failed tasks. Any error counts as no
+// earlier results, so that a worker goes on to wait for a coordinator as before.
+export async function previousResults(
+  name: string,
+  attempt: number,
+  log: (line: string) => void,
+  client: ArtifactClient = new DefaultArtifactClient(),
+): Promise<Previous | undefined> {
+  for (let earlier = attempt - 1; earlier >= 1; earlier -= 1) {
+    try {
+      await client.getArtifact(doneArtifactName(name, String(earlier)));
+    } catch (error) {
+      if (error instanceof ArtifactNotFoundError) continue;
+      log(`Could not read ${doneArtifactName(name, String(earlier))}: ${message(error)}`);
+      return undefined;
+    }
+    const artifact = resultsArtifactName(name, String(earlier));
+    try {
+      const { artifact: found } = await client.getArtifact(artifact);
+      const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
+      await client.downloadArtifact(found.id, { path: dir });
+      return { attempt: earlier, results: JSON.parse(await readFile(join(dir, RESULTS_FILE), 'utf8')) as Results };
+    } catch (error) {
+      log(`Could not read ${artifact}: ${message(error)}`);
+      return undefined;
+    }
+  }
+  return undefined;
+}

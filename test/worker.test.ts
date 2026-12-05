@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { work } from '../src/worker.js';
+import { failedTasks, replay, work } from '../src/worker.js';
 import { fixed, queue } from './valkey.js';
 
 const options = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
@@ -94,5 +94,27 @@ describe('work', () => {
       run: () => new Promise((resolve) => setTimeout(() => resolve([]), 150)),
     });
     expect(lines).toContain('Could not send a heartbeat: Connection lost.');
+  });
+});
+
+describe('replay', () => {
+  const results = { a: 'passed', b: 'failed', c: 'flaky', d: 'failed' } as const;
+
+  it('runs the tasks that finally failed as one batch and returns those that fail again', async () => {
+    expect(failedTasks({ results })).toEqual(['b', 'd']);
+    const batches: string[][] = [];
+    const result = await replay({ results }, async (tasks) => {
+      batches.push(tasks);
+      return tasks.filter((task) => task === 'd');
+    });
+    expect(batches).toEqual([['b', 'd']]);
+    expect(result).toEqual({ tasks: ['b', 'd'], failed: ['d'] });
+  });
+
+  it('runs nothing when no task failed', async () => {
+    const run = async (): Promise<string[]> => {
+      throw new Error('ran');
+    };
+    expect(await replay({ results: { a: 'passed' } }, run)).toEqual({ tasks: [], failed: [] });
   });
 });

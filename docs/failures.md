@@ -30,4 +30,4 @@ The coordinator fails when the workers have not finished within `timeout` second
 
 ## Running Jobs Again
 
-Each run attempt has its own queue. Re-running only failed jobs starts a new attempt in which a coordinator that passed does not run again, so its workers fail after `wait` seconds; re-run all jobs instead.
+Each run attempt has its own queue. Re-running only failed jobs does not run a coordinator that passed again. Instead, workers wait `replay` seconds for a coordinator, then run the tasks that failed in the last attempt whose coordinator finished, in one batch and without a queue. Each worker replays every failed task, because the results do not say which worker ran which. Re-running all jobs runs the coordinator again, and workers join its queue if it publishes within `replay` seconds.

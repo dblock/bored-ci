@@ -1,4 +1,4 @@
-import type { Queue, WorkerInfo } from './queue.js';
+import type { Queue, Summary, WorkerInfo } from './queue.js';
 import { message } from './client.js';
 
 export interface WorkOptions {
@@ -46,4 +46,20 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
     clearInterval(heartbeat);
   }
   return { id, tasks: [...ran], failed: await queue.finish(id) };
+}
+
+// The tasks that finally failed in an earlier attempt.
+export function failedTasks(summary: Pick<Summary, 'results'>): string[] {
+  return Object.entries(summary.results)
+    .filter(([, result]) => result === 'failed')
+    .map(([task]) => task);
+}
+
+// Runs the tasks that failed in an earlier attempt as one batch, without a queue, returning the ones that fail again.
+export async function replay(
+  summary: Pick<Summary, 'results'>,
+  run: (tasks: string[]) => Promise<string[]>,
+): Promise<Omit<WorkResult, 'id'>> {
+  const tasks = failedTasks(summary);
+  return { tasks, failed: tasks.length > 0 ? await run(tasks) : [] };
 }
