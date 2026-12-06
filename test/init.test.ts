@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { init, WORKFLOW } from '../src/cli/init.js';
 import { listTasks } from '../src/commands.js';
-import { parseCustomRunner, parseRunner } from '../src/inputs.js';
+import { parseCustomRunner, parseReproduction, parseRunner } from '../src/inputs.js';
 import { parse } from 'yaml';
 import {
   defineRunner,
@@ -212,6 +212,9 @@ describe('runners', () => {
     const valid = { name: 'Mocha', detect: [{ exists: ['.mocharc.yml'] }], list: { files: 'ls' }, run: 'npx mocha' };
     expect(defineRunner('mocha', valid).id).toBe('mocha');
     expect(defineRunner('mocha', { ...valid, detect: undefined }, 'ci/mocha.yml').id).toBe('mocha');
+    expect(defineRunner('mocha', { ...valid, reproduce: 'npx mocha --seed {seed} {tasks}' }).reproduce).toBe(
+      'npx mocha --seed {seed} {tasks}',
+    );
     for (const [id, data, problem] of [
       ['Mocha', valid, 'needs a name of lowercase letters, digits and dashes'],
       ['mocha', 'npx mocha', 'needs to be a mapping'],
@@ -245,6 +248,8 @@ describe('runners', () => {
       ['mocha', { ...valid, setup: [] }, 'needs setup to be a mapping'],
       ['mocha', { ...valid, setup: { workers: '' } }, 'has an unknown setup.workers'],
       ['mocha', { ...valid, setup: { worker: 1 } }, 'needs setup.worker to be text'],
+      ['mocha', { ...valid, reproduce: 'npx mocha {tasks}' }, 'needs reproduce to have {tasks} and {seed}'],
+      ['mocha', { ...valid, reproduce: 1 }, 'needs reproduce to be text'],
     ] as const) {
       expect(() => defineRunner(id, data), problem).toThrow(`The runner in runners/${id}.yml ${problem}`);
     }
@@ -314,6 +319,14 @@ setup:
     expect(parseRunner('', 'mocha --bail', mocha)).toEqual({ kind: 'serve', command: 'node mocha-serve.mjs --bail' });
     expect(parseRunner('rspec', '', mocha)).toEqual({ kind: 'run', command: 'bundle exec rspec' });
     expect(parseRunner('mocha', '')).toEqual({ kind: 'run', command: 'mocha' });
+    // A worker runs its batches again with its run command, or that of the runner that its serve input names.
+    expect(parseReproduction('mocha', '', mocha)).toEqual({ run: 'npx mocha' });
+    expect(parseReproduction('', 'mocha --bail', mocha)).toEqual({ run: 'npx mocha' });
+    expect(parseReproduction('', 'rspec', mocha)).toEqual({
+      run: 'bundle exec rspec',
+      reproduce: 'bundle exec rspec {tasks} --seed {seed}',
+    });
+    expect(parseReproduction('', 'node serve.mjs', mocha)).toEqual({});
   });
 
   it('replace one that comes with bored-ci', async () => {

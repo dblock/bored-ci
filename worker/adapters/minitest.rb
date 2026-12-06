@@ -3,9 +3,9 @@
 # Runs Minitest for the serve input of the bored-ci worker: it loads each test file once, in the same process, and runs
 # each batch with only the test classes of its files, so batches skip loading the application. It reads each batch on
 # standard input as a JSON array of tasks on a line and replies on file descriptor 3, first with ready, then for each
-# batch with the tasks that failed and the seconds that the tests of each task took. A task is a test file, a directory of _test.rb files, or a test file
-# and the name of one of its tests, such as test/user_test.rb:test_name. Its arguments, such as --seed or --name, go to
-# every batch.
+# batch with the tasks that failed, the seconds that the tests of each task took, and the seed that ordered them. A
+# task is a test file, a directory of _test.rb files, or a test file and the name of one of its tests, such as
+# test/user_test.rb:test_name. Its arguments, such as --seed or --name, go to every batch.
 
 require 'json'
 require 'minitest'
@@ -33,14 +33,16 @@ Minitest.class_variable_set(:@@installed_at_exit, true)
 # project, where loading them all would change a run, as minitest/sprint does by adding to the load path.
 
 # Collects the tests that ran in a batch, as the names of their class and test, with how long each took and whether it
-# failed, and limits the test classes that a batch names single tests of to those tests.
+# failed, and the seed that ordered them, and limits the test classes that a batch names single tests of to those tests.
 module BoredCI
   class << self
-    attr_accessor :results, :only
+    attr_accessor :results, :only, :seed
   end
   self.only = {}
 
-  def self.minitest_plugin_init(_options)
+  def self.minitest_plugin_init(options)
+    # The seed that orders the tests of the batch, which a run with SEED repeats.
+    self.seed = options[:seed]
     Minitest.reporter << Recorder.new
   end
 
@@ -123,7 +125,7 @@ $stdin.each_line do |line|
   # Errors outside tests, such as in a reporter, fail the whole batch.
   failed = tasks if !passed && failed.empty?
   seconds = held.transform_values { |results| results.sum { |result| result[2] }.round(3) }
-  replies.puts JSON.generate({ failed: failed, seconds: seconds })
+  replies.puts JSON.generate({ failed: failed, seconds: seconds, seed: BoredCI.seed })
 end
 # The after_run hooks run once, when the worker is done, as minitest/autorun runs them, and one that fails fails the
 # adapter, which fails the worker.

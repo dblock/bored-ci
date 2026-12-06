@@ -49,6 +49,26 @@ describe('work', () => {
     expect((await q.batches()).map(({ measured }) => measured)).toEqual([{ a: 2, b: 0.5 }]);
   });
 
+  it('says how to run a batch in which tasks failed again, with its seed', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
+    const lines: string[] = [];
+    await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner', reproduction: { run: 'run', reproduce: 'run {tasks} --seed {seed}' } },
+      log: (line) => lines.push(line),
+      run: async (batch) => ({ failed: batch.filter((task) => task === 'b'), seed: 3 }),
+    });
+    expect(lines.slice(1, 6)).toEqual([
+      '1 task(s) failed in a batch. To run it again:',
+      '  # The batch:',
+      '  run b --seed 3',
+      '  # Everything that its process ran up to it:',
+      '  run a b --seed 3',
+    ]);
+    expect((await q.summary()).workers[0]?.batches?.map(({ seed }) => seed)).toEqual([3, 3, 3]);
+  });
+
   it('does not fail for a task that passes when retried', async () => {
     const q = queue();
     await q.fill(['flaky'], { batching: fixed(1), retries: 1 });

@@ -453,6 +453,34 @@ describe('ValkeyQueue', () => {
     expect(await q.progress()).toEqual({ total: 3, completed: 3, done: 1, registered: 1 });
   });
 
+  it("keeps each worker's batches in order, with their seeds, and how they run again", async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
+    const reproduction = { run: 'bundle exec rspec', reproduce: 'bundle exec rspec {tasks} --seed {seed}' };
+    const id = await q.register({ ...info, processes: 2, reproduction }, 30);
+    const plain = await q.register(info, 30);
+    for (const [process, failed, seed] of [
+      [2, [], 7],
+      [1, ['b'], 8],
+      [2, [], undefined],
+    ] as const) {
+      const batch = await q.take(id, fixed(1), process);
+      await q.complete(id, batch, failed.length > 0 ? batch : [], 0, process, undefined, seed);
+    }
+    const [worker, other] = (await q.summary()).workers;
+    expect(worker).toMatchObject({
+      reproduction,
+      batches: [
+        { process: 2, tasks: ['a'], failed: [], seed: 7 },
+        { process: 1, tasks: ['b'], failed: ['b'], seed: 8 },
+        { process: 2, tasks: ['c'], failed: [] },
+      ],
+    });
+    expect(other).not.toHaveProperty('reproduction');
+    expect(other!.batches).toEqual([]);
+    expect(other!.id).toBe(plain);
+  });
+
   it('counts the processes of workers when it sizes auto batches', async () => {
     const batching = { kind: 'auto', max: 10 } as const;
     const tasks = Array.from({ length: 40 }, (_, index) => `task-${index}`);

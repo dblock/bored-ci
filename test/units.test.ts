@@ -515,6 +515,30 @@ describe('renderSummary', () => {
     expect(markdown).toContain('| 2 | worker | r2 | 1 | 0 | 0 |  | ✅ passed |');
   });
 
+  it('says how to run each batch in which tasks failed again', () => {
+    const batches = [
+      { process: 1, tasks: ['a'], failed: [] },
+      { process: 2, tasks: ['b'], failed: ['b'] },
+      { process: 1, tasks: ['c'], failed: ['c'], seed: 5 },
+    ];
+    const markdown = renderSummary(
+      {
+        workers: [
+          { id: '1', job: 'worker', runner: 'r1', processes: 2, status: 'failed', started: 0, tasks: [], batches },
+          { id: '2', job: 'worker', runner: 'r2', status: 'failed', started: 0, tasks: [], batches: [batches[1]!] },
+        ],
+        results: { a: 'passed', b: 'failed', c: 'failed' },
+      },
+      3,
+    );
+    expect(markdown).toContain(
+      '### Reproduce\n\nWorker 1, process 2:\n\n```sh\n# The batch, the tasks in order:\nb\n```\n\n' +
+        'Worker 1, process 1:\n\n```sh\n# The batch, the tasks in order, with seed 5:\nc\n' +
+        '# Everything that its process ran up to it, the tasks in order, with seed 5:\na c\n```\n\n' +
+        'Worker 2:\n\n```sh\n# The batch, the tasks in order:\nb\n```\n',
+    );
+  });
+
   it('lists the overhead and the slowest tasks', () => {
     const tasks = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`t${index}`, index]));
     const markdown = renderSummary({ workers: [], results: {} }, 12, { overhead: 3.25, tasks });
@@ -551,6 +575,25 @@ describe('renderText', () => {
         '  r1 (worker): 2 task(s), 0 failed in 1m 15s, passed.\n' +
         '  r2 (worker): 1 task(s), 1 failed, running.\n' +
         'Failed:\n  c\nFlaky:\n  b\n',
+    );
+  });
+
+  it('says how to run each batch in which tasks failed again', () => {
+    const batches = [{ process: 1, tasks: ['a b'], failed: ['a b'] }];
+    const workers = [
+      {
+        id: '1',
+        job: 'worker',
+        runner: 'r1',
+        status: 'failed',
+        started: 0,
+        tasks: [],
+        batches,
+        reproduction: { run: 'run' },
+      },
+    ];
+    expect(renderText({ workers, results: {} } as Parameters<typeof renderText>[0], 1)).toContain(
+      "Reproduce:\n  r1 (worker):\n    # The batch:\n    run 'a b'\n",
     );
   });
 

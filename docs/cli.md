@@ -82,7 +82,7 @@ It takes the options of [List](#list), except `--tasks`, and these:
 
 ## Status
 
-`bored-ci status` prints the results of a workflow run from its id or URL: which workers ran how many tasks for how long, and which tasks failed or were flaky. It reads the `<name>-results-<run attempt>` artifact, or `<name>-<queue>-results-<run attempt>` with `--queue`, that the coordinator uploads when the workers are done, so it needs a token that can read the run's artifacts, from `GH_TOKEN` or `GITHUB_TOKEN`, else from `gh auth token`.
+`bored-ci status` prints the results of a workflow run from its id or URL: which workers ran how many tasks for how long, which tasks failed or were flaky, and the commands that [reproduce](failures.md#reproducing-failures) each batch in which tasks failed. It reads the `<name>-results-<run attempt>` artifact, or `<name>-<queue>-results-<run attempt>` with `--queue`, that the coordinator uploads when the workers are done, so it needs a token that can read the run's artifacts, from `GH_TOKEN` or `GITHUB_TOKEN`, else from `gh auth token`.
 
 ```console
 $ npx bored-ci status https://github.com/owner/repo/actions/runs/123
@@ -96,6 +96,15 @@ Failed:
 Flaky:
   spec/carts_spec.rb
   spec/orders_spec.rb
+Reproduce:
+  GitHub Actions 3 (worker (2)):
+    # The batch:
+    bundle exec rspec spec/billing_spec.rb spec/carts_spec.rb --seed 4321
+    # Everything that its process ran up to it:
+    bundle exec rspec spec/users_spec.rb spec/billing_spec.rb spec/carts_spec.rb --seed 4321
+  GitHub Actions 2 (worker (1)):
+    # The batch:
+    bundle exec rspec spec/orders_spec.rb --seed 1234
 ```
 
 It exits with 1 and says why when the run has no results artifact: while the workers are still running, when the coordinator failed, has another name or queue, or predates the artifact, or once the repository's artifact retention has expired.

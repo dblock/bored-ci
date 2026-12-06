@@ -70,7 +70,12 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
         Array.from({ length: workers }, async (_, index) => {
           const runner = `worker ${index + 1}`;
           await work(await connect(), {
-            info: { job: 'local', runner, ...(processes > 1 && { processes }) },
+            info: {
+              job: 'local',
+              runner,
+              reproduction: { run: runCommand(command, custom) },
+              ...(processes > 1 && { processes }),
+            },
             heartbeatSeconds: 60,
             heartbeatIntervalMs: 10_000,
             pollMs: 200,

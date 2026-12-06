@@ -1,5 +1,6 @@
 import type { Queue, Summary, WorkerInfo } from './queue.js';
 import { message, sleep } from './client.js';
+import { reproduce, type BatchRun } from './reproduce.js';
 import type { Ran } from './serve.js';
 
 export interface WorkOptions {
@@ -34,6 +35,8 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
       .catch((error: unknown) => log(`Could not send a heartbeat: ${message(error)}`));
   }, heartbeatIntervalMs);
   const ran = new Set<string>();
+  // The batches that the worker ran, in order, from which it says how to run one that failed again.
+  const history: BatchRun[] = [];
   // Whether a process failed for a reason other than its tasks, after which the others take no more batches.
   let broken = false;
   let relieved = false;
@@ -42,9 +45,15 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
       while (!broken) {
         const batch = await queue.take(id, batching, process);
         if (batch.length > 0) {
-          const { failed, seconds } = await run(batch, process);
-          await queue.complete(id, batch, failed, retries, process, seconds);
+          const { failed, seconds, seed } = await run(batch, process);
+          await queue.complete(id, batch, failed, retries, process, seconds, seed);
           batch.forEach((task) => ran.add(task));
+          history.push({ process, tasks: batch, failed, ...(seed !== undefined && { seed }) });
+          if (failed.length > 0) {
+            const where = (info.processes ?? 1) > 1 ? ` in process ${process}` : '';
+            log(`${failed.length} task(s) failed in a batch${where}. To run it again:`);
+            reproduce(info.reproduction ?? {}, history, history.length - 1).forEach((line) => log(`  ${line}`));
+          }
           continue;
         }
         if (await queue.drained()) break;

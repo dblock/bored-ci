@@ -35,7 +35,9 @@ describe('run', () => {
     expect(out).not.toContain('ran\n');
     expect(out).toContain('Ran 10 task(s) on 3 worker(s): 1 failed, 3 flaky.\n');
     expect(out).toMatch(/^ {2}worker 1 \(local\): \d+ task\(s\), \d failed in \d+s, (passed|failed).$/m);
-    expect(out).toMatch(/Failed:\n {2}7\nFlaky:\n {2}3\n {2}4\n {2}8\n$/);
+    expect(out).toMatch(/Failed:\n {2}7\nFlaky:\n {2}3\n {2}4\n {2}8\nReproduce:\n/);
+    // Each batch in which tasks failed runs again with the run command.
+    expect(out).toMatch(/^ {2}worker \d \(local\):\n {4}# The batch:\n {4}bash -eo pipefail -c '.*' bored-ci 7( 8)?$/m);
   });
 
   it('stops taking tasks after --bail failures', async () => {
