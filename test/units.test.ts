@@ -198,13 +198,19 @@ describe('parseStandby', () => {
 });
 
 describe('parseAuth', () => {
-  it('accepts oidc and none', () => {
+  it('accepts oidc, oidc:required, oidc:optional and none', () => {
     expect(parseAuth(' oidc ')).toBe('oidc');
+    expect(parseAuth('oidc:required')).toBe('oidc:required');
+    expect(parseAuth('oidc:optional')).toBe('oidc:optional');
     expect(parseAuth('none')).toBe('none');
   });
 
   it('rejects anything else', () => {
-    expect(() => parseAuth('password')).toThrow('Input auth must be oidc or none, not "password".');
+    for (const value of ['password', 'required', 'oidc:maybe']) {
+      expect(() => parseAuth(value)).toThrow(
+        `Input auth must be oidc, oidc:required, oidc:optional or none, not "${value}".`,
+      );
+    }
   });
 });
 

@@ -120,11 +120,20 @@ export function adaptersDirectory(bundle: string): string {
   return existsSync(beside) ? beside : fileURLToPath(new URL('../worker/adapters', bundle));
 }
 
+// How workers prove that they belong to the run before they reach the queue, as the endpoint says, and for OIDC tokens
+// whether the coordinator fails when it cannot get one: oidc fails except in pull requests from forks, which never get
+// one, oidc:required always fails, and oidc:optional never does.
+export type AuthInput = Auth | 'oidc:required' | 'oidc:optional';
+
+const AUTH_INPUTS: AuthInput[] = ['oidc', 'oidc:required', 'oidc:optional', 'none'];
+
 // Parses how workers prove that they belong to the run before they reach the queue.
-export function parseAuth(value: string): Auth {
+export function parseAuth(value: string): AuthInput {
   const trimmed = value.trim();
-  if (trimmed !== 'oidc' && trimmed !== 'none') throw new Error(`Input auth must be oidc or none, not "${value}".`);
-  return trimmed;
+  if (!(AUTH_INPUTS as string[]).includes(trimmed)) {
+    throw new Error(`Input auth must be oidc, oidc:required, oidc:optional or none, not "${value}".`);
+  }
+  return trimmed as AuthInput;
 }
 
 // Parses a key prefix, which also names artifacts, so it is limited to characters valid in both: the name input, or
