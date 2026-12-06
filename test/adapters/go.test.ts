@@ -4,6 +4,7 @@ describeRunner('go', {
   available: hasCommand('go', ['version']),
   fixture: 'go',
   list: { files: ['./fail', './pass'] },
-  passes: ['./pass'],
-  fails: ['./fail'],
+  split: { files: ['./fail', './pass'], tests: ['./fail:TestFails', './fail:TestPasses', './pass:TestPasses'] },
+  passes: ['./pass', './fail:TestPasses'],
+  fails: ['./fail:TestFails'],
 });

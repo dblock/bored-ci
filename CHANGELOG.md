@@ -10,6 +10,7 @@
 - [#97](https://github.com/dblock/bored-ci/pull/97): Show commands that run each batch with failed tasks again, alone and after what its process ran before it, with the seed of `serve: rspec` and `serve: minitest`, in the worker log, the job summary and `bored-ci status` - [@dblock](https://github.com/dblock).
 - [#98](https://github.com/dblock/bored-ci/pull/98): Added `list: files:60s`, which queues test files, except those that took 60 seconds or more in an earlier run, which it queues as their single tests with RSpec and Minitest; estimates carry over when a file starts or stops being split - [@dblock](https://github.com/dblock).
 - [#100](https://github.com/dblock/bored-ci/pull/100): Let `list: files:60s` split slow pytest files into their tests - [@dblock](https://github.com/dblock).
+- [#101](https://github.com/dblock/bored-ci/pull/101): Let `list: files:60s` split slow Go packages into their tests - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.5.0 (2026/12/06)
