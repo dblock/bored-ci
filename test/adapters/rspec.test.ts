@@ -210,6 +210,7 @@ describeRunner('rspec', {
       'spec/pass_spec.rb[1:1]',
     ],
   },
+  split: { files: ['spec/nested'], tests: ['spec/nested/tagged_spec.rb[1:1]', 'spec/nested/tagged_spec.rb[1:2]'] },
   passes: ['spec/pass_spec.rb', 'spec/fail_spec.rb[1:1]'],
   fails: ['spec/fail_spec.rb[1:2]'],
 });

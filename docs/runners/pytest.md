@@ -62,3 +62,7 @@ A slow test file keeps one worker busy while the others run out of work. With `l
 - It fails when a file does not import or when there are no tests.
 - It reads the quiet output of pytest, so a project whose `addopts` raise the verbosity, such as with `-v`, needs a list command of its own.
 - Workers need no change: `run: pytest` takes tests as it takes files.
+
+## Splitting Slow Files
+
+`list: files:60s` queues test files, except the files that took 60 seconds or more in an earlier run, which it queues as their tests, as `list: tests` names them. The coordinator runs `pytest --collect-only -q` on those files only, so it needs Python and the project's packages, but imports only those files. See [Splitting Slow Files](rspec.md#splitting-slow-files) for how timings decide which files to split.

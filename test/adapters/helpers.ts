@@ -68,6 +68,8 @@ export interface RunnerProject {
   env?: NodeJS.ProcessEnv;
   // The tasks that each list strategy of the runner prints, for every strategy that it has.
   list: Record<string, string[]>;
+  // The single tests that the split command prints for some files, for a runner that has one.
+  split?: { files: string[]; tests: string[] };
   // Tasks that the run command passes, and tasks that it fails.
   passes: string[];
   fails: string[];
@@ -100,6 +102,17 @@ export function describeRunner(id: string, project: RunnerProject): void {
             env,
           });
           expect(stdout.split('\n').filter(Boolean), strategy).toEqual(tasks);
+        }
+        expect(project.split !== undefined, 'A runner with a split command needs split tests.').toBe(
+          runner.split !== undefined,
+        );
+        if (runner.split !== undefined && project.split !== undefined) {
+          const { stdout } = await promisify(execFile)(
+            'bash',
+            ['-eo', 'pipefail', '-c', runner.split, 'bored-ci', ...project.split.files],
+            { cwd: await cwd(), env },
+          );
+          expect(stdout.split('\n').filter(Boolean), 'split').toEqual(project.split.tests);
         }
       },
       300_000,
