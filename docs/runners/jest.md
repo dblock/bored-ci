@@ -61,5 +61,6 @@ With `serve: jest` instead of `run`, each worker starts Node and Jest once and r
 - Only the test files that failed fail, not the whole batch. An error outside test files, such as in a global setup, still fails the batch.
 - `serve: jest --ci` passes its arguments, such as `--ci`, `--runInBand` or `--testNamePattern`, to every batch.
 - `serve: jest` runs `node "$BORED_CI_ADAPTERS/jest.mjs"` with the project's own Jest. To run it in a subdirectory, write the command out, as in `serve: cd app && node "$BORED_CI_ADAPTERS/jest.mjs"`.
+- Jest runs each test file in a context of its own, so code that tests need before they load belongs in `setupFiles` in the Jest configuration, which every batch runs, rather than in `NODE_OPTIONS`, which reaches only the adapter's process.
 
 This saves starting Node and Jest for every batch. Jest still loads each test file and the modules it requires afresh, and global setup and teardown run for every batch.
