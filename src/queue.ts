@@ -1,3 +1,4 @@
+import type { BatchRun, Reproduction } from './reproduce.js';
 import type { BatchTime, Timings } from './timings.js';
 
 // The task queue and worker registry that the coordinator hosts and the workers share. Each kind of store in
@@ -36,6 +37,8 @@ export interface QueueOptions {
 export interface WorkerInfo {
   job: string;
   runner: string;
+  // How the worker's batches run again.
+  reproduction?: Reproduction;
   // The number of jobs in the worker's matrix, which batches count as workers when the coordinator was given no number.
   jobs?: number;
   // The number of processes in which the worker runs batches at once, one without it.
@@ -48,6 +51,8 @@ export interface Worker extends WorkerInfo {
   started: number;
   finished?: number;
   tasks: string[];
+  // The batches that the worker ran, in order.
+  batches?: BatchRun[];
 }
 
 export interface Progress {
@@ -78,7 +83,8 @@ export interface Queue {
   // each of which runs a batch at a time.
   take(id: string, batching: Batching, process?: number): Promise<string[]>;
   // Records the result of a batch that a process of a worker took, in which the given tasks failed and the others
-  // passed, ignoring tasks that are no longer the worker's, with how many seconds each task took when the runner said.
+  // passed, ignoring tasks that are no longer the worker's, with how many seconds each task took and the seed that
+  // ordered them when the runner said. The worker's batches keep it, in order.
   complete(
     id: string,
     tasks: string[],
@@ -86,6 +92,7 @@ export interface Queue {
     retries: number,
     process?: number,
     seconds?: Record<string, number>,
+    seed?: number,
   ): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.
   finish(id: string): Promise<string[]>;

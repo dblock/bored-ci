@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { command } from '../../src/reproduce.js';
 import { findRunner } from '../../src/runners.js';
 import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture, WINDOWS } from './helpers.js';
 
@@ -96,6 +97,23 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     expect(seconds!['spec/slow_spec.rb']).toBeGreaterThanOrEqual(0.3);
     expect(seconds!['spec/pass_spec.rb']).toBeLessThan(0.3);
     await s.stop();
+  }, 60_000);
+
+  it('replies with the seed of examples in random order, which its reproduce command takes', async () => {
+    const ordered = await server();
+    expect((await ordered.server.runTimed(['spec/pass_spec.rb'])).seed).toBeUndefined();
+    await ordered.server.stop();
+    const { server: s, dir } = await server('--seed 1234');
+    const tasks = ['spec/pass_spec.rb', 'spec/fail_spec.rb[1:2]'];
+    const ran = await s.runTimed(tasks);
+    expect(ran).toMatchObject({ failed: ['spec/fail_spec.rb[1:2]'], seed: 1234 });
+    await s.stop();
+    if (WINDOWS) return;
+    const line = command({ reproduce: findRunner('rspec').reproduce! }, tasks, ran.seed)!;
+    const again = spawnSync('bash', ['-c', line], { cwd: dir, env, encoding: 'utf8' });
+    expect(again.status).toBe(1);
+    expect(again.stdout).toContain('Randomized with seed 1234');
+    expect(again.stdout).toMatch(/\d+ examples, 1 failure/);
   }, 60_000);
 
   it('replies on the port that the worker gives it, as on Windows', async () => {

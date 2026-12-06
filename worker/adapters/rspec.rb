@@ -2,9 +2,9 @@
 
 # Runs RSpec for the serve input of the bored-ci worker: it loads RSpec once and then runs each batch of spec files in
 # the same process, so batches skip loading the application. It reads each batch on standard input as a JSON array of
-# tasks on a line and replies on file descriptor 3, first with ready, then for each batch with the tasks that failed
-# and the seconds that the examples of each task took. Its arguments, such as --tag, go to every batch before the
-# tasks.
+# tasks on a line and replies on file descriptor 3, first with ready, then for each batch with the tasks that failed,
+# the seconds that the examples of each task took, and the seed that ordered them at random, if one did. Its
+# arguments, such as --tag, go to every batch before the tasks.
 
 require 'json'
 require 'rspec/core'
@@ -91,7 +91,10 @@ $stdin.each_line do |line|
   # Errors outside examples, such as a spec file that does not load, fail the whole batch.
   failed = tasks if status != 0 && failed.empty?
   seconds = held.transform_values { |examples| examples.sum { |example| example.execution_result.run_time.to_f }.round(3) }
-  replies.puts JSON.generate({ failed: failed, seconds: seconds })
+  reply = { failed: failed, seconds: seconds }
+  # The seed orders the examples at random, which a run with --seed repeats.
+  reply[:seed] = RSpec.configuration.seed if RSpec.configuration.seed_used?
+  replies.puts JSON.generate(reply)
 end
 # No batch is left to fail for an after(:suite) hook that fails, so the adapter does, which fails the worker.
 exit 1 unless RSpec.configuration.finish_suite_hooks

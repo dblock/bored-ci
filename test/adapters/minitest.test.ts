@@ -1,7 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { command } from '../../src/reproduce.js';
+import { findRunner } from '../../src/runners.js';
 import { adapter, describeRunner, hasGem, rubyEnv as env, serveFixture, WINDOWS } from './helpers.js';
 
 const minitest = adapter('minitest.rb');
@@ -112,6 +114,34 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     expect(seconds!['test/slow_test.rb']).toBeGreaterThanOrEqual(0.3);
     expect(seconds!['test/pass_test.rb']).toBeLessThan(0.3);
     await s.stop();
+  }, 60_000);
+
+  it('replies with the seed of each batch, which its reproduce command takes', async () => {
+    const random = await server();
+    expect((await random.server.runTimed(['test/pass_test.rb'])).seed).toEqual(expect.any(Number));
+    await random.server.stop();
+    const { server: s, dir } = await server('--seed 4321');
+    const tasks = ['test/fail_test.rb:test_fails', 'test/fail_test.rb:test_passes', 'test/pass_test.rb'];
+    const ran = await s.runTimed(tasks);
+    expect(ran).toMatchObject({ failed: ['test/fail_test.rb:test_fails'], seed: 4321 });
+    await s.stop();
+    if (WINDOWS) return;
+    const minitest = findRunner('minitest');
+    const again = (list: string[]) =>
+      spawnSync('bash', ['-c', command({ reproduce: minitest.reproduce! }, list, ran.seed)!], {
+        cwd: dir,
+        env,
+        encoding: 'utf8',
+      });
+    // The named tests of a file, and every test of a file without a name.
+    const all = again(tasks);
+    expect(all.status).toBe(1);
+    expect(all.stdout).toContain('--seed 4321');
+    expect(all.stdout).toContain('3 runs, 3 assertions, 1 failures');
+    const one = again(['test/fail_test.rb:test_passes']);
+    expect(one.status).toBe(0);
+    expect(one.stdout).toContain('1 runs, 1 assertions, 0 failures');
+    expect(again(['test/pass_test.rb', 'test/fail_test.rb']).stdout).toContain('3 runs, 3 assertions, 1 failures');
   }, 60_000);
 
   it('replies on the port that the worker gives it, as on Windows', async () => {

@@ -18,6 +18,7 @@ import {
   type WorkerInfo,
   type WorkerStatus,
 } from '../queue.js';
+import type { BatchRun } from '../reproduce.js';
 
 // Connects to Valkey, retrying for a while when the connection drops, such as when the tunnel reconnects.
 export function connect(endpoint: Endpoint): Valkey {
@@ -468,6 +469,9 @@ export class ValkeyQueue implements Queue {
     const multi = this.client.multi();
     if (info.jobs !== undefined) multi.hset(this.key('options'), 'jobs', info.jobs);
     if (processes > 1) multi.hset(this.key('worker', id), 'processes', processes);
+    const { run, reproduce } = info.reproduction ?? {};
+    if (run !== undefined) multi.hset(this.key('worker', id), 'run', run);
+    if (reproduce !== undefined) multi.hset(this.key('worker', id), 'reproduce', reproduce);
     await multi
       .hset(this.key('worker', id), 'job', info.job, 'runner', info.runner, 'status', 'running', 'started', Date.now())
       .sadd(this.key('workers'), id)
@@ -514,8 +518,12 @@ export class ValkeyQueue implements Queue {
     retries: number,
     process = 1,
     seconds?: Record<string, number>,
+    seed?: number,
   ): Promise<void> {
     if (tasks.length === 0) return;
+    // The batch, as the process ran it, whether or not its tasks are still the worker's.
+    const batch: BatchRun = { process, tasks, failed, ...(seed !== undefined && { seed }) };
+    await this.client.rpush(this.key('worker', id, 'batches'), JSON.stringify(batch));
     await this.client.eval(
       COMPLETE,
       12,
@@ -652,19 +660,26 @@ export class ValkeyQueue implements Queue {
     const ids = (await this.client.smembers(this.key('workers'))).sort((a, b) => Number(a) - Number(b));
     const workers = await Promise.all(
       ids.map(async (id): Promise<Worker> => {
-        const [hash, tasks] = await Promise.all([
+        const [hash, tasks, batches] = await Promise.all([
           this.client.hgetall(this.key('worker', id)),
           this.client.lrange(this.key('worker', id, 'tasks'), 0, -1),
+          this.client.lrange(this.key('worker', id, 'batches'), 0, -1),
         ]);
+        const reproduction = {
+          ...(hash.run === undefined ? {} : { run: hash.run }),
+          ...(hash.reproduce === undefined ? {} : { reproduce: hash.reproduce }),
+        };
         return {
           id,
           job: hash.job ?? '',
           runner: hash.runner ?? '',
           ...(hash.processes === undefined ? {} : { processes: Number(hash.processes) }),
+          ...(Object.keys(reproduction).length > 0 && { reproduction }),
           status: (hash.status ?? 'running') as WorkerStatus,
           started: Number(hash.started ?? 0),
           finished: hash.finished === undefined ? undefined : Number(hash.finished),
           tasks: [...new Set(tasks)],
+          batches: batches.map((batch) => JSON.parse(batch) as BatchRun),
         };
       }),
     );

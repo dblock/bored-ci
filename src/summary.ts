@@ -1,4 +1,5 @@
 import type { Summary, TaskResult } from './queue.js';
+import { reproductions } from './reproduce.js';
 import { slowestFirst, type Timings } from './timings.js';
 
 const STATUS: Record<string, string> = {
@@ -41,7 +42,8 @@ function tasksWith(summary: Summary, result: TaskResult): string[] {
 }
 
 // What every rendering of a summary says: the line that counts the tasks, the lists of failed and flaky tasks that are
-// not empty, and for each worker how many of its tasks failed and how long it ran, once it finished.
+// not empty, for each worker how many of its tasks failed and how long it ran, once it finished, and for each batch in
+// which tasks failed, the lines that run it again.
 function outline(summary: Summary, total: number) {
   const failed = tasksWith(summary, 'failed');
   const flaky = tasksWith(summary, 'flaky');
@@ -57,6 +59,13 @@ function outline(summary: Summary, total: number) {
       failed: worker.tasks.filter((task) => summary.results[task] === 'failed').length,
       time: worker.finished === undefined ? undefined : duration(worker.finished - worker.started),
     })),
+    reproduce: summary.workers.flatMap((worker) =>
+      reproductions(worker.reproduction ?? {}, worker.batches ?? []).map(({ process, lines }) => ({
+        worker,
+        process: worker.processes === undefined ? '' : `, process ${process}`,
+        lines,
+      })),
+    ),
   };
 }
 
@@ -69,7 +78,7 @@ export function renderSummary(
   name?: string,
   settings?: string,
 ): string {
-  const { counts, lists, workers } = outline(summary, total);
+  const { counts, lists, workers, reproduce } = outline(summary, total);
   const lines = [name === undefined ? '## bored-ci' : `## bored-ci: ${name}`, '', counts, ''];
   if (settings !== undefined) lines.push(`Settings: ${settings}.`, '');
   if (workers.length > 0) {
@@ -90,6 +99,12 @@ export function renderSummary(
   for (const [title, list] of lists) {
     lines.push(`### ${title}`, '', ...list.map((task) => `- ${code(task)}`), '');
   }
+  if (reproduce.length > 0) {
+    lines.push('### Reproduce', '');
+    for (const { worker, process, lines: commands } of reproduce) {
+      lines.push(`Worker ${worker.id}${process}:`, '', '```sh', ...commands, '```', '');
+    }
+  }
   if (timings) {
     lines.push('### Timings', '', timingsLine(timings), '', '| Task | Estimate |', '| --- | --- |');
     lines.push(...slowest(timings).map((task) => `| ${code(task)} | ${seconds(timings.tasks[task]!)} |`), '');
@@ -99,7 +114,7 @@ export function renderSummary(
 
 // Renders a summary as plain text for a terminal, with the timings that the coordinator learned, if any.
 export function renderText(summary: Summary, total: number, timings?: Timings): string {
-  const { counts, lists, workers } = outline(summary, total);
+  const { counts, lists, workers, reproduce } = outline(summary, total);
   const lines = [counts];
   for (const { worker, failed, time } of workers) {
     const processes = worker.processes === undefined ? '' : ` in ${worker.processes} processes`;
@@ -108,6 +123,10 @@ export function renderText(summary: Summary, total: number, timings?: Timings): 
     );
   }
   for (const [title, list] of lists) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));
+  if (reproduce.length > 0) lines.push('Reproduce:');
+  for (const { worker, process, lines: commands } of reproduce) {
+    lines.push(`  ${worker.runner} (${worker.job})${process}:`, ...commands.map((line) => `    ${line}`));
+  }
   if (timings) {
     lines.push(timingsLine(timings), ...slowest(timings).map((task) => `  ${seconds(timings.tasks[task]!)} ${task}`));
   }

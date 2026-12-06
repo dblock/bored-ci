@@ -27,6 +27,8 @@ lines.on('line', (line) => {
   if (tasks.includes('object')) return reply('{"failed":"object"}\\n');
   if (tasks.includes('badseconds')) return reply('{"failed":[],"seconds":{"badseconds":-1}}\\n');
   if (tasks.includes('listseconds')) return reply('{"failed":[],"seconds":[1]}\\n');
+  if (tasks.includes('badseed')) return reply('{"failed":[],"seed":-1}\\n');
+  if (tasks.includes('seeded')) return reply('{"failed":[],"seed":1234}\\n');
   if (tasks.includes('timed')) {
     return reply(JSON.stringify({ failed: ['timed'], seconds: { timed: 1.5, slow: 2, other: 3 } }) + '\\n');
   }
@@ -87,14 +89,16 @@ describe.each(REPLIES)('Server with replies on a %s', (replies) => {
     expect(await server.run(['object'])).toEqual(['object']);
     expect(await server.run(['badseconds'])).toEqual(['badseconds']);
     expect(await server.run(['listseconds'])).toEqual(['listseconds']);
+    expect(await server.run(['badseed'])).toEqual(['badseed']);
     expect(await server.run(['c'])).toEqual([]);
-    expect(await started()).toBe(5);
+    expect(await started()).toBe(6);
     await server.stop();
     expect(lines).toEqual([
       'The serve command replied "nope" to a batch, so every task in it failed; it starts again for the next batch.',
       'The serve command replied "{"failed":"object"}" to a batch, so every task in it failed; it starts again for the next batch.',
       'The serve command replied "{"failed":[],"seconds":{"badseconds":-1}}" to a batch, so every task in it failed; it starts again for the next batch.',
       'The serve command replied "{"failed":[],"seconds":[1]}" to a batch, so every task in it failed; it starts again for the next batch.',
+      'The serve command replied "{"failed":[],"seed":-1}" to a batch, so every task in it failed; it starts again for the next batch.',
     ]);
   });
 
@@ -102,6 +106,7 @@ describe.each(REPLIES)('Server with replies on a %s', (replies) => {
     const { server, lines } = await setup(replies);
     expect(await server.runTimed(['timed', 'slow'])).toEqual({ failed: ['timed'], seconds: { timed: 1.5, slow: 2 } });
     expect(await server.runTimed(['untimed'])).toEqual({ failed: [] });
+    expect(await server.runTimed(['seeded'])).toEqual({ failed: [], seed: 1234 });
     expect(await server.runTimed(['a', 'fail'])).toEqual({ failed: ['fail'] });
     await server.stop();
     expect(lines).toEqual([]);

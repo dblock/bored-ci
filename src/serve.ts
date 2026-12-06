@@ -9,7 +9,8 @@ import { eachLine } from './processes.js';
 // batches on its standard input, each a JSON array of tasks on one line, and writes its replies on file descriptor 3,
 // one per line, so that its standard output and error stay free for test output: ready once it can take a batch, then
 // for each batch a JSON array of the tasks in it that failed, or an object with that array in failed and, in seconds,
-// how long each task took, such as {"failed":["a"],"seconds":{"a":1.5,"b":0.2}}. The worker closes the runner's standard input when there
+// how long each task took, such as {"failed":["a"],"seconds":{"a":1.5,"b":0.2}}, and, in seed, the seed that ordered
+// the batch, for a runner that orders tests at random. The worker closes the runner's standard input when there
 // is nothing left to run, and the runner then exits.
 //
 // Windows does not pass file descriptor 3 on to what bash starts, so there the runner replies instead on a connection
@@ -53,10 +54,13 @@ class Lines {
   }
 }
 
-// What a batch ran to: the tasks in it that failed, and how many seconds each task took, when the runner says.
+// What a batch ran to: the tasks in it that failed, and how many seconds each task took and the seed that ordered it,
+// when the runner says.
 export interface Ran {
   failed: string[];
   seconds?: Record<string, number>;
+  // The seed that ordered the batch, for a runner that orders tests at random and says which.
+  seed?: number;
 }
 
 interface Running {
@@ -230,7 +234,13 @@ function parseReply(line: string, tasks: string[]): Ran | undefined {
   if (!Array.isArray(list) || !list.every((task) => typeof task === 'string')) return undefined;
   const failed = new Set(list as string[]);
   const ran: Ran = { failed: tasks.filter((task) => failed.has(task)) };
-  if (!timed || (reply as { seconds?: unknown }).seconds === undefined) return ran;
+  if (!timed) return ran;
+  const { seed } = reply as { seed?: unknown };
+  if (seed !== undefined) {
+    if (!Number.isSafeInteger(seed) || (seed as number) < 0) return undefined;
+    ran.seed = seed as number;
+  }
+  if ((reply as { seconds?: unknown }).seconds === undefined) return ran;
   const seconds = (reply as { seconds: unknown }).seconds;
   if (typeof seconds !== 'object' || seconds === null || Array.isArray(seconds)) return undefined;
   const entries = Object.entries(seconds);

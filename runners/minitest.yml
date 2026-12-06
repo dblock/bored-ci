@@ -9,6 +9,14 @@ list:
     else grep -o 'def test_[A-Za-z0-9_?!]*' "$file" | sort -u | sed "s|^def |$file:|"; fi; done
 default: tests
 run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
+reproduce: >-
+  SEED={seed} bundle exec ruby -Itest -Ilib -rminitest -e '
+  classes = Hash.new { |all, file| before = Minitest::Runnable.runnables.dup; require File.expand_path(file);
+  all[file] = Minitest::Runnable.runnables - before };
+  names = ARGV.flat_map { |task| file, name = task.match(/\A(.+\.rb):(\w+[?!]?)\z/)&.captures || [task];
+  classes[file].map { |klass| "#{klass}##{name ? Regexp.escape(name) : ".*"}" } };
+  ARGV.replace(ARGV.any? { |task| task.match?(/\.rb:\w/) } ? ["--name", "/\\A(?:#{names.join("|")})\\z/"] : [])'
+  {tasks}
 serve: bundle exec ruby "$BORED_CI_ADAPTERS/minitest.rb"
 setup:
   worker:

@@ -10,6 +10,19 @@ With `retries` above `0`, each task of a failed batch is retried on its own, pos
 
 A worker job fails when any task that it ran finally failed, and lists those tasks. A task that failed on one worker and then passed on another fails neither. The coordinator writes a job summary of every worker with its status and tasks, and of every failed and flaky task.
 
+## Reproducing Failures
+
+A test may fail only after another test that ran before it in the same process, or only in the order of a seed. So for each batch in which tasks failed, the worker log, the job summary and [`bored-ci status`](cli.md#status) give two commands: one that runs the batch alone, and one that runs everything that the batch's process ran before it, in order, and then the batch.
+
+```sh
+# The batch:
+bundle exec rspec spec/billing_spec.rb 'spec/carts_spec.rb[1:2]' --seed 4321
+# Everything that its process ran up to it:
+bundle exec rspec spec/users_spec.rb spec/orders_spec.rb spec/billing_spec.rb 'spec/carts_spec.rb[1:2]' --seed 4321
+```
+
+The commands use the worker's `run` command, or the `run` command of the runner that `serve` names, followed by the tasks. With `serve: rspec` and `serve: minitest`, the adapter reports the seed that ordered each batch, and the runner's `reproduce` command passes it on, as `--seed` to RSpec, when it orders examples at random, and as `SEED` to Minitest, which also runs only the single tests that a batch named. A `serve` command that names no runner gets the tasks in order instead of commands. The arguments of a `serve` command, such as `serve: rspec --tag fast`, are not in the commands.
+
 ## Bail
 
 With `bail` above `0`, workers stop taking tasks once that many tasks have failed after their retries. Workers finish the batches they are running, and the coordinator then fails with the number of tasks that did not run. Since the coordinator failed, re-running failed jobs runs every task again.

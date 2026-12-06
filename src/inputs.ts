@@ -1,4 +1,11 @@
-import { adapterCommand, customRunner, runCommand as namedRunCommand, type Runner as TestRunner } from './runners.js';
+import type { Reproduction } from './reproduce.js';
+import {
+  adapterCommand,
+  customRunner,
+  lookup,
+  runCommand as namedRunCommand,
+  type Runner as TestRunner,
+} from './runners.js';
 import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -98,6 +105,15 @@ export function parseRunner(run: string, serve: string, custom?: TestRunner): Ru
   const [, name = '', args = ''] = /^(\S+)(\s.*)?$/s.exec(serveCommand) ?? [];
   const adapter = adapterCommand(name, custom);
   return { kind: 'serve', command: adapter ? `${adapter}${args}` : serveCommand };
+}
+
+// How a worker's batches run again: with the command of its run input, or else with the run command and the reproduce
+// command of the runner that its serve input names, if any.
+export function parseReproduction(run: string, serve: string, custom?: TestRunner): Reproduction {
+  if (run.trim() !== '') return { run: namedRunCommand(run.trim(), custom) };
+  const named = lookup(/^\S*/.exec(serve.trim())![0], custom);
+  if (named === undefined) return {};
+  return { run: named.run, ...(named.reproduce !== undefined && { reproduce: named.reproduce }) };
 }
 
 export type Role = 'coordinator' | 'worker';

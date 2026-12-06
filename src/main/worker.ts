@@ -18,10 +18,12 @@ import {
   parseOptionalInteger,
   parseOptionalName,
   parseProcesses,
+  parseReproduction,
   parseRunner,
 } from '../inputs.js';
 import { audience, requestToken } from '../oidc.js';
 import { queueKey, type QueueSettings } from '../queue.js';
+import type { Reproduction } from '../reproduce.js';
 import { processEnv, tagged } from '../processes.js';
 import { disagreement, parseSettings } from '../settings.js';
 import { Server, type Ran } from '../serve.js';
@@ -35,6 +37,7 @@ async function main(): Promise<void> {
   const settings = parseSettings((name) => core.getInput(name), group);
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
+  const reproduction = parseReproduction(core.getInput('run'), core.getInput('serve'), custom);
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
   const replaySeconds = parseInteger('replay', core.getInput('replay'), 0);
   const count = parseProcesses(core.getInput('processes'));
@@ -60,7 +63,18 @@ async function main(): Promise<void> {
   const ready = servers && Promise.all(servers.map((server) => server.start())).then(() => undefined);
   ready?.catch(() => {});
   try {
-    await runQueue({ id, group, settings, waitSeconds, replaySeconds, run: runner.command, processes, servers, ready });
+    await runQueue({
+      id,
+      group,
+      settings,
+      waitSeconds,
+      replaySeconds,
+      run: runner.command,
+      reproduction,
+      processes,
+      servers,
+      ready,
+    });
   } finally {
     const statuses = await Promise.all((servers ?? []).map((server) => server.stop()));
     // Such as when a hook that the runner runs once, after every batch, failed.
@@ -79,7 +93,8 @@ interface Process {
 
 // What a worker runs: the queue that it names, if any, of the coordinator with an id, with the settings it gives for
 // it, how long it waits for the coordinator, or for one to replay the failed tasks of, the processes that it runs
-// batches in, and its run command, or else the runner that it started for each process and when they are ready.
+// batches in, and its run command, or else the runner that it started for each process and when they are ready, and how
+// its batches run again.
 interface Job {
   id: string;
   group: string | undefined;
@@ -87,13 +102,14 @@ interface Job {
   waitSeconds: number;
   replaySeconds: number;
   run: string;
+  reproduction: Reproduction;
   processes: Process[];
   servers: Server[] | undefined;
   ready: Promise<void> | undefined;
 }
 
 async function runQueue(job: Job): Promise<void> {
-  const { id, group, settings, waitSeconds, replaySeconds, run, processes, servers, ready } = job;
+  const { id, group, settings, waitSeconds, replaySeconds, run, reproduction, processes, servers, ready } = job;
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
   const runBatch = async (tasks: string[], process = 1): Promise<Ran> => {
     const { env, say, output } = processes[process - 1]!;
@@ -158,6 +174,7 @@ async function runQueue(job: Job): Promise<void> {
       info: {
         job: process.env.GITHUB_JOB ?? '',
         runner: process.env.RUNNER_NAME ?? '',
+        reproduction,
         ...(jobs === undefined ? {} : { jobs }),
         ...(processes.length > 1 && { processes: processes.length }),
       },

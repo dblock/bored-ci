@@ -18,6 +18,9 @@ export interface Runner {
   // The strategy that the recipe lists with, which is files unless the runner's file names another.
   default: string;
   run: string;
+  // The command that runs tasks again with the seed that ordered them, with the tasks in place of {tasks} and the seed
+  // in place of {seed}, for a runner whose adapter orders tests at random.
+  reproduce?: string;
   // The command that runs the runner's adapter in the BORED_CI_ADAPTERS directory, which the serve input names by the
   // runner's id, for a runner that has one.
   serve?: string;
@@ -75,9 +78,15 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
     if (unknown !== undefined) fail(`has an unknown ${where}${unknown}`);
   };
 
+  const template = (value: unknown): string => {
+    const command = text(value, 'reproduce');
+    if (!command.includes('{tasks}') || !command.includes('{seed}')) fail('needs reproduce to have {tasks} and {seed}');
+    return command;
+  };
+
   if (!ID.test(id)) fail('needs a name of lowercase letters, digits and dashes');
   if (!isRecord(data)) return fail('needs to be a mapping');
-  fields(data, ['name', 'detect', 'list', 'default', 'run', 'serve', 'setup'], '');
+  fields(data, ['name', 'detect', 'list', 'default', 'run', 'reproduce', 'serve', 'setup'], '');
 
   // A runner without rules is never detected, which suits a custom runner that a workflow names.
   const detect = data.detect ?? [];
@@ -123,6 +132,7 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
     list,
     default: strategy,
     run: text(data.run, 'run'),
+    ...(data.reproduce === undefined ? {} : { reproduce: template(data.reproduce) }),
     ...(data.serve === undefined ? {} : { serve: text(data.serve, 'serve') }),
     coordinator: steps('coordinator'),
     worker: steps('worker'),
@@ -175,7 +185,8 @@ function known(custom?: Runner): Runner[] {
   return [...RUNNERS.filter((runner) => runner.id !== custom.id), custom].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-function lookup(id: string, custom?: Runner): Runner | undefined {
+// The runner with an id, the custom runner's or one that comes with bored-ci, if any.
+export function lookup(id: string, custom?: Runner): Runner | undefined {
   return known(custom).find((runner) => runner.id === id);
 }
 

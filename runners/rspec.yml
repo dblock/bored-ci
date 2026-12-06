@@ -9,6 +9,7 @@ list:
     abort report["messages"].to_a.join("\n") unless report["summary"]["errors_outside_of_examples_count"].zero?;
     puts report["examples"].map { |example| example["id"].delete_prefix("./") }'
 run: bundle exec rspec
+reproduce: bundle exec rspec {tasks} --seed {seed}
 serve: bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
 setup:
   worker:
