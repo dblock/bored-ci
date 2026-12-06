@@ -55,6 +55,18 @@ The adapter runs `bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"`, and `serve: r
 
 Batches share the process, so state that a spec leaves behind, such as globals and constants, carries over to the next batch. Suite hooks run once for the worker, as they do for `rspec` with the whole suite, not for every batch: `before(:suite)` hooks run before the first batch, and one that fails fails the batch and runs again for the next, and `after(:suite)` hooks run when the worker is done, where one that fails fails the worker. RSpec loads each batch's spec files again, so a spec file retried on the same worker redefines what it defines.
 
+### Process Setup
+
+To run code in the process before the adapter and the suite load, such as setting an encoding that a Rake task would set, give Ruby the options in `RUBYOPT`, which `bundle exec` keeps: `-E` sets `Encoding.default_external`, and `-r` requires a file after Bundler sets up the gems.
+
+```yaml
+- uses: dblock/bored-ci/worker@v0
+  env:
+    RUBYOPT: -E US-ASCII -r./spec/setup.rb
+  with:
+    serve: rspec
+```
+
 ## Single Examples
 
 A slow spec file keeps one worker busy while the others run out of work, since a file is the smallest task. With `list: tests`, a task is one example, by the id that RSpec gives it, such as `spec/user_spec.rb[1:2]`, so workers share the examples of a slow file, and timings are kept for each example, so the slowest run first. RSpec lists the examples, so the coordinator needs Ruby and the project's gems:

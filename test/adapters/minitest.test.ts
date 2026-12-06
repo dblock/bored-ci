@@ -79,6 +79,27 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     60_000,
   );
 
+  it('runs what RUBYOPT requires before the tests load, with the encoding that it sets', async () => {
+    const { server: s, dir } = await serveFixture('minitest', `bundle exec ruby '${minitest}'`, {
+      ...env,
+      RUBYOPT: '-E US-ASCII -r./test/setup.rb',
+    });
+    writeFileSync(join(dir, 'test/setup.rb'), 'SETUP_BEFORE_MINITEST = !defined?(Minitest::Test)\n');
+    writeFileSync(
+      join(dir, 'test/setup_test.rb'),
+      [
+        "require 'test_helper'",
+        'class SetupTest < Minitest::Test',
+        '  def test_runs_first = assert(SETUP_BEFORE_MINITEST)',
+        '  def test_sets_the_encoding = assert_equal(Encoding::US_ASCII, Encoding.default_external)',
+        'end',
+        '',
+      ].join('\n'),
+    );
+    expect(await s.run(['test/setup_test.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = await server('', 'socket');
     expect(await s.run(['test/pass_test.rb', 'test/fail_test.rb'])).toEqual(['test/fail_test.rb']);

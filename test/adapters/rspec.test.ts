@@ -67,6 +67,26 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     60_000,
   );
 
+  it('runs what RUBYOPT requires before the suite loads, with the encoding that it sets', async () => {
+    const { server: s, dir } = await serveFixture('rspec', `bundle exec ruby '${rspec}'`, {
+      ...env,
+      RUBYOPT: '-E US-ASCII -r./spec/setup.rb',
+    });
+    await writeFile(join(dir, 'spec/setup.rb'), 'SETUP_BEFORE_RSPEC = !defined?(RSpec::Core::Runner)\n');
+    await writeFile(
+      join(dir, 'spec/setup_spec.rb'),
+      [
+        'RSpec.describe "the setup" do',
+        '  it("runs first") { expect(SETUP_BEFORE_RSPEC).to be(true) }',
+        '  it("sets the encoding") { expect(Encoding.default_external).to eq(Encoding::US_ASCII) }',
+        'end',
+        '',
+      ].join('\n'),
+    );
+    expect(await s.run(['spec/setup_spec.rb'])).toEqual([]);
+    expect(await s.stop()).toBe(0);
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = await server('', 'socket');
     expect(await s.run(['spec/pass_spec.rb', 'spec/fail_spec.rb'])).toEqual(['spec/fail_spec.rb']);

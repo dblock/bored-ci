@@ -64,5 +64,6 @@ With `serve: vitest` instead of `run`, each worker starts Vitest once and runs e
 - Only the tasks that failed fail, not the whole batch. An unhandled error outside tests still fails the batch.
 - `serve: vitest --project unit` passes its arguments, such as `--project`, `--testNamePattern` or `--reporter`, to every batch.
 - `serve: vitest` runs `node "$BORED_CI_ADAPTERS/vitest.mjs"` with the project's own Vitest. To run it in a subdirectory, write the command out, as in `serve: cd app && node "$BORED_CI_ADAPTERS/vitest.mjs"`.
+- Vitest runs each test file in a context of its own, so code that tests need before they load belongs in `setupFiles` in the Vitest configuration rather than in `NODE_OPTIONS`, which reaches only the adapter's process.
 
 This saves starting Node, Vitest and the Vite server for every batch, and transforming the same modules again. Vitest still isolates each test file, unless its configuration turns `isolate` off. Global setup runs once, when the first batch starts.

@@ -56,6 +56,18 @@ A task is one test, such as `test/user_test.rb:test_name`, so workers share the 
 
 Batches share one process, so what a test leaves behind, such as globals and constants, carries over to the next batch, and `Minitest.after_run` hooks run once, when the worker is done, where one that fails fails the worker. Rails projects need the setup of `rails test`, such as fixtures and the test database, loaded by their `test_helper`, as it usually is.
 
+### Process Setup
+
+To run code in the process before the adapter and the tests load, give Ruby the options in `RUBYOPT`, which `bundle exec` keeps: `-E` sets `Encoding.default_external`, and `-r` requires a file after Bundler sets up the gems.
+
+```yaml
+- uses: dblock/bored-ci/worker@v0
+  env:
+    RUBYOPT: -E US-ASCII -r./test/setup.rb
+  with:
+    serve: minitest
+```
+
 ## Test Files
 
 To hand out test files instead, list them in the coordinator, and run them in the workers with `serve: minitest`, or with `run: minitest`, which starts Ruby for each batch:
