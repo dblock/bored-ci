@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.5.1 (Next)
+## 0.6.0 (Next)
 
 - [#91](https://github.com/dblock/bored-ci/pull/91): Fixed runs that failed with tasks that never ran after a worker lost its connection while taking a batch - [@dblock](https://github.com/dblock).
 - [#92](https://github.com/dblock/bored-ci/pull/92): Document setting up the process of `serve: rspec` and `serve: minitest` with `RUBYOPT`, and test that it runs before the suite loads - [@dblock](https://github.com/dblock).
+- [#93](https://github.com/dblock/bored-ci/pull/93): Added `auth: required`, which makes the coordinator fail when it cannot get an OIDC token, as in pull requests from forks, rather than leave the queue open, and documented how to run ordinary jobs for those pull requests - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.5.0 (2026/12/06)

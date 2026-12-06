@@ -120,10 +120,16 @@ export function adaptersDirectory(bundle: string): string {
   return existsSync(beside) ? beside : fileURLToPath(new URL('../worker/adapters', bundle));
 }
 
+// How workers prove that they belong to the run before they reach the queue: as the endpoint says, or with OIDC tokens
+// that the coordinator requires, failing when it cannot get one rather than leaving the queue open.
+export type AuthInput = Auth | 'required';
+
 // Parses how workers prove that they belong to the run before they reach the queue.
-export function parseAuth(value: string): Auth {
+export function parseAuth(value: string): AuthInput {
   const trimmed = value.trim();
-  if (trimmed !== 'oidc' && trimmed !== 'none') throw new Error(`Input auth must be oidc or none, not "${value}".`);
+  if (trimmed !== 'oidc' && trimmed !== 'required' && trimmed !== 'none') {
+    throw new Error(`Input auth must be oidc, required or none, not "${value}".`);
+  }
   return trimmed;
 }
 
