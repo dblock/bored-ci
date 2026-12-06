@@ -187,7 +187,8 @@ describe('Server', () => {
 
   it('takes the replies of the first connection only, and gives the runner its address', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bored-ci-serve-'));
-    // A runner that connects, and then finds that nothing else can.
+    // A runner that connects, and then finds that nothing else can: the connection is refused, or reset when it races
+    // the worker closing its port.
     await writeFile(
       join(dir, 'runner.cjs'),
       `
@@ -199,7 +200,7 @@ const socket = net.connect(Number(port), host, () => {
 `,
     );
     const server = new Server('node runner.cjs', { cwd: dir, log: () => {}, replies: 'socket' });
-    await expect(server.start()).rejects.toThrow('The serve command wrote "ECONNREFUSED" instead of ready.');
+    await expect(server.start()).rejects.toThrow(/^The serve command wrote "ECONN(REFUSED|RESET)" instead of ready\.$/);
   });
 });
 

@@ -6,6 +6,7 @@ export default defineConfig({
   define: defineRunners(),
   test: {
     testTimeout: 20_000,
+    setupFiles: ['test/helpers/setup.ts'],
     // The adapter tests need the test runners that they adapt rather than Valkey, so they run on their own, in the
     // Adapters workflow, with npm run test:adapters.
     projects: [
