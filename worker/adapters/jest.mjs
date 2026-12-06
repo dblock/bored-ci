@@ -1,7 +1,7 @@
 // Runs Jest for the serve input of the bored-ci worker: it starts Jest once and runs each batch with runCLI in the same
 // process, so batches skip starting Node and Jest. It reads each batch on standard input as a JSON array of tasks on a
-// line and replies on file descriptor 3, first with ready, then with a JSON array of the tasks that failed in each
-// batch. A task is a test file, run by path. Its arguments, such as --ci or --runInBand, go to every batch.
+// line and replies on file descriptor 3, first with ready, then for each batch with the tasks that failed and the
+// seconds that the test files of each task took. A task is a test file, run by path. Its arguments, such as --ci or --runInBand, go to every batch.
 
 import { createWriteStream, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -41,6 +41,7 @@ lines.on('line', (line) => {
   queue = queue.then(async () => {
     const tasks = JSON.parse(line);
     let failed = tasks;
+    let seconds;
     try {
       const { results } = await jest.runCLI(
         { ...options, _: tasks, runTestsByPath: true, watch: false, watchAll: false, forceExit: false },
@@ -52,12 +53,20 @@ lines.on('line', (line) => {
           .map((file) => real(file.testFilePath)),
       );
       failed = tasks.filter((task) => broken.has(real(task)));
+      // How long the test files of each task took to run, in seconds.
+      seconds = Object.fromEntries(
+        tasks.map((task) => {
+          const files = results.testResults.filter((file) => real(file.testFilePath) === real(task));
+          const ms = files.reduce((sum, file) => sum + (file.perfStats.end - file.perfStats.start), 0);
+          return [task, Math.round(ms) / 1000];
+        }),
+      );
       // Errors outside test files, such as a missing file or a failing global setup, fail the whole batch.
       if (!results.success && failed.length === 0) failed = tasks;
     } catch (error) {
       console.error(error);
     }
-    replies.write(`${JSON.stringify(failed)}\n`);
+    replies.write(`${JSON.stringify(seconds ? { failed, seconds } : failed)}\n`);
   });
 });
 lines.on('close', () => queue.then(() => replies.end(() => process.exit(0))));

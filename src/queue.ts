@@ -77,8 +77,15 @@ export interface Queue {
   // each of which runs a batch at a time.
   take(id: string, batching: Batching, process?: number): Promise<string[]>;
   // Records the result of a batch that a process of a worker took, in which the given tasks failed and the others
-  // passed, ignoring tasks that are no longer the worker's.
-  complete(id: string, tasks: string[], failed: string[], retries: number, process?: number): Promise<void>;
+  // passed, ignoring tasks that are no longer the worker's, with how many seconds each task took when the runner said.
+  complete(
+    id: string,
+    tasks: string[],
+    failed: string[],
+    retries: number,
+    process?: number,
+    seconds?: Record<string, number>,
+  ): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.
   finish(id: string): Promise<string[]>;
   failedTasks(id: string): Promise<string[]>;

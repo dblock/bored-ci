@@ -2,8 +2,9 @@
 
 # Runs RSpec for the serve input of the bored-ci worker: it loads RSpec once and then runs each batch of spec files in
 # the same process, so batches skip loading the application. It reads each batch on standard input as a JSON array of
-# tasks on a line and replies on file descriptor 3, first with ready, then with a JSON array of the tasks that failed in
-# each batch. Its arguments, such as --tag, go to every batch before the tasks.
+# tasks on a line and replies on file descriptor 3, first with ready, then for each batch with the tasks that failed
+# and the seconds that the examples of each task took. Its arguments, such as --tag, go to every batch before the
+# tasks.
 
 require 'json'
 require 'rspec/core'
@@ -23,19 +24,22 @@ rescue Errno::EBADF, ArgumentError
 end
 replies.sync = true
 
-# The tasks of a batch that hold the given failed examples: a task that names example ids, such as
-# spec/user_spec.rb[1:2], holds the examples with those ids and the ones in the groups with those ids, and a task that
-# names a file, a directory, or a file with line numbers holds the examples of its files.
-def failed_tasks(tasks, examples)
-  failed = examples.map { |example| [File.expand_path(example.metadata[:rerun_file_path]), example.id[/\[([\d:,]+)\]\z/, 1]] }
-  tasks.select do |task|
+# The examples of a batch that each of its tasks holds: a task that names example ids, such as spec/user_spec.rb[1:2],
+# holds the examples with those ids and the ones in the groups with those ids, and a task that names a file, a
+# directory, or a file with line numbers holds the examples of its files.
+def examples_of_tasks(tasks, examples)
+  located = examples.map do |example|
+    [example, File.expand_path(example.metadata[:rerun_file_path]), example.id[/\[([\d:,]+)\]\z/, 1]]
+  end
+  tasks.to_h do |task|
     ids = task[/\[([\d:,]+)\]\z/, 1]&.split(',')
     path = File.expand_path(task.sub(/(:\d+)+\z|\[[\d:,]+\]\z/, ''))
-    failed.any? do |file, id|
+    held = located.select do |_, file, id|
       next file == path || file.start_with?("#{path}/") if ids.nil?
 
       file == path && ids.any? { |wanted| id == wanted || id.to_s.start_with?("#{wanted}:") }
     end
+    [task, held.map(&:first)]
   end
 end
 
@@ -82,10 +86,12 @@ $stdin.each_line do |line|
   RSpec.world.rspec_is_quitting = false
   RSpec.world.non_example_failure = false
   status = RSpec::Core::Runner.run(ARGV + tasks, $stderr, $stdout)
-  failed = failed_tasks(tasks, RSpec.world.all_examples.select { |example| example.execution_result.status == :failed })
+  held = examples_of_tasks(tasks, RSpec.world.all_examples)
+  failed = tasks.select { |task| held[task].any? { |example| example.execution_result.status == :failed } }
   # Errors outside examples, such as a spec file that does not load, fail the whole batch.
   failed = tasks if status != 0 && failed.empty?
-  replies.puts JSON.generate(failed)
+  seconds = held.transform_values { |examples| examples.sum { |example| example.execution_result.run_time.to_f }.round(3) }
+  replies.puts JSON.generate({ failed: failed, seconds: seconds })
 end
 # No batch is left to fail for an after(:suite) hook that fails, so the adapter does, which fails the worker.
 exit 1 unless RSpec.configuration.finish_suite_hooks

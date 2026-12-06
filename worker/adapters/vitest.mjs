@@ -1,7 +1,7 @@
 // Runs Vitest for the serve input of the bored-ci worker: it starts Vitest and its Vite server once and runs each batch
 // in the same process, so batches skip starting Node and Vitest, and reuse the modules that Vite already transformed.
 // It reads each batch on standard input as a JSON array of tasks on a line and replies on file descriptor 3, first with
-// ready, then with a JSON array of the tasks that failed in each batch. A task is a test file or a directory of test
+// ready, then for each batch with the tasks that failed and the seconds that the test files of each task took. A task is a test file or a directory of test
 // files. Its arguments, such as --project or --testNamePattern, go to every batch.
 
 import { createWriteStream } from 'node:fs';
@@ -44,13 +44,18 @@ lines.on('line', (line) => {
   queue = queue.then(async () => {
     const tasks = JSON.parse(line);
     let failed = tasks;
+    let seconds;
     try {
       const paths = tasks.map((task) => normal(resolve(task)));
       const batch = specifications.filter((spec) => paths.some((path) => within(normal(spec.moduleId), path)));
       const { testModules, unhandledErrors } = batch.length
         ? await vitest.runTestSpecifications(batch)
         : { testModules: [], unhandledErrors: [] };
-      const ran = testModules.map((module) => ({ file: normal(module.moduleId), ok: module.state() !== 'failed' }));
+      const ran = testModules.map((module) => ({
+        file: normal(module.moduleId),
+        ok: module.state() !== 'failed',
+        ms: module.diagnostic().duration,
+      }));
       // A task fails when any of its test files failed, or when it holds none, such as a file that does not exist.
       failed = tasks.filter((_, i) => {
         const files = ran.filter(({ file }) => within(file, paths[i]));
@@ -58,10 +63,17 @@ lines.on('line', (line) => {
       });
       // Errors outside test files fail the whole batch.
       if (unhandledErrors.length > 0) failed = tasks;
+      // How long the test files of each task took to run, in seconds.
+      seconds = Object.fromEntries(
+        tasks.map((task, i) => {
+          const ms = ran.filter(({ file }) => within(file, paths[i])).reduce((sum, { ms }) => sum + ms, 0);
+          return [task, Math.round(ms) / 1000];
+        }),
+      );
     } catch (error) {
       console.error(error);
     }
-    replies.write(`${JSON.stringify(failed)}\n`);
+    replies.write(`${JSON.stringify(seconds ? { failed, seconds } : failed)}\n`);
   });
 });
 lines.on('close', () => queue.then(() => vitest.close()).finally(() => replies.end(() => process.exit(0))));

@@ -53,7 +53,7 @@ inputs:
     description: >-
       A bash command that starts a runner once, which reads each batch on its standard input as a JSON array of tasks
       on a line and replies on file descriptor 3, or on Windows on a connection to the address in BORED_CI_REPLIES, first
-      with ready and then with a JSON array of the failed tasks of each batch, or the name of an adapter that comes with the worker, rspec, minitest, jest or vitest; set either run or serve.
+      with ready and then with a JSON array of the failed tasks of each batch, or an object with them and the seconds that each task took, or the name of an adapter that comes with the worker, rspec, minitest, jest or vitest; set either run or serve.
     required: false
   wait:
     description: How long to wait for the coordinator to publish its queue, in seconds.

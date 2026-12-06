@@ -328,6 +328,20 @@ describe('ValkeyQueue', () => {
     expect(await q.batches()).toHaveLength(3);
   });
 
+  it('keeps the seconds that the runner measured for the tasks of a batch that count', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 0 });
+    const id = await q.register(info, 30);
+    await q.complete(id, await q.take(id, fixed(2)), ['b'], 0, 1, { a: 1.25, b: 0.5, other: 9 });
+    await q.complete(id, await q.take(id, fixed(2)), [], 0, 1, { other: 9 });
+    const batches = await q.batches();
+    expect(batches.map(({ tasks, measured }) => ({ tasks, measured }))).toEqual([
+      { tasks: ['a', 'b'], measured: { a: 1.25, b: 0.5 } },
+      { tasks: ['c', 'd'], measured: undefined },
+    ]);
+    expect('measured' in batches[1]!).toBe(false);
+  });
+
   it('records the tasks of a batch that passed and failed separately, ignoring others', async () => {
     const q = queue();
     await q.fill(['a', 'b', 'c'], { batching: fixed(3), retries: 1 });

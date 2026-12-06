@@ -24,7 +24,13 @@ lines.on('line', (line) => {
   const tasks = JSON.parse(line);
   if (tasks.includes('crash')) process.exit(3);
   if (tasks.includes('garbage')) return reply('nope\\n');
-  if (tasks.includes('object')) return reply('{"failed":[]}\\n');
+  if (tasks.includes('object')) return reply('{"failed":"object"}\\n');
+  if (tasks.includes('badseconds')) return reply('{"failed":[],"seconds":{"badseconds":-1}}\\n');
+  if (tasks.includes('listseconds')) return reply('{"failed":[],"seconds":[1]}\\n');
+  if (tasks.includes('timed')) {
+    return reply(JSON.stringify({ failed: ['timed'], seconds: { timed: 1.5, slow: 2, other: 3 } }) + '\\n');
+  }
+  if (tasks.includes('untimed')) return reply('{"failed":[]}\\n');
   if (tasks.includes('twice')) return reply('[]\\n"late"\\n');
   if (tasks.includes('quit')) return reply('[]\\n') && exit(4);
   console.log('ran ' + tasks.join(' ') + ' with ' + process.env.BORED_CI_SERVE);
@@ -79,13 +85,26 @@ describe.each(REPLIES)('Server with replies on a %s', (replies) => {
     const { server, lines, started } = await setup(replies);
     expect(await server.run(['garbage', 'b'])).toEqual(['garbage', 'b']);
     expect(await server.run(['object'])).toEqual(['object']);
+    expect(await server.run(['badseconds'])).toEqual(['badseconds']);
+    expect(await server.run(['listseconds'])).toEqual(['listseconds']);
     expect(await server.run(['c'])).toEqual([]);
-    expect(await started()).toBe(3);
+    expect(await started()).toBe(5);
     await server.stop();
     expect(lines).toEqual([
       'The serve command replied "nope" to a batch, so every task in it failed; it starts again for the next batch.',
-      'The serve command replied "{"failed":[]}" to a batch, so every task in it failed; it starts again for the next batch.',
+      'The serve command replied "{"failed":"object"}" to a batch, so every task in it failed; it starts again for the next batch.',
+      'The serve command replied "{"failed":[],"seconds":{"badseconds":-1}}" to a batch, so every task in it failed; it starts again for the next batch.',
+      'The serve command replied "{"failed":[],"seconds":[1]}" to a batch, so every task in it failed; it starts again for the next batch.',
     ]);
+  });
+
+  it('takes the seconds of each task of the batch from a reply that gives them', async () => {
+    const { server, lines } = await setup(replies);
+    expect(await server.runTimed(['timed', 'slow'])).toEqual({ failed: ['timed'], seconds: { timed: 1.5, slow: 2 } });
+    expect(await server.runTimed(['untimed'])).toEqual({ failed: [] });
+    expect(await server.runTimed(['a', 'fail'])).toEqual({ failed: ['fail'] });
+    await server.stop();
+    expect(lines).toEqual([]);
   });
 
   it('fails the batch after one that got two replies, and starts the runner again', async () => {

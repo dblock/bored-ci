@@ -100,6 +100,20 @@ describe.skipIf(!process.env.CI && !hasGem('minitest'))('the Minitest adapter', 
     expect(await s.stop()).toBe(0);
   }, 60_000);
 
+  it('replies with the seconds that the tests of each task took', async () => {
+    const { server: s, dir } = await server();
+    writeFileSync(
+      join(dir, 'test/slow_test.rb'),
+      "require 'test_helper'\nclass SlowTest < Minitest::Test\n  def test_sleeps = sleep(0.3)\nend\n",
+    );
+    const { failed, seconds } = await s.runTimed(['test/slow_test.rb', 'test/pass_test.rb', 'test/fail_test.rb']);
+    expect(failed).toEqual(['test/fail_test.rb']);
+    expect(Object.keys(seconds!)).toEqual(['test/slow_test.rb', 'test/pass_test.rb', 'test/fail_test.rb']);
+    expect(seconds!['test/slow_test.rb']).toBeGreaterThanOrEqual(0.3);
+    expect(seconds!['test/pass_test.rb']).toBeLessThan(0.3);
+    await s.stop();
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = await server('', 'socket');
     expect(await s.run(['test/pass_test.rb', 'test/fail_test.rb'])).toEqual(['test/fail_test.rb']);

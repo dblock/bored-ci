@@ -126,7 +126,7 @@ async function worker(id: string, name: string, failing: string[] = [], settings
   return work(queue(queueKey(id, name, '/')), {
     ...workOptions,
     info: { job: name, runner: name },
-    run: async (batch) => batch.filter((task) => failing.includes(task)),
+    run: async (batch) => ({ failed: batch.filter((task) => failing.includes(task)) }),
   });
 }
 
@@ -194,7 +194,11 @@ describe('coordinateQueues', () => {
   it('coordinates the queue of workers that name none, as a coordinator with one queue does', async () => {
     const { unnamed, options, opened } = await coordinator();
     const coordinating = coordinateQueues({ ...options, unnamed: { ...options.unnamed, workers: 1 } });
-    const result = await work(unnamed, { ...workOptions, info: { job: 'worker', runner: '1' }, run: async () => [] });
+    const result = await work(unnamed, {
+      ...workOptions,
+      info: { job: 'worker', runner: '1' },
+      run: async () => ({ failed: [] }),
+    });
     expect(result.tasks.sort()).toEqual(TASKS);
     const { held } = await coordinating;
     expect(opened).toEqual([]);

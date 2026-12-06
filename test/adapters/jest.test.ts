@@ -38,6 +38,20 @@ describe('the Jest adapter', () => {
     await s.stop();
   }, 60_000);
 
+  it('replies with the seconds that the test files of each task took', async () => {
+    const { server: s } = server();
+    const { failed, seconds } = await s.runTimed(['slow.test.cjs', 'pass.test.cjs', 'fail.test.cjs']);
+    expect(failed).toEqual(['fail.test.cjs']);
+    expect(Object.keys(seconds!)).toEqual(['slow.test.cjs', 'pass.test.cjs', 'fail.test.cjs']);
+    expect(seconds!['slow.test.cjs']).toBeGreaterThanOrEqual(0.3);
+    expect(seconds!['pass.test.cjs']).toBeLessThan(0.3);
+    expect(await s.runTimed(['missing.test.cjs'])).toEqual({
+      failed: ['missing.test.cjs'],
+      seconds: { 'missing.test.cjs': 0 },
+    });
+    await s.stop();
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = server('', 'socket');
     expect(await s.run(['pass.test.cjs', 'fail.test.cjs'])).toEqual(['fail.test.cjs']);
@@ -57,7 +71,7 @@ describeRunner('jest', {
   available: true,
   fixture: 'jest',
   inPlace: true,
-  list: { files: ['broken.test.cjs', 'fail.test.cjs', 'nested/named.test.cjs', 'pass.test.cjs'] },
+  list: { files: ['broken.test.cjs', 'fail.test.cjs', 'nested/named.test.cjs', 'pass.test.cjs', 'slow.test.cjs'] },
   passes: ['pass.test.cjs'],
   fails: ['fail.test.cjs'],
 });

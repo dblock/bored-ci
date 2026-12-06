@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { failedTasks, replay, work } from '../src/worker.js';
+import type { Ran } from '../src/serve.js';
 import { fixed, queue } from './valkey.js';
 
 const options = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
@@ -13,7 +14,7 @@ describe('work', () => {
     const run = async (batch: string[]) => {
       batches.push(batch);
       await new Promise((resolve) => setTimeout(resolve, 10));
-      return [];
+      return { failed: [] };
     };
     const results = await Promise.all(
       [1, 2, 3].map((n) => work(q, { ...options, info: { job: 'worker', runner: `runner-${n}` }, run })),
@@ -30,11 +31,22 @@ describe('work', () => {
     const result = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'runner' },
-      run: async (batch) => batch.filter((task) => task === 'fail'),
+      run: async (batch) => ({ failed: batch.filter((task) => task === 'fail') }),
     });
     expect(result.tasks).toEqual(['pass', 'fail']);
     expect(result.failed).toEqual(['fail']);
     expect((await q.summary()).workers[0]?.status).toBe('failed');
+  });
+
+  it('passes on how long each task took when the runner says', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
+    await work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'runner' },
+      run: async () => ({ failed: [], seconds: { a: 2, b: 0.5 } }),
+    });
+    expect((await q.batches()).map(({ measured }) => measured)).toEqual([{ a: 2, b: 0.5 }]);
   });
 
   it('does not fail for a task that passes when retried', async () => {
@@ -44,7 +56,7 @@ describe('work', () => {
     const result = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'runner' },
-      run: async (batch) => (++attempts > 1 ? [] : batch),
+      run: async (batch) => ({ failed: ++attempts > 1 ? [] : batch }),
     });
     expect(attempts).toBe(2);
     expect(result.failed).toEqual([]);
@@ -56,7 +68,11 @@ describe('work', () => {
     await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
     await q.take(lost, fixed(1));
-    const running = work(q, { ...options, info: { job: 'worker', runner: 'alive' }, run: async () => [] });
+    const running = work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'alive' },
+      run: async () => ({ failed: [] }),
+    });
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(await q.requeueLost()).toEqual([lost]);
     const result = await running;
@@ -68,14 +84,18 @@ describe('work', () => {
     await q.fill(['a'], { batching: fixed(1), retries: 0 });
     const lost = await q.register({ job: 'worker', runner: 'lost' }, 1);
     await q.take(lost, fixed(1));
-    const standing = work(q, { ...options, info: { job: 'worker', runner: 'standing' }, run: async () => [] });
+    const standing = work(q, {
+      ...options,
+      info: { job: 'worker', runner: 'standing' },
+      run: async () => ({ failed: [] }),
+    });
     await new Promise((resolve) => setTimeout(resolve, 100));
     const lines: string[] = [];
     const idle = await work(q, {
       ...options,
       info: { job: 'worker', runner: 'idle' },
       log: (line) => lines.push(line),
-      run: async () => [],
+      run: async () => ({ failed: [] }),
     });
     expect(idle.tasks).toEqual([]);
     expect(lines).toContain(
@@ -96,7 +116,7 @@ describe('work', () => {
       info: { job: 'worker', runner: 'runner' },
       run: async () => {
         await new Promise((resolve) => setTimeout(resolve, 1_500));
-        return (await q.requeueLost()).length === 0 ? [] : ['slow'];
+        return { failed: (await q.requeueLost()).length === 0 ? [] : ['slow'] };
       },
     });
     expect(result.failed).toEqual([]);
@@ -119,7 +139,7 @@ describe('work', () => {
         most = Math.max(most, ++running);
         await new Promise((resolve) => setTimeout(resolve, 20));
         running -= 1;
-        return [];
+        return { failed: [] };
       },
     });
     expect([...result.tasks].sort()).toEqual([...tasks].sort());
@@ -140,7 +160,7 @@ describe('work', () => {
       ...options,
       info: { job: 'worker', runner: 'runner', processes: 3 },
       log: (line) => lines.push(line),
-      run: async () => [],
+      run: async () => ({ failed: [] }),
     });
     expect(lines.filter((line) => line.startsWith('The queue is empty'))).toHaveLength(1);
   });
@@ -156,7 +176,7 @@ describe('work', () => {
         ran.push(...batch);
         if (process === 2) throw new Error('The runner broke.');
         await new Promise((resolve) => setTimeout(resolve, 50));
-        return [];
+        return { failed: [] };
       },
     });
     await expect(working).rejects.toThrow('The runner broke.');
@@ -177,7 +197,7 @@ describe('work', () => {
       ...options,
       info: { job: 'worker', runner: 'runner' },
       log: (line) => lines.push(line),
-      run: () => new Promise((resolve) => setTimeout(() => resolve([]), 150)),
+      run: () => new Promise((resolve) => setTimeout(() => resolve({ failed: [] }), 150)),
     });
     expect(lines).toContain('Could not send a heartbeat: Connection lost.');
   });
@@ -191,14 +211,14 @@ describe('replay', () => {
     const batches: string[][] = [];
     const result = await replay({ results }, async (tasks) => {
       batches.push(tasks);
-      return tasks.filter((task) => task === 'd');
+      return { failed: tasks.filter((task) => task === 'd') };
     });
     expect(batches).toEqual([['b', 'd']]);
     expect(result).toEqual({ tasks: ['b', 'd'], failed: ['d'] });
   });
 
   it('runs nothing when no task failed', async () => {
-    const run = async (): Promise<string[]> => {
+    const run = async (): Promise<Ran> => {
       throw new Error('ran');
     };
     expect(await replay({ results: { a: 'passed' } }, run)).toEqual({ tasks: [], failed: [] });
