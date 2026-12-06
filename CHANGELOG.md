@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 (Next)
+
+- Your contribution here.
+
 ## 0.5.0 (2026/12/06)
 
 - [#87](https://github.com/dblock/bored-ci/pull/87): Let a worker take a batch for each of several processes, which auto and time batches count and the summary shows - [@dblock](https://github.com/dblock).
