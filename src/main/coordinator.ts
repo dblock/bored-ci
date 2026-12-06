@@ -2,10 +2,10 @@ import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
-import { listCommand } from '../runners.js';
+import { parseList } from '../runners.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
 import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
-import { orderByTimings, recordTimings, type Cache, type Log } from '../history.js';
+import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
   parseBatch,
@@ -127,7 +127,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const stopwatch = new Stopwatch();
   const input = core.getInput('list', { required: true });
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
-  const list = await listCommand(input, process.cwd(), custom);
+  const { command: list, split } = await parseList(input, process.cwd(), custom);
   const { expected, timeoutSeconds, store, kind, server, auth, prefix, defaults } = inputs();
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
@@ -167,13 +167,29 @@ async function main(id: string, label: string | undefined): Promise<void> {
   opening.catch(() => undefined);
   try {
     if (list !== input) core.info(`Listing ${input.trim()} with: ${list}`);
-    const listed = await stopwatch.time('list', listTasks(list));
-    core.info(`Found ${listed.length} task(s).`);
-    // Every queue holds the same tasks, in the order of its own timings. Fixed batches hold as many tasks as they are
-    // told to, so only auto and time batches use timings.
+    // Fixed batches hold as many tasks as they are told to, so only auto and time batches use timings.
+    const timingsName = (name: string | undefined, options: QueueOptions) =>
+      prefix !== undefined && options.batching.kind !== 'fixed' ? `${prefix}-${queueKey(id, name, '-')}` : undefined;
+    const listed = await stopwatch.time(
+      'list',
+      (async () => {
+        const tasks = await listTasks(list);
+        core.info(`Found ${tasks.length} task(s).`);
+        if (split === undefined) return tasks;
+        // Slow tasks split by the timings of the queue of workers that name none, so that every queue holds them.
+        const name = timingsName(undefined, defaults);
+        if (name === undefined) {
+          core.info(
+            `list: ${input.trim()} splits no task, since a queue with fixed batches or timings: false keeps no timings.`,
+          );
+          return tasks;
+        }
+        return splitSlowTasks(name, tasks, split, cache, core, (command, args) => listTasks(command, undefined, args));
+      })(),
+    );
+    // Every queue holds the same tasks, in the order of its own timings.
     const order = async (name: string | undefined, options: QueueOptions) => {
-      const timed = prefix !== undefined && options.batching.kind !== 'fixed';
-      const key = timed ? `${prefix}-${queueKey(id, name, '-')}` : undefined;
+      const key = timingsName(name, options);
       const say = labelled(name);
       return { key, say, options, ...(key ? await orderByTimings(key, listed, cache, say) : { tasks: listed }) };
     };

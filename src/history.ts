@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { message } from './client.js';
 import type { Queue } from './queue.js';
-import { estimates, learn, parseTimings, slowestFirst, type Timings } from './timings.js';
+import { estimates, known, learn, wholes, parseTimings, slowestFirst, type Timings } from './timings.js';
 
 // The Actions cache, as the coordinator uses it, so that tests can stand in for it.
 export interface Cache {
@@ -99,6 +99,48 @@ export async function orderByTimings(
     `Queued ${tasks.length} task(s) slowest first from the timings of an earlier run, in which each batch took about ${timings.overhead}s beyond its tasks.`,
   );
   return { tasks: slowestFirst(tasks, estimated), timings };
+}
+
+// Lists the single tests of the tasks, such as files, whose estimates in the timings of an earlier run reach the
+// seconds, in their place, with the split command, which takes those tasks as arguments. A test is in the place of the
+// task before its [ or :, and tests of other tasks are left out. Without timings, the tasks stay as they are, but a
+// split command that fails fails the coordinator, as the list command does.
+export async function splitSlowTasks(
+  name: string,
+  tasks: string[],
+  split: { seconds: number; command: string },
+  cache: Cache,
+  log: Log,
+  list: (command: string, args: string[]) => Promise<string[]>,
+  path?: string,
+): Promise<string[]> {
+  let timings: Timings | undefined;
+  try {
+    timings = cache.available() ? await restoreTimings(name, cache, path) : undefined;
+  } catch (error) {
+    log.warning(`Could not restore the timings of an earlier run, so no task is split: ${message(error)}`);
+    return tasks;
+  }
+  const found = timings ? known(tasks, timings) : {};
+  const slow = tasks.filter((task) => (found[task] ?? 0) >= split.seconds);
+  if (slow.length === 0) {
+    log.info(`No task took ${split.seconds}s or more in an earlier run, so none is split into single tests.`);
+    return tasks;
+  }
+  const tests = new Map<string, string[]>(slow.map((task) => [task, []]));
+  for (const test of await list(split.command, slow)) {
+    // A task that the command prints as itself, such as a file that it cannot split, stays whole.
+    tests.get(wholes(test).find((whole) => tests.has(whole)) ?? test)?.push(test);
+  }
+  // A task whose tests the command did not list stays whole, rather than not running.
+  const all = tasks.flatMap((task) => {
+    const listed = tests.get(task);
+    return listed === undefined || listed.length === 0 ? [task] : listed;
+  });
+  log.info(
+    `Split ${slow.length} task(s) that took ${split.seconds}s or more in an earlier run into single tests, for ${all.length} task(s): ${slow.join(', ')}.`,
+  );
+  return all;
 }
 
 // Learns timings from the batches that workers reported in this run and saves them for the next run, returning them,

@@ -1,10 +1,13 @@
 import { spawn, type SpawnOptions } from 'node:child_process';
 import { eachLine } from './processes.js';
 
-// Runs the list command with bash, in a directory if given, and returns the tasks it prints, one per line, without
+// Runs the list command with bash, in a directory and with arguments, as "$@", if given, and returns the tasks it prints, one per line, without
 // blank lines.
-export async function listTasks(command: string, cwd?: string): Promise<string[]> {
-  const child = spawn('bash', ['-eo', 'pipefail', '-c', command], { cwd, stdio: ['ignore', 'pipe', 'inherit'] });
+export async function listTasks(command: string, cwd?: string, args: string[] = []): Promise<string[]> {
+  const child = spawn('bash', ['-eo', 'pipefail', '-c', command, 'bored-ci', ...args], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   let output = '';
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => (output += chunk));
   const code = await exit(child);

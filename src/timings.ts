@@ -33,12 +33,45 @@ function median(values: number[]): number | undefined {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-// The estimate of each task, the median of the known estimates for tasks without one, or undefined when none of the
+// The names that a task is a part of: a test such as spec/user_spec.rb[1:2] or test/user_test.rb:test_name is part of
+// the file before a [ or a :, which list: files:60s splits into its tests.
+export function wholes(task: string): string[] {
+  return [...task.matchAll(/[[:]/g)].map(({ index }) => task.slice(0, index));
+}
+
+// The estimates of the tasks that timings know, as themselves or in other parts, so that estimates carry over when a
+// file starts or stops being split into its tests: a task without an estimate takes the sum of the estimates of its
+// parts, or else an even share of the estimate of what it is a part of, among the tasks that are parts of it.
+export function known(tasks: string[], timings: Timings): Record<string, number> {
+  const parts = new Map<string, number>();
+  for (const [task, seconds] of Object.entries(timings.tasks)) {
+    for (const whole of wholes(task)) parts.set(whole, (parts.get(whole) ?? 0) + seconds);
+  }
+  const shares = new Map<string, number>();
+  const whole = (task: string) => wholes(task).findLast((name) => name in timings.tasks && !(task in timings.tasks));
+  for (const task of tasks) {
+    const name = whole(task);
+    if (name !== undefined) shares.set(name, (shares.get(name) ?? 0) + 1);
+  }
+  const found: Record<string, number> = {};
+  for (const task of tasks) {
+    const name = whole(task);
+    const seconds =
+      timings.tasks[task] ??
+      parts.get(task) ??
+      (name === undefined ? undefined : timings.tasks[name]! / shares.get(name)!);
+    if (seconds !== undefined) found[task] = round(seconds);
+  }
+  return found;
+}
+
+// The estimate of each task, as known says, the median of those for tasks without one, or undefined when none of the
 // tasks has an estimate, since then the timings say nothing about this list.
 export function estimates(tasks: string[], timings: Timings): Record<string, number> | undefined {
-  const fallback = median(tasks.flatMap((task) => (task in timings.tasks ? [timings.tasks[task]!] : [])));
+  const found = known(tasks, timings);
+  const fallback = median(Object.values(found));
   if (fallback === undefined) return undefined;
-  return Object.fromEntries(tasks.map((task) => [task, timings.tasks[task] ?? fallback]));
+  return Object.fromEntries(tasks.map((task) => [task, found[task] ?? fallback]));
 }
 
 // The tasks, slowest first; tasks with the same estimate keep the order of the list.

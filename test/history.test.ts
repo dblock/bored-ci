@@ -7,6 +7,7 @@ import {
   recordTimings,
   restoreTimings,
   saveTimings,
+  splitSlowTasks,
   timingsKey,
   timingsPath,
   type Cache,
@@ -143,6 +144,71 @@ describe('orderByTimings', () => {
     });
     expect(broken.lines).toEqual([
       'warning: Could not restore the timings of an earlier run, so tasks run in the listed order: The timings hold no overhead and estimates of tasks.',
+    ]);
+  });
+});
+
+describe('splitSlowTasks', () => {
+  const split = { seconds: 10, command: 'split' };
+  // Lists the tests of the files that it takes, as the split command of a runner does.
+  const tests: Record<string, string[]> = {
+    'a.rb': ['a.rb[1:1]', 'a.rb[1:2]'],
+    'b.rb': ['b.rb:test_x', 'other.rb:test_y'],
+    'c.rb': ['c.rb'],
+    'd.rb': [],
+  };
+  const calls: string[][] = [];
+  const list = async (command: string, files: string[]) => {
+    expect(command).toBe('split');
+    calls.push(files);
+    return files.flatMap((file) => tests[file] ?? []);
+  };
+
+  it('lists the single tests of the tasks that took the seconds or more in place of them', async () => {
+    const { cache, path, lines, log } = await setup();
+    const timings = {
+      overhead: 1,
+      tasks: { 'a.rb': 12, 'b.rb:test_x': 6, 'b.rb:test_z': 6, 'c.rb': 30, 'd.rb': 10, 'e.rb': 9 },
+    };
+    await cache.put('bored-ci-timings-unit:1-1', JSON.stringify(timings));
+    const tasks = ['e.rb', 'a.rb', 'b.rb', 'c.rb', 'd.rb'];
+    expect(await splitSlowTasks('bored-ci-timings-unit', tasks, split, cache, log, list, path)).toEqual([
+      'e.rb',
+      'a.rb[1:1]',
+      'a.rb[1:2]',
+      'b.rb:test_x',
+      'c.rb',
+      'd.rb',
+    ]);
+    expect(calls.at(-1)).toEqual(['a.rb', 'b.rb', 'c.rb', 'd.rb']);
+    expect(lines).toEqual([
+      'Split 4 task(s) that took 10s or more in an earlier run into single tests, for 6 task(s): a.rb, b.rb, c.rb, d.rb.',
+    ]);
+  });
+
+  it('splits nothing without timings that reach the seconds', async () => {
+    const { cache, path, lines, log } = await setup();
+    calls.length = 0;
+    expect(await splitSlowTasks('bored-ci-timings-unit', ['a.rb'], split, cache, log, list, path)).toEqual(['a.rb']);
+    await cache.put('bored-ci-timings-unit:1-1', JSON.stringify({ overhead: 1, tasks: { 'a.rb': 9 } }));
+    expect(await splitSlowTasks('bored-ci-timings-unit', ['a.rb'], split, cache, log, list, path)).toEqual(['a.rb']);
+    const unavailable = await setup(false);
+    expect(await splitSlowTasks('bored-ci-timings-unit', ['a.rb'], split, unavailable.cache, log, list)).toEqual([
+      'a.rb',
+    ]);
+    const broken = await setup();
+    await broken.cache.put('bored-ci-timings-unit:1-1', '{}');
+    expect(
+      await splitSlowTasks('bored-ci-timings-unit', ['a.rb'], split, broken.cache, broken.log, list, broken.path),
+    ).toEqual(['a.rb']);
+    expect(calls).toEqual([]);
+    expect(lines).toEqual([
+      'No task took 10s or more in an earlier run, so none is split into single tests.',
+      'No task took 10s or more in an earlier run, so none is split into single tests.',
+      'No task took 10s or more in an earlier run, so none is split into single tests.',
+    ]);
+    expect(broken.lines).toEqual([
+      'warning: Could not restore the timings of an earlier run, so no task is split: The timings hold no overhead and estimates of tasks.',
     ]);
   });
 });

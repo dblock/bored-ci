@@ -6,7 +6,7 @@ branding:
   color: purple
 inputs:
   list:
-    description: A bash command that prints the tasks to distribute, one per line, such as spec files, or files for the test files or tests for the single tests of the project's test runner; setting it makes the job the coordinator.
+    description: A bash command that prints the tasks to distribute, one per line, such as spec files, or files for the test files or tests for the single tests of the project's test runner, or files:60s for the test files with those that took 60 seconds or more in an earlier run split into their single tests; setting it makes the job the coordinator.
     required: false
   runner:
     description: >-
