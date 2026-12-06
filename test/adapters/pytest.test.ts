@@ -21,6 +21,15 @@ describeRunner('pytest', {
       'tests/test_math.py::TestStrings::test_upper',
     ],
   },
+  split: {
+    files: ['tests/test_math.py'],
+    tests: [
+      'tests/test_math.py::test_adds',
+      'tests/test_math.py::test_is_positive[1]',
+      'tests/test_math.py::test_is_positive[2]',
+      'tests/test_math.py::TestStrings::test_upper',
+    ],
+  },
   passes: ['tests/test_math.py::test_adds', 'tests/test_math.py::TestStrings::test_upper'],
   fails: ['tests/test_fail.py'],
 });

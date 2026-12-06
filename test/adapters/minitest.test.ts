@@ -173,6 +173,10 @@ describeRunner('minitest', {
       'test/pass_test.rb:test_passes',
     ],
   },
+  split: {
+    files: ['test/fail_test.rb', 'test/nested/spec_test.rb'],
+    tests: ['test/fail_test.rb:test_fails', 'test/fail_test.rb:test_passes', 'test/nested/spec_test.rb'],
+  },
   passes: ['test/pass_test.rb'],
   fails: ['test/fail_test.rb'],
 });

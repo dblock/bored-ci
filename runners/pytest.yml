@@ -13,6 +13,9 @@ list:
   tests: >-
     out=$(pytest --collect-only -q) || { echo "$out" >&2; exit 1; };
     echo "$out" | grep '::'
+split: >-
+  out=$(pytest --collect-only -q "$@") || { echo "$out" >&2; exit 1; };
+  echo "$out" | grep '::'
 run: pytest
 setup:
   worker:
