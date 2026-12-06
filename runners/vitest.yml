@@ -5,6 +5,13 @@ detect:
     mentions: '"vitest"\s*:'
 list:
   files: npx vitest list --filesOnly | sort
+split: >-
+  npx vitest list "$@" --json | node -e '
+  let json = ""; process.stdin.on("data", (chunk) => (json += chunk)).on("end", () => {
+  const { relative, sep } = require("node:path");
+  const tasks = JSON.parse(json).map(({ file, location }) =>
+  relative(process.cwd(), file).split(sep).join("/") + (location ? ":" + location.line : ""));
+  for (const task of new Set(tasks)) console.log(task); });'
 run: npx vitest run
 serve: node "$BORED_CI_ADAPTERS/vitest.mjs"
 setup:

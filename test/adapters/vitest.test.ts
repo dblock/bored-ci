@@ -33,6 +33,23 @@ describe('the Vitest adapter', () => {
     await s.stop();
   }, 60_000);
 
+  it('runs the tests of a file at a line, and fails each task at a line with its tests', async () => {
+    const { server: s } = server();
+    expect(await s.run(['fail.test.mjs:3', 'nested/pass.test.mjs:3'])).toEqual([]);
+    expect(await s.run(['fail.test.mjs:3', 'fail.test.mjs:4', 'pass.test.mjs'])).toEqual(['fail.test.mjs:4']);
+    // A line without a test, a file that does not load, and a whole file with one of its lines.
+    expect(await s.run(['fail.test.mjs:1', 'broken.test.mjs:1', 'nested/pass.test.mjs:3'])).toEqual([
+      'fail.test.mjs:1',
+      'broken.test.mjs:1',
+    ]);
+    expect(await s.run(['fail.test.mjs', 'fail.test.mjs:3'])).toEqual(['fail.test.mjs']);
+    const { failed, seconds } = await s.runTimed(['slow.test.mjs:3', 'fail.test.mjs:4']);
+    expect(failed).toEqual(['fail.test.mjs:4']);
+    expect(seconds!['slow.test.mjs:3']).toBeGreaterThanOrEqual(0.3);
+    expect(seconds!['fail.test.mjs:4']).toBeLessThan(0.3);
+    await s.stop();
+  }, 60_000);
+
   it('passes its arguments to every batch', async () => {
     const { server: s } = server("--testNamePattern 'passes$'");
     expect(await s.run(['fail.test.mjs', 'nested'])).toEqual([]);
@@ -79,6 +96,11 @@ describeRunner('vitest', {
       'solo.test.mjs',
     ],
   },
-  passes: ['solo.test.mjs'],
-  fails: ['fail.test.mjs'],
+  // The split command reads the tests of the files that vitest list matches, in nested too.
+  split: {
+    files: ['fail.test.mjs'],
+    tests: ['fail.test.mjs:3', 'fail.test.mjs:4'],
+  },
+  passes: ['solo.test.mjs', 'fail.test.mjs:3'],
+  fails: ['fail.test.mjs:4'],
 });

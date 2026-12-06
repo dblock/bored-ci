@@ -60,10 +60,14 @@ With `serve: vitest` instead of `run`, each worker starts Vitest once and runs e
     serve: vitest
 ```
 
-- Tasks are test files or directories of test files.
+- Tasks are test files or directories of test files, or the tests of a file at a line, such as `src/queue.test.ts:12`, which [splitting](#splitting-slow-files) queues.
 - Only the tasks that failed fail, not the whole batch. An unhandled error outside tests still fails the batch.
 - `serve: vitest --project unit` passes its arguments, such as `--project`, `--testNamePattern` or `--reporter`, to every batch.
 - `serve: vitest` runs `node "$BORED_CI_ADAPTERS/vitest.mjs"` with the project's own Vitest. To run it in a subdirectory, write the command out, as in `serve: cd app && node "$BORED_CI_ADAPTERS/vitest.mjs"`.
 - Vitest runs each test file in a context of its own, so code that tests need before they load belongs in `setupFiles` in the Vitest configuration rather than in `NODE_OPTIONS`, which reaches only the adapter's process.
 
 This saves starting Node, Vitest and the Vite server for every batch, and transforming the same modules again. Vitest still isolates each test file, unless its configuration turns `isolate` off. Global setup runs once, when the first batch starts.
+
+## Splitting Slow Files
+
+`list: files:60s` queues test files, except the files that took 60 seconds or more in an earlier run, which it queues as their tests, such as `src/queue.test.ts:12`. The coordinator runs `vitest list --json` on those files, and names each test by the line that it starts on, so tests on one line, such as those of `test.each`, are one task. `run: vitest` and `serve: vitest` both run the tests of a file at a line. See [Splitting Slow Files](rspec.md#splitting-slow-files) for how timings decide which files to split.
