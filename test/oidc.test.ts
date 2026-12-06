@@ -1,9 +1,12 @@
 import { once } from 'node:events';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { audience, canRequestToken, requestToken, runClaims, verifier } from '../src/oidc.js';
+import { audience, canRequestToken, fromFork, gated, requestToken, runClaims, verifier } from '../src/oidc.js';
 
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const RUN = { repository_id: '100', run_id: '200', run_attempt: '1' };
@@ -127,5 +130,84 @@ describe('requestToken', () => {
     expect(canRequestToken()).toBe(true);
     expect(await requestToken(audience('abc'))).toBe('signed');
     expect(requests).toEqual(['Bearer runtime /token?api-version=2.0&audience=bored-ci%3Aabc']);
+  });
+});
+
+describe('fromFork', () => {
+  const event = (payload: unknown) => {
+    const path = join(mkdtempSync(join(tmpdir(), 'bored-ci-event-')), 'event.json');
+    writeFileSync(path, JSON.stringify(payload));
+    return { GITHUB_EVENT_PATH: path, GITHUB_REPOSITORY: 'owner/repo' };
+  };
+
+  it('tells a pull request from a fork from one of the repository and from other events', () => {
+    expect(fromFork(event({ pull_request: { head: { repo: { full_name: 'someone/repo' } } } }))).toBe(true);
+    // The head repository of a pull request from a fork that was deleted is null.
+    expect(fromFork(event({ pull_request: { head: { repo: null } } }))).toBe(true);
+    expect(fromFork(event({ pull_request: { head: { repo: { full_name: 'owner/repo' } } } }))).toBe(false);
+    expect(fromFork(event({ ref: 'refs/heads/main' }))).toBe(false);
+  });
+
+  it('takes an event that it cannot read as from no fork', () => {
+    expect(fromFork({ GITHUB_REPOSITORY: 'owner/repo' })).toBe(false);
+    expect(fromFork({ GITHUB_EVENT_PATH: join(tmpdir(), 'bored-ci-missing-event.json') })).toBe(false);
+  });
+});
+
+describe('gated', () => {
+  const token = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'secret' };
+  const event = (repo: string) => {
+    const path = join(mkdtempSync(join(tmpdir(), 'bored-ci-event-')), 'event.json');
+    writeFileSync(path, JSON.stringify({ pull_request: { head: { repo: { full_name: repo } } } }));
+    return { GITHUB_EVENT_PATH: path, GITHUB_REPOSITORY: 'owner/repo' };
+  };
+  const fork = event('someone/repo');
+  const own = event('owner/repo');
+
+  it('gates the queue with every oidc input when the coordinator can get a token', () => {
+    const warn = vi.fn();
+    for (const auth of ['oidc', 'oidc:required', 'oidc:optional'] as const) {
+      expect(gated(auth, warn, { ...token, ...fork })).toBe(true);
+    }
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('fails for oidc without a token, except in a pull request from a fork, where it warns', () => {
+    const warn = vi.fn();
+    const error =
+      'The coordinator cannot get an OIDC token, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission, or set auth to oidc:optional or none.';
+    expect(() => gated('oidc', warn, {})).toThrow(error);
+    expect(() => gated('oidc', warn, own)).toThrow(error);
+    expect(warn).not.toHaveBeenCalled();
+    expect(gated('oidc', warn, fork)).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      "The coordinator cannot get an OIDC token in a pull request from a fork, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; set auth to oidc:required to run nothing instead.",
+    );
+  });
+
+  it('fails for oidc:required without a token, in a pull request from a fork too', () => {
+    const warn = vi.fn();
+    for (const env of [{}, fork]) {
+      expect(() => gated('oidc:required', warn, env)).toThrow(
+        'The coordinator cannot get an OIDC token, and auth is oidc:required, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission.',
+      );
+    }
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves the queue open with a warning for oidc:optional without a token', () => {
+    const warn = vi.fn();
+    expect(gated('oidc:optional', warn, own)).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
+    );
+    expect(gated('oidc:optional', warn, fork)).toBe(false);
+    expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/^The coordinator cannot get an OIDC token in a pull/));
+  });
+
+  it('leaves the queue open without a warning for none', () => {
+    const warn = vi.fn();
+    expect(gated('none', warn, token)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

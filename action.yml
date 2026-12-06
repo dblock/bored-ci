@@ -39,7 +39,7 @@ inputs:
     description: The store that holds the queue, valkey, optionally with a tag of its image, such as valkey:8.1, or with another image, such as valkey=public.ecr.aws/valkey/valkey:9.2-alpine.
     default: valkey
   auth:
-    description: How workers prove that they belong to the run before they reach the queue, oidc for GitHub OIDC tokens, which takes the id-token permission and falls back to an open queue with a warning without it, or none for an open queue.
+    description: How workers prove that they belong to the run before they reach the queue, oidc for GitHub OIDC tokens, which takes the id-token permission, where the coordinator fails without a token, except in pull requests from forks, which never get one, and warns and leaves the queue open, oidc:required, which fails in pull requests from forks too, oidc:optional, which never fails and warns, or none for an open queue.
     default: oidc
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.

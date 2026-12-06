@@ -12,7 +12,48 @@ permissions:
   id-token: write
 ```
 
-When the coordinator cannot request a token, it warns and leaves the queue open, as it does in pull requests from forks, which never get the `id-token: write` permission. It publishes whether the gate is on with the address, and a worker that cannot request a token when the gate is on fails with an error that names the permission.
+When the coordinator cannot request a token, it fails before it starts the queue, unless the run is for a pull request from a fork, which never gets the `id-token: write` permission; there it warns and leaves the queue open. The `auth` input sets how strict it is:
+
+- `oidc`, the default, fails without a token, except in pull requests from forks, where it warns.
+- `oidc:required` always fails without a token, in pull requests from forks too.
+- `oidc:optional` never fails, and warns without a token.
+- `none` turns the gate off.
+
+The coordinator publishes whether the gate is on with the address, and a worker that cannot request a token when the gate is on fails with an error that names the permission.
+
+## Pull Requests From Forks
+
+Pull requests from forks get neither OIDC tokens nor secrets, so the gate cannot tell their jobs from anyone else, and their queue is open while the run lasts. Its address is in an artifact that anyone can download on a public repository, so someone outside the run could change the queue and report tasks as passed that never ran.
+
+By default, the coordinator runs them with a warning. Set `auth` to `oidc:required` to make it fail instead, before it starts the queue:
+
+```yaml
+- uses: dblock/bored-ci/coordinator@v0
+  with:
+    list: find spec -name '*_spec.rb'
+    auth: oidc:required
+```
+
+To test pull requests from forks all the same, run bored-ci for pushes and the repository's own pull requests, and the project's ordinary test jobs for the others:
+
+```yaml
+jobs:
+  coordinator:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # ...
+  workers:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # ...
+  test:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bundle exec rspec
+```
 
 ## Turning It Off
 
