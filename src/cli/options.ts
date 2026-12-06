@@ -29,9 +29,10 @@ export function plural(count: number, noun: string, nouns = `${noun}s`): string 
   return `${count} ${count === 1 ? noun : nouns}`;
 }
 
-// Describes batching as the batch input would, such as auto (up to 10), time (up to 10) or 5.
+// Describes batching as the batch input would, such as auto (up to 10), time (up to 10 and 120s) or 5.
 export function describeBatch(batching: Batching): string {
-  return batching.kind === 'fixed' ? String(batching.size) : `${batching.kind} (up to ${batching.max})`;
+  if (batching.kind === 'fixed') return String(batching.size);
+  return `${batching.kind} (up to ${batching.max}${batching.seconds === undefined ? '' : ` and ${batching.seconds}s`})`;
 }
 
 // Runs git in a directory, returning its output, or undefined when it fails, such as outside a repository.

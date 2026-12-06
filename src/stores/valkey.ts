@@ -228,6 +228,10 @@ if ARGV[1] ~= 'fixed' then
   if overhead then
     local timed = ARGV[1] == 'time'
     local budget = tonumber(redis.call('GET', KEYS[7]) or '0') / (2 * active)
+    local ceiling = tonumber(ARGV[6])
+    if ceiling then
+      budget = math.min(budget, ceiling)
+    end
     if timed then
       budget = math.max(tonumber(overhead), budget)
     else
@@ -409,6 +413,9 @@ export class ValkeyQueue implements Queue {
     multi.set(this.key('completed'), 0);
     const { batching, retries, workers, bail, standby } = options;
     multi.hset(this.key('options'), 'batching', batching.kind, 'batch', batchLimit(batching), 'retries', retries);
+    if (batching.kind !== 'fixed' && batching.seconds !== undefined) {
+      multi.hset(this.key('options'), 'seconds', batching.seconds);
+    }
     if (workers !== undefined) multi.hset(this.key('options'), 'workers', workers);
     if (bail !== undefined && bail > 0) multi.hset(this.key('options'), 'bail', bail);
     if (standby !== undefined) multi.hset(this.key('options'), 'standby', standby);
@@ -428,17 +435,24 @@ export class ValkeyQueue implements Queue {
   }
 
   async options(): Promise<QueueOptions> {
-    const [kind, size, retries, workers, bail] = await this.client.hmget(
+    const [kind, size, retries, workers, bail, seconds] = await this.client.hmget(
       this.key('options'),
       'batching',
       'batch',
       'retries',
       'workers',
       'bail',
+      'seconds',
     );
     if (kind === null || size === null || retries === null) throw new Error('The queue has not been filled.');
     const batching: Batching =
-      kind === 'fixed' ? { kind: 'fixed', size: Number(size) } : { kind: kind as 'auto' | 'time', max: Number(size) };
+      kind === 'fixed'
+        ? { kind: 'fixed', size: Number(size) }
+        : {
+            kind: kind as 'auto' | 'time',
+            max: Number(size),
+            ...(seconds === null ? {} : { seconds: Number(seconds) }),
+          };
     return {
       batching,
       retries: Number(retries),
@@ -488,6 +502,8 @@ export class ValkeyQueue implements Queue {
       batchOf(id, process),
       // A new token for each request. The client repeats the request with the same token after a lost reply.
       randomUUID(),
+      // Estimates are in milliseconds.
+      batching.kind !== 'fixed' && batching.seconds !== undefined ? batching.seconds * 1000 : '',
     )) as string[];
   }
 

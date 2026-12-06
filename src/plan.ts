@@ -8,15 +8,17 @@ export function autoBatchSize(max: number, queued: number, active: number): numb
 
 // The size of the next time batch when tasks have estimates, as the Valkey store's TAKE script computes it: the tasks
 // at the front of the queue, given by their estimates, while they fit in a share of the estimated time left that leaves
-// each active worker about two more batches, but never less than the overhead of a batch, from one task to at most max.
+// each active worker about two more batches, and at most the ceiling, but never less than the overhead of a batch, from
+// one task to at most max.
 export function timedBatchSize(
   max: number,
   front: number[],
   remaining: number,
   active: number,
   overhead: number,
+  ceiling = Infinity,
 ): number {
-  const budget = Math.max(overhead, remaining / (2 * Math.max(active, 1)));
+  const budget = Math.max(overhead, Math.min(remaining / (2 * Math.max(active, 1)), ceiling));
   let count = 0;
   let sum = 0;
   for (const estimate of front.slice(0, max)) {
@@ -29,10 +31,16 @@ export function timedBatchSize(
 
 // The size of the next auto batch when tasks have estimates, as the Valkey store's TAKE script computes it: the tasks
 // at the front of the queue, given by their estimates, until they reach a share of the estimated time left that leaves
-// each active worker about two more batches, at most the size that the batch has by count. With equal estimates that
-// is the size by count.
-export function cappedBatchSize(max: number, front: number[], remaining: number, active: number): number {
-  const budget = remaining / (2 * Math.max(active, 1));
+// each active worker about two more batches, or the ceiling, at most the size that the batch has by count. With equal
+// estimates and no ceiling that is the size by count.
+export function cappedBatchSize(
+  max: number,
+  front: number[],
+  remaining: number,
+  active: number,
+  ceiling = Infinity,
+): number {
+  const budget = Math.min(remaining / (2 * Math.max(active, 1)), ceiling);
   let count = 0;
   let sum = 0;
   for (const estimate of front.slice(0, autoBatchSize(max, front.length, active))) {

@@ -239,10 +239,17 @@ describe('parseBatch', () => {
     expect(parseBatch('4')).toEqual({ kind: 'fixed', size: 4 });
   });
 
+  it('parses the most seconds of an auto or time batch, with or without its largest batch', () => {
+    expect(parseBatch('auto:120s')).toEqual({ kind: 'auto', max: 10, seconds: 120 });
+    expect(parseBatch('time:20:60s')).toEqual({ kind: 'time', max: 20, seconds: 60 });
+    expect(describeBatch({ kind: 'time', max: 20, seconds: 60 })).toBe('time (up to 20 and 60s)');
+  });
+
   it('rejects anything else', () => {
-    for (const value of ['', '0', 'auto:0', 'auto:', 'time:0', 'times', 'timed:30', '-1', '2.5']) {
+    const values = ['', '0', 'auto:0', 'auto:', 'time:0', 'times', 'timed:30', '-1', '2.5'];
+    for (const value of [...values, 'auto:0s', 'auto:60s:20', 'auto:20:', '4:60s', 'auto:1.5s', 'auto:60S']) {
       expect(() => parseBatch(value)).toThrow(
-        `Input batch must be auto or time, either followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+        `Input batch must be auto or time, either followed by the largest batch, such as auto:20, by the most seconds of a batch, such as auto:120s, or by both, such as auto:20:120s, or a whole number of at least 1, not "${value}".`,
       );
     }
   });

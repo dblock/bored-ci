@@ -48,18 +48,21 @@ export function parseProcesses(value: string, cores = availableParallelism()): n
 
 // Parses the batch input: auto for batches that shrink as the queue empties and stop early when their tasks are slow,
 // time for batches that shrink by the estimated time of their tasks, either followed by :<max> to change the largest of
-// them, or a number for batches of that size.
+// them and by :<seconds>s to limit their estimated time, or a number for batches of that size.
 export function parseBatch(value: string): Batching {
   const trimmed = value.trim();
-  const shrinking = /^(auto|time)(?::(\d+))?$/.exec(trimmed);
+  const shrinking = /^(auto|time)(?::(\d+))?(?::(\d+)s)?$/.exec(trimmed);
   if (shrinking) {
     const max = shrinking[2] === undefined ? AUTO_BATCH_MAX : Number(shrinking[2]);
-    if (max >= 1) return { kind: shrinking[1] as 'auto' | 'time', max };
+    const seconds = shrinking[3] === undefined ? undefined : Number(shrinking[3]);
+    if (max >= 1 && (seconds === undefined || seconds >= 1)) {
+      return { kind: shrinking[1] as 'auto' | 'time', max, ...(seconds === undefined ? {} : { seconds }) };
+    }
   } else if (/^\d+$/.test(trimmed) && Number(trimmed) >= 1) {
     return { kind: 'fixed', size: Number(trimmed) };
   }
   throw new Error(
-    `Input batch must be auto or time, either followed by the largest batch, such as auto:20, or a whole number of at least 1, not "${value}".`,
+    `Input batch must be auto or time, either followed by the largest batch, such as auto:20, by the most seconds of a batch, such as auto:120s, or by both, such as auto:20:120s, or a whole number of at least 1, not "${value}".`,
   );
 }
 
