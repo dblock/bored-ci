@@ -3,7 +3,14 @@ detect:
   - exists: [go.mod]
 list:
   files: find . -name '*_test.go' -not -path './vendor/*' -exec dirname {} \; | sort -u
-run: go test
+split: >-
+  for package in "$@"; do go test -list . "$package" | { grep -E '^(Test|Example|Fuzz)' || true; } | sed "s|^|$package:|"; done
+run: >-
+  go_test() { local status=0 whole=() package names; for task in "$@"; do [[ $task == *:* ]] || whole+=("$task"); done;
+  if [ ${#whole[@]} -gt 0 ]; then go test "${whole[@]}" || status=1; fi;
+  for package in $(printf '%s\n' "$@" | awk -F: 'NF > 1 { print $1 }' | sort -u); do
+  names=$(printf '%s\n' "$@" | awk -F: -v package="$package" '$1 == package { print $2 }' | paste -sd '|' -);
+  go test "$package" -run "^($names)\$" || status=1; done; return $status; }; go_test
 setup:
   worker:
     - uses: actions/setup-go@v7
