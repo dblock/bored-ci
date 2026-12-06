@@ -44,6 +44,17 @@ describe('plan', () => {
     expect(timedBatchSize(10, [50], 50, 0, 0)).toBe(1);
   });
 
+  it('takes timed batches up to the ceiling, but at least the overhead', () => {
+    expect(timedBatchSize(10, [1, 1, 1, 1, 1, 1, 1, 1], 80, 1, 0)).toBe(8);
+    expect(timedBatchSize(10, [1, 1, 1, 1, 1, 1, 1, 1], 80, 1, 0, 3)).toBe(3);
+    expect(timedBatchSize(10, [1, 1, 1, 1, 1, 1, 1, 1], 80, 1, 5, 3)).toBe(5);
+  });
+
+  it('stops auto batches at the ceiling when it is below the share of the time left', () => {
+    expect(cappedBatchSize(10, [5, 5, 5, 5, 5, 5, 5], 35, 1, 10)).toBe(2);
+    expect(cappedBatchSize(10, [5, 5, 5, 5, 5, 5, 5], 35, 1, 100)).toBe(4);
+  });
+
   it('stops auto batches at a share of the time left, at most their size by count', () => {
     expect(cappedBatchSize(10, [90, 40, 5, 5, 5, 5], 150, 3)).toBe(1);
     expect(cappedBatchSize(10, [5, 5, 5, 5, 5, 5, 5], 35, 1)).toBe(4);
@@ -54,12 +65,13 @@ describe('plan', () => {
 
   it('matches the capped auto batches that workers take from Valkey', async () => {
     const seconds = [30, 24, 20, 12, 9, 7, 5, 4, 3, 3, 2, 2, 1, 1, 1, 0.5, 0.5, 0.2];
-    for (const { workers, max } of [
+    for (const { workers, max, ceiling } of [
       { workers: 3, max: AUTO_BATCH_MAX },
       { workers: 2, max: 3 },
       { workers: 5, max: AUTO_BATCH_MAX },
+      { workers: 2, max: AUTO_BATCH_MAX, ceiling: 6 },
     ]) {
-      const batching = auto(max);
+      const batching = { ...auto(max), ...(ceiling === undefined ? {} : { seconds: ceiling }) };
       const tasks = seconds.map((_, index) => `task-${index}`);
       const ms = seconds.map((value) => value * 1000);
       const q = queue();
@@ -74,7 +86,7 @@ describe('plan', () => {
       for (let taken = 0, turn = 0; taken < tasks.length; turn++) {
         const front = ms.slice(taken);
         const remaining = front.reduce((total, value) => total + value, 0);
-        const size = cappedBatchSize(max, front, remaining, workers);
+        const size = cappedBatchSize(max, front, remaining, workers, (ceiling ?? Infinity) * 1000);
         const batch = await q.take(ids[turn % workers]!, batching);
         expect(batch, `${workers} workers, ${taken} taken`).toEqual(tasks.slice(taken, taken + size));
         taken += size;
@@ -84,13 +96,14 @@ describe('plan', () => {
 
   it('matches the timed batches that workers take from Valkey', async () => {
     const seconds = [30, 24, 20, 12, 9, 7, 5, 4, 3, 3, 2, 2, 1, 1, 1, 0.5, 0.5, 0.2];
-    const runs: { workers: number; max: number; overhead: number }[] = [
+    const runs: { workers: number; max: number; overhead: number; ceiling?: number }[] = [
       { workers: 3, max: AUTO_BATCH_MAX, overhead: 2 },
       { workers: 2, max: 3, overhead: 0 },
       { workers: 5, max: AUTO_BATCH_MAX, overhead: 4 },
+      { workers: 2, max: AUTO_BATCH_MAX, overhead: 1, ceiling: 5 },
     ];
-    for (const { workers, max, overhead } of runs) {
-      const batching = { kind: 'time', max } as const;
+    for (const { workers, max, overhead, ceiling } of runs) {
+      const batching = { kind: 'time' as const, max, ...(ceiling === undefined ? {} : { seconds: ceiling }) };
       const tasks = seconds.map((_, index) => `task-${index}`);
       const ms = seconds.map((value) => value * 1000);
       const q = queue();
@@ -105,7 +118,7 @@ describe('plan', () => {
       for (let taken = 0, turn = 0; taken < tasks.length; turn++) {
         const front = ms.slice(taken);
         const remaining = front.reduce((total, value) => total + value, 0);
-        const size = timedBatchSize(max, front, remaining, workers, overhead * 1000);
+        const size = timedBatchSize(max, front, remaining, workers, overhead * 1000, (ceiling ?? Infinity) * 1000);
         const batch = await q.take(ids[turn % workers]!, batching);
         expect(batch, `${workers} workers, ${taken} taken`).toEqual(tasks.slice(taken, taken + size));
         taken += size;

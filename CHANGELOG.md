@@ -6,6 +6,7 @@
 - [#92](https://github.com/dblock/bored-ci/pull/92): Document setting up the process of `serve: rspec` and `serve: minitest` with `RUBYOPT`, and test that it runs before the suite loads - [@dblock](https://github.com/dblock).
 - [#93](https://github.com/dblock/bored-ci/pull/93): Made `auth: oidc` fail when the coordinator cannot get an OIDC token, except in pull requests from forks, where it still warns and leaves the queue open, added `auth: oidc:required`, which fails there too, and `auth: oidc:optional`, which never fails, and documented how to run ordinary jobs for pull requests from forks; set `auth: oidc:optional` to keep warning without a token everywhere - [@dblock](https://github.com/dblock).
 - [#94](https://github.com/dblock/bored-ci/pull/94): Let `serve` runners reply with the seconds that each task took, which the adapters that come with the worker do, so timings tell apart tasks that run in the same batch - [@dblock](https://github.com/dblock).
+- [#95](https://github.com/dblock/bored-ci/pull/95): Let `batch` set the most seconds of an auto or time batch, such as `auto:120s`, which bounds the share of the queue that one batch takes with few workers - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.5.0 (2026/12/06)

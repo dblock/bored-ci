@@ -113,6 +113,12 @@ describe('ValkeyQueue', () => {
     expect(await q.options()).toEqual({ batching: { kind: 'auto', max: 7 }, retries: 2 });
   });
 
+  it('stores the most seconds of a time batch', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: { kind: 'time', max: 7, seconds: 90 }, retries: 0 });
+    expect(await q.options()).toEqual({ batching: { kind: 'time', max: 7, seconds: 90 }, retries: 0 });
+  });
+
   it('shrinks auto batches as the queue empties, leaving each active worker about two more', async () => {
     const q = queue();
     const tasks = Array.from({ length: 40 }, (_, index) => `t${index}`);

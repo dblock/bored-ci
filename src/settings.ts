@@ -49,7 +49,8 @@ export function disagreement(queue: string, mine: QueueSettings, first: QueueSet
 }
 
 function batch(batching: Batching): string {
-  return batching.kind === 'fixed' ? String(batching.size) : `${batching.kind}:${batching.max}`;
+  if (batching.kind === 'fixed') return String(batching.size);
+  return `${batching.kind}:${batching.max}${batching.seconds === undefined ? '' : `:${batching.seconds}s`}`;
 }
 
 // Describes the options of a queue, for the log and the queue's summary.

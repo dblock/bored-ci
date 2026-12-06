@@ -15,7 +15,7 @@ inputs:
     description: The number of worker jobs, which auto and time batches count from the start in place of the jobs of the workers' matrix, and which the coordinator waits for, failing at once when they are all done or lost with tasks left; without it, the coordinator waits for every worker that starts. On a worker that names its queue with the queue input, workers, batch, retries, bail and standby set these for that queue alone, in place of the coordinator's, and every worker of a queue gives the same.
     required: false
   batch:
-    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, or a number for batches of that size; auto by default.
+    description: How many tasks a worker takes and runs at once, auto for batches that shrink as the queue empties, from at most 10 tasks down to one, and that stop early when their tasks are slow, time for batches that shrink by the estimated time of their tasks, either with another largest batch, such as auto:20, with the most seconds that a batch's estimates may add up to, such as auto:120s, or with both, such as auto:20:120s, or a number for batches of that size; auto by default.
   timings:
     description: Run the slowest tasks first in auto and time batches, keep the slowest out of the same auto batch, and size time batches, from timings of earlier runs kept in the Actions cache; false turns this off, and another value replaces the bored-ci-timings prefix of their file.
     default: 'true'

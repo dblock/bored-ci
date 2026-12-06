@@ -91,6 +91,9 @@ describe('describeOptions', () => {
     expect(describeOptions({ batching: { kind: 'auto', max: 5 }, retries: 1, workers: 5, bail: 2, standby: 1 })).toBe(
       '5 worker(s), batch auto:5, retries 1, bail 2, standby 1',
     );
+    expect(describeOptions({ batching: { kind: 'time', max: 5, seconds: 60 }, retries: 0 })).toBe(
+      'batch time:5:60s, retries 0, bail 0, standby 0',
+    );
     expect(describeOptions({ batching: { kind: 'fixed', size: 4 }, retries: 0 })).toBe(
       'batch 4, retries 0, bail 0, standby 0',
     );
