@@ -2,8 +2,8 @@
 
 # Runs Minitest for the serve input of the bored-ci worker: it loads each test file once, in the same process, and runs
 # each batch with only the test classes of its files, so batches skip loading the application. It reads each batch on
-# standard input as a JSON array of tasks on a line and replies on file descriptor 3, first with ready, then with a JSON
-# array of the tasks that failed in each batch. A task is a test file, a directory of _test.rb files, or a test file
+# standard input as a JSON array of tasks on a line and replies on file descriptor 3, first with ready, then for each
+# batch with the tasks that failed and the seconds that the tests of each task took. A task is a test file, a directory of _test.rb files, or a test file
 # and the name of one of its tests, such as test/user_test.rb:test_name. Its arguments, such as --seed or --name, go to
 # every batch.
 
@@ -32,11 +32,11 @@ Minitest.class_variable_set(:@@installed_at_exit, true)
 # Plugins load as Minitest loads them: Minitest 5 loads every one it finds as it runs, and Minitest 6 leaves them to the
 # project, where loading them all would change a run, as minitest/sprint does by adding to the load path.
 
-# Collects the tests that failed in a batch, as the names of their class and test, and limits the test classes that a
-# batch names single tests of to those tests.
+# Collects the tests that ran in a batch, as the names of their class and test, with how long each took and whether it
+# failed, and limits the test classes that a batch names single tests of to those tests.
 module BoredCI
   class << self
-    attr_accessor :failed, :only
+    attr_accessor :results, :only
   end
   self.only = {}
 
@@ -46,7 +46,7 @@ module BoredCI
 
   class Recorder < Minitest::AbstractReporter
     def record(result)
-      BoredCI.failed << [result.klass, result.name] unless result.passed? || result.skipped?
+      BoredCI.results << [result.klass, result.name, result.time.to_f, !(result.passed? || result.skipped?)]
     end
   end
 
@@ -109,20 +109,21 @@ $stdin.each_line do |line|
   end
   batch = loaded.values.flatten.compact
   Minitest::Runnable.runnables.replace(batch.uniq)
-  BoredCI.failed = []
+  BoredCI.results = []
   BoredCI.only = only.except(*whole)
   passed = Minitest.run(ARGV.dup)
   BoredCI.only = {}
   Minitest::Runnable.runnables.replace(every)
-  failed = tasks.select do |task|
-    next true if broken.include?(task)
-
-    names = loaded[task].flatten.map(&:name)
-    BoredCI.failed.any? { |klass, test| names.include?(klass) && [nil, test].include?(wanted[task].last) }
+  # The results of the tests that each task holds: those of its classes, or the one test that it names.
+  held = tasks.to_h do |task|
+    names = broken.include?(task) ? [] : loaded[task].flatten.map(&:name)
+    [task, BoredCI.results.select { |klass, test| names.include?(klass) && [nil, test].include?(wanted[task].last) }]
   end
+  failed = tasks.select { |task| broken.include?(task) || held[task].any?(&:last) }
   # Errors outside tests, such as in a reporter, fail the whole batch.
   failed = tasks if !passed && failed.empty?
-  replies.puts JSON.generate(failed)
+  seconds = held.transform_values { |results| results.sum { |result| result[2] }.round(3) }
+  replies.puts JSON.generate({ failed: failed, seconds: seconds })
 end
 # The after_run hooks run once, when the worker is done, as minitest/autorun runs them, and one that fails fails the
 # adapter, which fails the worker.

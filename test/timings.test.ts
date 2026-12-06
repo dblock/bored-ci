@@ -86,6 +86,22 @@ describe('learn', () => {
     });
   });
 
+  it('splits in proportion to what the runner measured, rather than to earlier estimates', () => {
+    const previous = { overhead: 0, tasks: { a: 1, b: 1, c: 1 } };
+    const batches: BatchTime[] = [
+      { tasks: ['a', 'b'], seconds: 11, measured: { a: 9, b: 1 } },
+      { tasks: ['c'], seconds: 5, measured: { c: 4 } },
+    ];
+    // Measured sizes 10 and 4 against 11 and 5 seconds fit an overhead of 1, leaving 10 for a and b, split 9 to 1.
+    expect(learn(batches, ['a', 'b', 'c'], previous)).toEqual({ overhead: 1, tasks: { a: 5, b: 1, c: 2.5 } });
+  });
+
+  it('gives a task that the runner did not measure the median of those it measured in the batch', () => {
+    const batches = [{ tasks: ['a', 'b', 'c'], seconds: 12, measured: { a: 2, b: 6 } }];
+    // a, b and c take 2, 6 and the median 4 of 12 seconds.
+    expect(learn(batches, ['a', 'b', 'c']).tasks).toEqual({ a: 2, b: 6, c: 4 });
+  });
+
   it('keeps earlier estimates of tasks that did not run, and averages a task that ran twice', () => {
     const previous = { overhead: 2, tasks: { a: 4, b: 6 } };
     const batches = [

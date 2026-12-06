@@ -8,7 +8,8 @@ import { eachLine } from './processes.js';
 // The serve protocol, between a worker and a runner that it starts once and feeds batches. The runner reads the
 // batches on its standard input, each a JSON array of tasks on one line, and writes its replies on file descriptor 3,
 // one per line, so that its standard output and error stay free for test output: ready once it can take a batch, then
-// for each batch a JSON array of the tasks in it that failed. The worker closes the runner's standard input when there
+// for each batch a JSON array of the tasks in it that failed, or an object with that array in failed and, in seconds,
+// how long each task took, such as {"failed":["a"],"seconds":{"a":1.5,"b":0.2}}. The worker closes the runner's standard input when there
 // is nothing left to run, and the runner then exits.
 //
 // Windows does not pass file descriptor 3 on to what bash starts, so there the runner replies instead on a connection
@@ -50,6 +51,12 @@ class Lines {
     if (this.closed) return Promise.resolve(undefined);
     return new Promise((resolve) => this.waiting.push(resolve));
   }
+}
+
+// What a batch ran to: the tasks in it that failed, and how many seconds each task took, when the runner says.
+export interface Ran {
+  failed: string[];
+  seconds?: Record<string, number>;
 }
 
 interface Running {
@@ -112,16 +119,21 @@ export class Server {
     throw new Error(`The serve command wrote "${line}" instead of ready.`);
   }
 
-  // Runs a batch, starting the runner first unless it is running, and returns the tasks in it that failed. Every task
-  // in the batch fails when the runner exits or replies with anything else, and the runner then starts again for the
-  // next batch.
+  // Runs a batch, starting the runner first unless it is running, and returns the tasks in it that failed.
   async run(tasks: string[]): Promise<string[]> {
+    return (await this.runTimed(tasks)).failed;
+  }
+
+  // Runs a batch, starting the runner first unless it is running, and returns the tasks in it that failed, with how long
+  // each task took when the runner says. Every task in the batch fails when the runner exits or replies with anything
+  // else, and the runner then starts again for the next batch.
+  async runTimed(tasks: string[]): Promise<Ran> {
     await this.start();
     const running = this.running!;
     running.child.stdin!.write(`${JSON.stringify(tasks)}\n`);
     const line = await running.replies.next();
-    const failed = line === undefined ? undefined : parseFailed(line, tasks);
-    if (failed) return failed;
+    const ran = line === undefined ? undefined : parseReply(line, tasks);
+    if (ran) return ran;
     this.running = undefined;
     kill(running.child);
     this.options.log(
@@ -129,7 +141,7 @@ export class Server {
         ? `The serve command exited with ${await running.exited} during a batch, so every task in it failed; it starts again for the next batch.`
         : `The serve command replied "${line}" to a batch, so every task in it failed; it starts again for the next batch.`,
     );
-    return tasks;
+    return { failed: tasks };
   }
 
   // Closes the runner's standard input and waits for it to exit, stopping it after graceMs, and returns its exit
@@ -204,15 +216,27 @@ function kill(child: ChildProcess): void {
   }
 }
 
-// Reads a reply to a batch, a JSON array of the tasks in it that failed, keeping only tasks of the batch.
-function parseFailed(line: string, tasks: string[]): string[] | undefined {
+// Reads a reply to a batch, a JSON array of the tasks in it that failed, or an object with that array in failed and the
+// seconds of each task in seconds, keeping only tasks of the batch.
+function parseReply(line: string, tasks: string[]): Ran | undefined {
   let reply: unknown;
   try {
     reply = JSON.parse(line);
   } catch {
     return undefined;
   }
-  if (!Array.isArray(reply) || !reply.every((task) => typeof task === 'string')) return undefined;
-  const failed = new Set(reply as string[]);
-  return tasks.filter((task) => failed.has(task));
+  const timed = typeof reply === 'object' && reply !== null && !Array.isArray(reply);
+  const list: unknown = timed ? (reply as { failed?: unknown }).failed : reply;
+  if (!Array.isArray(list) || !list.every((task) => typeof task === 'string')) return undefined;
+  const failed = new Set(list as string[]);
+  const ran: Ran = { failed: tasks.filter((task) => failed.has(task)) };
+  if (!timed || (reply as { seconds?: unknown }).seconds === undefined) return ran;
+  const seconds = (reply as { seconds: unknown }).seconds;
+  if (typeof seconds !== 'object' || seconds === null || Array.isArray(seconds)) return undefined;
+  const entries = Object.entries(seconds);
+  if (!entries.every(([, value]) => typeof value === 'number' && Number.isFinite(value) && value >= 0))
+    return undefined;
+  const known = new Set(tasks);
+  ran.seconds = Object.fromEntries(entries.filter(([task]) => known.has(task))) as Record<string, number>;
+  return ran;
 }

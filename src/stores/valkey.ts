@@ -269,17 +269,17 @@ return tasks
 // in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
 // it is ignored. A failed task goes on the retry list while it has retries left, and is complete when it passes or runs
 // out of retries. The tasks that count, and the milliseconds since the worker's process took them, go on the list of
-// timed batches. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
+// timed batches, with the seconds that the runner measured for each of them, when it did. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
 // many tasks failed, so that workers take no more.
 const COMPLETE = `${NOW}
 local retries = tonumber(ARGV[1])
 local count = tonumber(ARGV[3])
 local failed = {}
-for i = 5, 4 + count do
+for i = 6, 5 + count do
   failed[ARGV[i]] = true
 end
 local counted = {}
-for i = 5 + count, #ARGV do
+for i = 6 + count, #ARGV do
   local t = ARGV[i]
   if redis.call('LREM', KEYS[1], 1, t) == 1 then
     table.insert(counted, t)
@@ -309,7 +309,21 @@ end
 local started = redis.call('HGET', KEYS[7], ARGV[4])
 if started and #counted > 0 then
   local ms = now() - tonumber(started)
-  redis.call('RPUSH', KEYS[8], cjson.encode({ms = ms, tasks = counted, worker = ARGV[2]}))
+  local batch = {ms = ms, tasks = counted, worker = ARGV[2]}
+  if ARGV[5] ~= '' then
+    local measured = cjson.decode(ARGV[5])
+    local seconds, any = {}, false
+    for _, t in ipairs(counted) do
+      if measured[t] then
+        seconds[t] = measured[t]
+        any = true
+      end
+    end
+    if any then
+      batch.seconds = seconds
+    end
+  end
+  redis.call('RPUSH', KEYS[8], cjson.encode(batch))
 end
 redis.call('HDEL', KEYS[7], ARGV[4])
 return 1
@@ -477,7 +491,14 @@ export class ValkeyQueue implements Queue {
     )) as string[];
   }
 
-  async complete(id: string, tasks: string[], failed: string[], retries: number, process = 1): Promise<void> {
+  async complete(
+    id: string,
+    tasks: string[],
+    failed: string[],
+    retries: number,
+    process = 1,
+    seconds?: Record<string, number>,
+  ): Promise<void> {
     if (tasks.length === 0) return;
     await this.client.eval(
       COMPLETE,
@@ -498,6 +519,7 @@ export class ValkeyQueue implements Queue {
       id,
       failed.length,
       batchOf(id, process),
+      seconds ? JSON.stringify(seconds) : '',
       ...failed,
       ...tasks,
     );
@@ -600,8 +622,13 @@ export class ValkeyQueue implements Queue {
 
   async batches(): Promise<BatchTime[]> {
     return (await this.client.lrange(this.key('batches'), 0, -1)).map((entry) => {
-      const { ms, tasks, worker } = JSON.parse(entry) as { ms: number; tasks: string[]; worker: string };
-      return { tasks, seconds: ms / 1000, worker };
+      const { ms, tasks, worker, seconds } = JSON.parse(entry) as {
+        ms: number;
+        tasks: string[];
+        worker: string;
+        seconds?: Record<string, number>;
+      };
+      return { tasks, seconds: ms / 1000, worker, ...(seconds && { measured: seconds }) };
     });
   }
 

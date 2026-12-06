@@ -87,6 +87,17 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
     expect(await s.stop()).toBe(0);
   }, 60_000);
 
+  it('replies with the seconds that the examples of each task took', async () => {
+    const { server: s, dir } = await server();
+    await writeFile(join(dir, 'spec/slow_spec.rb'), 'RSpec.describe("slow") { it("sleeps") { sleep 0.3 } }\n');
+    const { failed, seconds } = await s.runTimed(['spec/slow_spec.rb', 'spec/pass_spec.rb', 'spec/fail_spec.rb[1:2]']);
+    expect(failed).toEqual(['spec/fail_spec.rb[1:2]']);
+    expect(Object.keys(seconds!)).toEqual(['spec/slow_spec.rb', 'spec/pass_spec.rb', 'spec/fail_spec.rb[1:2]']);
+    expect(seconds!['spec/slow_spec.rb']).toBeGreaterThanOrEqual(0.3);
+    expect(seconds!['spec/pass_spec.rb']).toBeLessThan(0.3);
+    await s.stop();
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = await server('', 'socket');
     expect(await s.run(['spec/pass_spec.rb', 'spec/fail_spec.rb'])).toEqual(['spec/fail_spec.rb']);

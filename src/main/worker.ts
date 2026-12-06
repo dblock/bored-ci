@@ -24,7 +24,7 @@ import { audience, requestToken } from '../oidc.js';
 import { queueKey, type QueueSettings } from '../queue.js';
 import { processEnv, tagged } from '../processes.js';
 import { disagreement, parseSettings } from '../settings.js';
-import { Server } from '../serve.js';
+import { Server, type Ran } from '../serve.js';
 import { findStore, type StoreKind } from '../stores/index.js';
 import { replay, work } from '../worker.js';
 
@@ -95,18 +95,18 @@ interface Job {
 async function runQueue(job: Job): Promise<void> {
   const { id, group, settings, waitSeconds, replaySeconds, run, processes, servers, ready } = job;
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
-  const runBatch = async (tasks: string[], process = 1): Promise<string[]> => {
+  const runBatch = async (tasks: string[], process = 1): Promise<Ran> => {
     const { env, say, output } = processes[process - 1]!;
-    const batch = async () => {
-      if (servers) return servers[process - 1]!.run(tasks);
-      return (await runTasks(run, tasks, { env, ...(output && { output }) })) ? [] : tasks;
+    const batch = async (): Promise<Ran> => {
+      if (servers) return servers[process - 1]!.runTimed(tasks);
+      return { failed: (await runTasks(run, tasks, { env, ...(output && { output }) })) ? [] : tasks };
     };
     // Batches that run at once cannot each have a group in the log, so each says when it starts and what failed in it.
     if (processes.length === 1) return core.group(tasks.join(' '), batch);
     say(`Running ${tasks.join(' ')}.`);
-    const failed = await batch();
-    if (failed.length > 0) say(`${failed.length} task(s) failed: ${failed.join(', ')}.`);
-    return failed;
+    const ran = await batch();
+    if (ran.failed.length > 0) say(`${ran.failed.length} task(s) failed: ${ran.failed.join(', ')}.`);
+    return ran;
   };
   // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
   // does run, the worker replays the tasks that failed in that coordinator's attempt.

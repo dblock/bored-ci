@@ -39,6 +39,16 @@ describe('the Vitest adapter', () => {
     await s.stop();
   }, 60_000);
 
+  it('replies with the seconds that the test files of each task took', async () => {
+    const { server: s } = server();
+    const { failed, seconds } = await s.runTimed(['slow.test.mjs', 'nested', 'fail.test.mjs']);
+    expect(failed).toEqual(['nested', 'fail.test.mjs']);
+    expect(Object.keys(seconds!)).toEqual(['slow.test.mjs', 'nested', 'fail.test.mjs']);
+    expect(seconds!['slow.test.mjs']).toBeGreaterThanOrEqual(0.3);
+    expect(seconds!['nested']).toBeLessThan(0.3);
+    await s.stop();
+  }, 60_000);
+
   it('replies on the port that the worker gives it, as on Windows', async () => {
     const { server: s, lines } = server('', 'socket');
     expect(await s.run(['pass.test.mjs', 'fail.test.mjs'])).toEqual(['fail.test.mjs']);
@@ -59,7 +69,16 @@ describeRunner('vitest', {
   fixture: 'vitest',
   inPlace: true,
   // vitest run takes each task as a filter, which pass.test.mjs would also match in nested.
-  list: { files: ['broken.test.mjs', 'fail.test.mjs', 'nested/pass.test.mjs', 'pass.test.mjs', 'solo.test.mjs'] },
+  list: {
+    files: [
+      'broken.test.mjs',
+      'fail.test.mjs',
+      'nested/pass.test.mjs',
+      'pass.test.mjs',
+      'slow.test.mjs',
+      'solo.test.mjs',
+    ],
+  },
   passes: ['solo.test.mjs'],
   fails: ['fail.test.mjs'],
 });

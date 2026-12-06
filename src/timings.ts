@@ -14,6 +14,8 @@ export interface BatchTime {
   seconds: number;
   // The id of the worker that ran it.
   worker?: string;
+  // The seconds that the runner measured for each of its tasks, when it did, as serve adapters do.
+  measured?: Record<string, number>;
 }
 
 function round(seconds: number): number {
@@ -59,22 +61,30 @@ export function fitOverhead(batches: BatchTime[], size: (batch: BatchTime) => nu
   return Math.min(Math.max(intercept, 0), Math.min(...ys));
 }
 
-// Learns timings from the batches of a run. A batch's size is its tasks' earlier estimates, or else its number of
-// tasks; the overhead is fitted against it, then the rest of each batch's time is split across its tasks in proportion
-// to the same sizes. Each task's new estimate is the mean of what it took in this run, averaged with its earlier
-// estimate, so that one slow run does not decide the order of the next. Only listed tasks are kept.
+// Learns timings from the batches of a run. The size of each task in a batch is what the runner measured for it, when
+// it did, or else its earlier estimate, or else one; the overhead is fitted against the sum of a batch's sizes, then
+// the rest of each batch's time is split across its tasks in proportion to their sizes. Each task's new estimate is the
+// mean of what it took in this run, averaged with its earlier estimate, so that one slow run does not decide the order
+// of the next. Only listed tasks are kept.
 export function learn(batches: BatchTime[], listed: string[], previous?: Timings): Timings {
   const known = previous && estimates(listed, previous);
-  const weight = (task: string): number => known?.[task] ?? 1;
-  const overhead = fitOverhead(batches, (batch) => sum(batch.tasks.map(weight)), previous?.overhead ?? 0);
+  // A task that the runner did not measure in a batch where it measured others takes the median of the others.
+  const sizes = (batch: BatchTime): number[] => {
+    const fallback = batch.measured && median(Object.values(batch.measured));
+    return batch.tasks.map((task) =>
+      fallback === undefined ? (known?.[task] ?? 1) : (batch.measured![task] ?? fallback),
+    );
+  };
+  const overhead = fitOverhead(batches, (batch) => sum(sizes(batch)), previous?.overhead ?? 0);
   const measured = new Map<string, number[]>();
   for (const batch of batches) {
     const rest = Math.max(batch.seconds - overhead, 0);
-    const total = sum(batch.tasks.map(weight));
-    for (const task of batch.tasks) {
-      const share = total > 0 ? (rest * weight(task)) / total : rest / batch.tasks.length;
+    const weights = sizes(batch);
+    const total = sum(weights);
+    batch.tasks.forEach((task, i) => {
+      const share = total > 0 ? (rest * weights[i]!) / total : rest / batch.tasks.length;
       measured.set(task, [...(measured.get(task) ?? []), share]);
-    }
+    });
   }
   const tasks: Record<string, number> = {};
   for (const task of listed) {

@@ -1,10 +1,12 @@
 import type { Queue, Summary, WorkerInfo } from './queue.js';
 import { message, sleep } from './client.js';
+import type { Ran } from './serve.js';
 
 export interface WorkOptions {
   info: WorkerInfo;
-  // Runs a batch in one of the worker's processes, counted from 1, returning the tasks in it that failed.
-  run: (tasks: string[], process: number) => Promise<string[]>;
+  // Runs a batch in one of the worker's processes, counted from 1, returning the tasks in it that failed, and how long
+  // each took when the runner says.
+  run: (tasks: string[], process: number) => Promise<Ran>;
   heartbeatSeconds: number;
   heartbeatIntervalMs: number;
   pollMs: number;
@@ -40,8 +42,8 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
       while (!broken) {
         const batch = await queue.take(id, batching, process);
         if (batch.length > 0) {
-          const failed = await run(batch, process);
-          await queue.complete(id, batch, failed, retries, process);
+          const { failed, seconds } = await run(batch, process);
+          await queue.complete(id, batch, failed, retries, process, seconds);
           batch.forEach((task) => ran.add(task));
           continue;
         }
@@ -81,8 +83,8 @@ export function failedTasks(summary: Pick<Summary, 'results'>): string[] {
 // Runs the tasks that failed in an earlier attempt as one batch, without a queue, returning the ones that fail again.
 export async function replay(
   summary: Pick<Summary, 'results'>,
-  run: (tasks: string[]) => Promise<string[]>,
+  run: (tasks: string[]) => Promise<Ran>,
 ): Promise<Omit<WorkResult, 'id'>> {
   const tasks = failedTasks(summary);
-  return { tasks, failed: tasks.length > 0 ? await run(tasks) : [] };
+  return { tasks, failed: tasks.length > 0 ? (await run(tasks)).failed : [] };
 }
