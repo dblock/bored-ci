@@ -1,7 +1,41 @@
+import { createConnection, createServer, type AddressInfo, type Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { fixed, prefix, queue } from './valkey.js';
+import { connect, ValkeyQueue } from '../src/stores/valkey.js';
+import { endpoint, fixed, prefix, queue } from './valkey.js';
 
 const info = { job: 'worker', runner: 'runner-1' };
+
+// A proxy to Valkey that can lose a reply. When told to, it closes the connection instead of passing on the next reply,
+// which is what a worker sees when the tunnel reconnects after the server ran its command.
+async function lossy(): Promise<{ port: number; lose: () => void; close: () => void }> {
+  let losing = false;
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    const upstream = createConnection(endpoint);
+    sockets.add(socket).add(upstream);
+    socket.on('data', (data) => upstream.write(data));
+    upstream.on('data', (data) => {
+      if (!losing) return void socket.write(data);
+      losing = false;
+      socket.destroy();
+      upstream.destroy();
+    });
+    socket.on('error', () => {});
+    upstream.on('error', () => {});
+    socket.on('close', () => upstream.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    port: (server.address() as AddressInfo).port,
+    lose: () => {
+      losing = true;
+    },
+    close: () => {
+      sockets.forEach((socket) => socket.destroy());
+      server.close();
+    },
+  };
+}
 
 describe('ValkeyQueue', () => {
   it('rejects reading options before the queue is filled', async () => {
@@ -445,5 +479,49 @@ describe('ValkeyQueue', () => {
     const next = await q.register(info, 30);
     // All 16 tasks are back, in order, for one process.
     expect(await q.take(next, batching)).toEqual(Array.from({ length: 8 }, (_, index) => `task-${index}`));
+  });
+
+  it('returns the same batch when the reply is lost and the client repeats the request', async () => {
+    const proxy = await lossy();
+    const q = new ValkeyQueue(connect({ host: '127.0.0.1', port: proxy.port }), prefix());
+    try {
+      await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 1 });
+      const id = await q.register(info, 30);
+      proxy.lose();
+      expect(await q.take(id, fixed(2))).toEqual(['a', 'b']);
+      await q.complete(id, ['a', 'b'], ['b'], 1);
+      // A retried task, which is taken on its own, is returned again too.
+      proxy.lose();
+      expect(await q.take(id, fixed(2))).toEqual(['b']);
+      await q.complete(id, ['b'], [], 1);
+      expect(await q.take(id, fixed(2))).toEqual(['c', 'd']);
+      // A new request takes another batch, even before the last one is reported.
+      expect(await q.take(id, fixed(2))).toEqual(['e']);
+      await q.complete(id, ['c', 'd', 'e'], [], 1);
+      expect(await q.drained()).toBe(true);
+    } finally {
+      q.close();
+      proxy.close();
+    }
+  });
+
+  it('forgets the batches of a lost worker', async () => {
+    const name = prefix();
+    const q = queue(name);
+    const client = connect(endpoint);
+    try {
+      await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });
+      const lost = await q.register({ ...info, processes: 2 }, 1);
+      const kept = await q.register(info, 30);
+      await q.take(lost, fixed(1), 1);
+      await q.take(lost, fixed(1), 2);
+      await q.take(kept, fixed(1));
+      expect(Object.keys(await client.hgetall(`${name}:taken`)).sort()).toEqual([lost, `${lost}:2`, kept].sort());
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      expect(await q.requeueLost()).toEqual([lost]);
+      expect(Object.keys(await client.hgetall(`${name}:taken`))).toEqual([kept]);
+    } finally {
+      client.disconnect();
+    }
   });
 });
