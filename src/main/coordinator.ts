@@ -17,7 +17,7 @@ import {
   parseStandby,
   parseTimings,
 } from '../inputs.js';
-import { audience, canRequestToken, requestToken, runClaims, verifier } from '../oidc.js';
+import { audience, gated, requestToken, runClaims, verifier } from '../oidc.js';
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';
@@ -143,6 +143,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
   let passage: Passage | undefined;
   let registry: Registry | undefined;
   const queues: Queue[] = [];
+  // Decided before the store starts, so that a coordinator that requires a gate and cannot have one fails at once.
+  const oidc = gated(auth, core.warning);
   const port = await freePort();
   const starting = stopwatch
     .time(
@@ -152,18 +154,11 @@ async function main(id: string, label: string | undefined): Promise<void> {
     )
     .then(() => stopwatch.time('store', startContainer(store.image, store.kind.port, port)))
     .then((started) => (container = started));
-  // Jobs get OIDC tokens only with the id-token: write permission, which pull requests from forks never get, so the
-  // coordinator puts a gate in front of the store only when asked to and it can get a token itself.
-  const oidc = auth === 'oidc' && canRequestToken();
   const opening = (async () => {
     if (oidc) {
       gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), {
         log: core.info,
       });
-    } else if (auth === 'oidc') {
-      core.warning(
-        "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
-      );
     }
     return (tunnel = await stopwatch.time('tunnel', kind.open(gate?.port ?? port, server, 60_000)));
   })();

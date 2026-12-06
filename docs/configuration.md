@@ -22,7 +22,7 @@ The inputs and outputs of the two actions. [Workers and Processes](workers.md) i
 | `queues`  |            | The number of queues to wait for, when workers name their queues. See [Several Queues](queues.md).                                                                                                                                                                                         |
 | `store`   | `valkey`   | The store that holds the queue, [`valkey`](stores/valkey.md), optionally with an image tag, such as `valkey:8.1`, or another image, such as `valkey=ghcr.io/valkey-io/valkey:9.2`.                                                                                                         |
 | `tunnel`  | `pinggy`   | How workers reach the queue: [`pinggy`](tunnels/pinggy.md) or [`bore`](tunnels/bore.md), optionally with a server, such as `bore://bore.example.com`.                                                                                                                                      |
-| `auth`    | `oidc`     | `oidc` admits only jobs of the same run, and needs the `id-token: write` permission; `none` leaves the queue open. See [Security](security.md).                                                                                                                                            |
+| `auth`    | `oidc`     | `oidc` admits only jobs of the same run, and needs the `id-token: write` permission; `required` does too, and fails when the coordinator cannot get a token; `none` leaves the queue open. See [Security](security.md).                                                                    |
 
 It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
 

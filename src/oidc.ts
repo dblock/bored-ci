@@ -2,6 +2,7 @@ import * as core from '@actions/core';
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { message } from './client.js';
 import type { Verify } from './gate.js';
+import type { AuthInput } from './inputs.js';
 
 // Jobs prove that they belong to a run with OIDC tokens that GitHub signs for them. Each answer to the gate's challenge
 // is a token issued for that challenge alone, so a token seen on its way through the tunnel cannot be used again.
@@ -14,6 +15,23 @@ export function audience(challenge: string): string {
 // Whether this job can request OIDC tokens, which takes the id-token: write permission.
 export function canRequestToken(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.ACTIONS_ID_TOKEN_REQUEST_URL && env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+}
+
+// Whether the coordinator puts a gate in front of the queue for its auth input. Jobs get OIDC tokens only with the
+// id-token: write permission, which pull requests from forks never get. Without a token, oidc leaves the queue open with
+// a warning and required fails, so that a workflow runs nothing with an open queue.
+export function gated(auth: AuthInput, warn: (line: string) => void, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (auth === 'none') return false;
+  if (canRequestToken(env)) return true;
+  if (auth === 'required') {
+    throw new Error(
+      'The coordinator cannot get an OIDC token, and auth is required, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission.',
+    );
+  }
+  warn(
+    "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
+  );
+  return false;
 }
 
 export async function requestToken(forAudience: string): Promise<string> {

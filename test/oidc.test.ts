@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { audience, canRequestToken, requestToken, runClaims, verifier } from '../src/oidc.js';
+import { audience, canRequestToken, gated, requestToken, runClaims, verifier } from '../src/oidc.js';
 
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const RUN = { repository_id: '100', run_id: '200', run_attempt: '1' };
@@ -127,5 +127,36 @@ describe('requestToken', () => {
     expect(canRequestToken()).toBe(true);
     expect(await requestToken(audience('abc'))).toBe('signed');
     expect(requests).toEqual(['Bearer runtime /token?api-version=2.0&audience=bored-ci%3Aabc']);
+  });
+});
+
+describe('gated', () => {
+  const token = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'secret' };
+
+  it('gates the queue with oidc and required when the coordinator can get a token', () => {
+    const warn = vi.fn();
+    expect(gated('oidc', warn, token)).toBe(true);
+    expect(gated('required', warn, token)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves the queue open with a warning for oidc without a token', () => {
+    const warn = vi.fn();
+    expect(gated('oidc', warn, {})).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^The coordinator cannot get an OIDC token, so workers/));
+  });
+
+  it('fails for required without a token', () => {
+    const warn = vi.fn();
+    expect(() => gated('required', warn, {})).toThrow(
+      'The coordinator cannot get an OIDC token, and auth is required, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission.',
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('leaves the queue open without a warning for none', () => {
+    const warn = vi.fn();
+    expect(gated('none', warn, token)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
