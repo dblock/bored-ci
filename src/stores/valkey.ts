@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Valkey } from 'iovalkey';
 import type { Endpoint } from '../client.js';
 import { message, sleep } from '../client.js';
@@ -188,9 +189,20 @@ export class ValkeyRegistry implements Registry {
 // takes that share of the estimated time left, but never less than the overhead of a batch, taking tasks from the front
 // of the queue while they fit in it, at least one and at most the largest batch; without estimates it is an auto batch.
 // It records when the worker's process took the batch, in the server's time, so that reporting it can time it.
+// Each request carries a new token, and the script stores the batch with it. If the connection drops before the reply
+// arrives, the client sends the same request again. The script then returns the stored batch instead of taking a
+// second one. Without this, the first batch would stay in flight and never run.
 const TAKE = `${NOW}
-local function started()
+local function took(tasks)
   redis.call('HSET', KEYS[8], ARGV[4], string.format('%d', now()))
+  redis.call('HSET', KEYS[11], ARGV[4], cjson.encode({token = ARGV[5], tasks = tasks}))
+end
+local last = redis.call('HGET', KEYS[11], ARGV[4])
+if last then
+  last = cjson.decode(last)
+  if last.token == ARGV[5] then
+    return last.tasks
+  end
 end
 if redis.call('EXISTS', KEYS[10]) == 1 then
   return {}
@@ -198,7 +210,7 @@ end
 local task = redis.call('LPOP', KEYS[1])
 if task then
   redis.call('RPUSH', KEYS[3], task)
-  started()
+  took({task})
   return {task}
 end
 local size = tonumber(ARGV[2])
@@ -249,7 +261,7 @@ for _, t in ipairs(tasks) do
     redis.call('DECRBY', KEYS[7], estimate)
   end
 end
-started()
+took(tasks)
 return tasks
 `;
 
@@ -320,7 +332,7 @@ return 1
 
 // Puts a lost worker's in-flight tasks back at the front of the queue, in order, adding their estimates back to the
 // time left, and marks the worker lost and done. Its batches are never timed, since a late report finds no tasks to
-// count.
+// count. The script also forgets the batches that the worker's processes took, so a repeated request takes a new batch.
 const REQUEUE = `
 local count = 0
 while true do
@@ -336,8 +348,10 @@ while true do
   count = count + 1
 end
 redis.call('HDEL', KEYS[8], ARGV[1])
+redis.call('HDEL', KEYS[10], ARGV[1])
 for process = 2, tonumber(redis.call('HGET', KEYS[9], ARGV[1]) or '1') do
   redis.call('HDEL', KEYS[8], ARGV[1] .. ':' .. process)
+  redis.call('HDEL', KEYS[10], ARGV[1] .. ':' .. process)
 end
 redis.call('HDEL', KEYS[9], ARGV[1])
 redis.call('HSET', KEYS[3], 'status', 'lost')
@@ -346,7 +360,8 @@ redis.call('RPUSH', KEYS[5], ARGV[1])
 return count
 `;
 
-// The field of the started hash for the batch that a process of a worker runs, the first under the worker's id alone.
+// The field in the started and taken hashes for a process of a worker: the worker's id for its first process, and the
+// id and the process number for the others.
 function batchOf(id: string, process: number): string {
   return process === 1 ? id : `${id}:${process}`;
 }
@@ -441,7 +456,7 @@ export class ValkeyQueue implements Queue {
   async take(id: string, batching: Batching, process = 1): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
-      10,
+      11,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
@@ -452,10 +467,13 @@ export class ValkeyQueue implements Queue {
       this.key('started'),
       this.key('options'),
       this.key('stopped'),
+      this.key('taken'),
       batching.kind,
       batchLimit(batching),
       id,
       batchOf(id, process),
+      // A new token for each request. The client repeats the request with the same token after a lost reply.
+      randomUUID(),
     )) as string[];
   }
 
@@ -562,7 +580,7 @@ export class ValkeyQueue implements Queue {
       if ((await this.client.exists(this.key('heartbeat', id))) === 1) continue;
       await this.client.eval(
         REQUEUE,
-        9,
+        10,
         this.key('inflight', id),
         this.key('queue'),
         this.key('worker', id),
@@ -572,6 +590,7 @@ export class ValkeyQueue implements Queue {
         this.key('estimated'),
         this.key('started'),
         this.key('processes'),
+        this.key('taken'),
         id,
       );
       lost.push(id);
