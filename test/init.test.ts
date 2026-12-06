@@ -11,6 +11,7 @@ import {
   defineRunner,
   findRunner,
   listCommand,
+  parseList,
   CUSTOM_RUNNERS,
   customRunner,
   recipe,
@@ -103,6 +104,24 @@ describe('runners', () => {
     expect(await listCommand('rspec:files', cwd)).toBe(findRunner('rspec').list.files);
     expect(await listCommand('find test -name files', cwd)).toBe('find test -name files');
     expect(await listCommand('ls tests', cwd)).toBe('ls tests');
+    // A number of seconds after the strategy splits the files whose estimates reach it into their single tests.
+    expect(await listCommand('files:60s', cwd)).toBe(findRunner('minitest').list.files);
+    expect(await parseList('files:60s', cwd)).toEqual({
+      command: findRunner('minitest').list.files,
+      split: { seconds: 60, command: findRunner('minitest').split },
+    });
+    expect(await parseList(' rspec:files:1.5s ', cwd)).toEqual({
+      command: findRunner('rspec').list.files,
+      split: { seconds: 1.5, command: findRunner('rspec').split },
+    });
+    expect(await parseList('rspec:files', cwd)).toEqual({ command: findRunner('rspec').list.files });
+    expect(await parseList('ls files:60s', cwd)).toEqual({ command: 'ls files:60s' });
+    await expect(parseList('jest:files:60s', cwd)).rejects.toThrow(
+      'bored-ci cannot split the files of Jest into single tests; use list: jest:files.',
+    );
+    await expect(parseList('rspec:files:0s', cwd)).rejects.toThrow(
+      'The seconds in list: rspec:files:0s must be more than 0.',
+    );
   });
 
   it('list the test files and the single tests of a project', async () => {
@@ -118,6 +137,16 @@ describe('runners', () => {
       'test/fail_test.rb:test_passes',
       'test/nested/spec_test.rb',
       'test/pass_test.rb:test_passes',
+    ]);
+    // The split command lists the single tests of the files that it takes.
+    const split = await listTasks(findRunner('minitest').split!, cwd, [
+      'test/fail_test.rb',
+      'test/nested/spec_test.rb',
+    ]);
+    expect(split).toEqual([
+      'test/fail_test.rb:test_fails',
+      'test/fail_test.rb:test_passes',
+      'test/nested/spec_test.rb',
     ]);
   });
 
@@ -250,6 +279,7 @@ describe('runners', () => {
       ['mocha', { ...valid, setup: { worker: 1 } }, 'needs setup.worker to be text'],
       ['mocha', { ...valid, reproduce: 'npx mocha {tasks}' }, 'needs reproduce to have {tasks} and {seed}'],
       ['mocha', { ...valid, reproduce: 1 }, 'needs reproduce to be text'],
+      ['mocha', { ...valid, split: '' }, 'needs split to be text'],
     ] as const) {
       expect(() => defineRunner(id, data), problem).toThrow(`The runner in runners/${id}.yml ${problem}`);
     }

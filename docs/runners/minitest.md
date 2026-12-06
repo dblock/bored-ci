@@ -87,4 +87,6 @@ To hand out test files instead, list them in the coordinator, and run them in th
 - `list: files` runs `find test -name '*_test.rb' | sort`.
 - `run: minitest` runs `bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'`. It takes files only, not single tests, and the files must require `minitest/autorun`, usually through a `test_helper`.
 
+With `list: files:60s`, test files that took 60 seconds or more in an earlier run are queued as their single tests, as `list: tests` lists them, and other files whole; see [Splitting Slow Files](rspec.md#splitting-slow-files). Run them with `serve: minitest`, since `run: minitest` takes files only.
+
 Each batch starts a new Ruby process, which loads the application again. When loading is slow, raise the largest batch, such as `batch: auto:20`. One failing test fails the whole batch; see [Failures](../failures.md#failed-tests) for how `retries` finds the failing file.

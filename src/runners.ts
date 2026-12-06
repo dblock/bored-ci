@@ -21,6 +21,9 @@ export interface Runner {
   // The command that runs tasks again with the seed that ordered them, with the tasks in place of {tasks} and the seed
   // in place of {seed}, for a runner whose adapter orders tests at random.
   reproduce?: string;
+  // The command that prints the single tests of the files that it takes as arguments, as "$@", which list: files:60s
+  // runs for the files whose estimates reach 60 seconds, for a runner that can list the tests of some files.
+  split?: string;
   // The command that runs the runner's adapter in the BORED_CI_ADAPTERS directory, which the serve input names by the
   // runner's id, for a runner that has one.
   serve?: string;
@@ -86,7 +89,7 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
 
   if (!ID.test(id)) fail('needs a name of lowercase letters, digits and dashes');
   if (!isRecord(data)) return fail('needs to be a mapping');
-  fields(data, ['name', 'detect', 'list', 'default', 'run', 'reproduce', 'serve', 'setup'], '');
+  fields(data, ['name', 'detect', 'list', 'default', 'run', 'reproduce', 'split', 'serve', 'setup'], '');
 
   // A runner without rules is never detected, which suits a custom runner that a workflow names.
   const detect = data.detect ?? [];
@@ -133,6 +136,7 @@ export function defineRunner(id: string, data: unknown, source = `runners/${id}.
     default: strategy,
     run: text(data.run, 'run'),
     ...(data.reproduce === undefined ? {} : { reproduce: template(data.reproduce) }),
+    ...(data.split === undefined ? {} : { split: text(data.split, 'split') }),
     ...(data.serve === undefined ? {} : { serve: text(data.serve, 'serve') }),
     coordinator: steps('coordinator'),
     worker: steps('worker'),
@@ -221,15 +225,42 @@ export async function detectRunners(cwd: string): Promise<Detected[]> {
 // The command that the list input runs: the input itself, unless it names a strategy, such as files for the test files
 // or tests for the single tests, of the custom runner, else of the runner that the project in a directory uses, or of
 // the runner named before a colon, as in minitest:tests. A word that is no strategy of any runner is a command.
-export async function listCommand(list: string, cwd: string, custom?: Runner): Promise<string> {
-  const [, id, strategy] = /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)$/.exec(list.trim()) ?? [];
-  if (strategy === undefined) return list;
-  if (id === undefined && !known(custom).some((runner) => Object.hasOwn(runner.list, strategy))) return list;
+// The list input: a list command, or its strategy, such as files, or rspec:files, and then, such as files:60s, the
+// estimated seconds from which a file is split into its single tests.
+export interface List {
+  command: string;
+  split?: { seconds: number; command: string };
+}
+
+// Reads the list input: a strategy names the list command of a runner, the custom runner, or else the one runner that
+// the project's files show; anything else is a list command.
+export async function parseList(list: string, cwd: string, custom?: Runner): Promise<List> {
+  const [, id, strategy, threshold] =
+    /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)(?::(\d+(?:\.\d+)?)s)?$/.exec(list.trim()) ?? [];
+  if (strategy === undefined) return { command: list };
+  if (id === undefined && !known(custom).some((runner) => Object.hasOwn(runner.list, strategy))) {
+    return { command: list };
+  }
   const runner = id === undefined ? (custom ?? (await onlyRunner(strategy, cwd))) : findRunner(id, custom);
-  if (Object.hasOwn(runner.list, strategy)) return runner.list[strategy]!;
-  throw new Error(
-    `bored-ci cannot list the ${strategy} of ${runner.name}; use list: ${words(Object.keys(runner.list), 'or')}, or a command that prints them.`,
-  );
+  if (!Object.hasOwn(runner.list, strategy)) {
+    throw new Error(
+      `bored-ci cannot list the ${strategy} of ${runner.name}; use list: ${words(Object.keys(runner.list), 'or')}, or a command that prints them.`,
+    );
+  }
+  const command = runner.list[strategy]!;
+  if (threshold === undefined) return { command };
+  const named = list.trim().replace(/:[^:]*$/, '');
+  if (runner.split === undefined) {
+    throw new Error(`bored-ci cannot split the ${strategy} of ${runner.name} into single tests; use list: ${named}.`);
+  }
+  const seconds = Number(threshold);
+  if (seconds <= 0) throw new Error(`The seconds in list: ${list.trim()} must be more than 0.`);
+  return { command, split: { seconds, command: runner.split } };
+}
+
+// The command that the list input names, without splitting files.
+export async function listCommand(list: string, cwd: string, custom?: Runner): Promise<string> {
+  return (await parseList(list, cwd, custom)).command;
 }
 
 // The command that runs a runner's adapter, for a serve input that starts with the id of a runner that has one.

@@ -7,6 +7,10 @@ list:
     for file in $(find test -name '*_test.rb' | sort); do
     if grep -q -E "^[[:space:]]*(test|it|describe)[ (][\"']" "$file" || ! grep -q 'def test_' "$file"; then echo "$file";
     else grep -o 'def test_[A-Za-z0-9_?!]*' "$file" | sort -u | sed "s|^def |$file:|"; fi; done
+split: >-
+  for file in "$@"; do
+  if grep -q -E "^[[:space:]]*(test|it|describe)[ (][\"']" "$file" || ! grep -q 'def test_' "$file"; then echo "$file";
+  else grep -o 'def test_[A-Za-z0-9_?!]*' "$file" | sort -u | sed "s|^def |$file:|"; fi; done
 default: tests
 run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |file| require File.expand_path(file) }'
 reproduce: >-

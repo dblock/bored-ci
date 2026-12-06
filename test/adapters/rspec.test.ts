@@ -49,7 +49,7 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
   }, 60_000);
 
   it.skipIf(WINDOWS)(
-    'lists the examples of a project by id, and fails when a spec file does not load',
+    'lists the examples of a project or of some spec files by id, and fails when a spec file does not load',
     async () => {
       const dir = await mkdtemp(join(tmpdir(), 'bored-ci-rspec-list-'));
       await cp(resolve('test/fixtures/rspec'), dir, { recursive: true });
@@ -63,6 +63,19 @@ describe.skipIf(!process.env.CI && !hasGem('rspec/core'))('the RSpec adapter', (
         'spec/nested/tagged_spec.rb[1:1]',
         'spec/nested/tagged_spec.rb[1:2]',
         'spec/pass_spec.rb[1:1]',
+      ]);
+      // The split command lists the examples of the spec files that it takes, without loading the others.
+      await writeFile(join(dir, 'spec/broken_spec.rb'), "raise 'This spec file does not load.'\n");
+      const split = execFileSync(
+        'bash',
+        ['-c', findRunner('rspec').split!, 'bored-ci', 'spec/fail_spec.rb', 'spec/nested'],
+        { cwd: dir, env, stdio: 'pipe' },
+      ).toString();
+      expect(split.split('\n').filter(Boolean)).toEqual([
+        'spec/fail_spec.rb[1:1]',
+        'spec/fail_spec.rb[1:2]',
+        'spec/nested/tagged_spec.rb[1:1]',
+        'spec/nested/tagged_spec.rb[1:2]',
       ]);
     },
     60_000,

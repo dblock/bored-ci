@@ -14,6 +14,27 @@ describe('estimates', () => {
     expect(estimates(['a', 'b', 'new'], { overhead: 1, tasks: { a: 1, b: 4 } })).toEqual({ a: 1, b: 4, new: 2.5 });
   });
 
+  it('carries estimates over when a file starts or stops being split into its tests', () => {
+    const timings = {
+      overhead: 1,
+      tasks: { 'a_spec.rb': 9, 'b_spec.rb[1:1]': 2, 'b_spec.rb[1:2]': 3, 'c.rb:test_x': 4 },
+    };
+    // The tests of a file share its estimate, and a file takes the sum of its tests.
+    expect(estimates(['a_spec.rb[1:1]', 'a_spec.rb[1:2]', 'a_spec.rb[2:1]', 'b_spec.rb', 'c.rb'], timings)).toEqual({
+      'a_spec.rb[1:1]': 3,
+      'a_spec.rb[1:2]': 3,
+      'a_spec.rb[2:1]': 3,
+      'b_spec.rb': 5,
+      'c.rb': 4,
+    });
+    // A test with an estimate of its own keeps it, and a new test of a split file takes the median.
+    expect(estimates(['b_spec.rb[1:1]', 'b_spec.rb[1:3]', 'c.rb:test_x'], timings)).toEqual({
+      'b_spec.rb[1:1]': 2,
+      'b_spec.rb[1:3]': 3,
+      'c.rb:test_x': 4,
+    });
+  });
+
   it('is undefined when none of the tasks has an estimate', () => {
     expect(estimates(['new'], { overhead: 1, tasks: { gone: 3 } })).toBeUndefined();
     expect(estimates([], { overhead: 1, tasks: {} })).toBeUndefined();
