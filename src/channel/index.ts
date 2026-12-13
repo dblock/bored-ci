@@ -2,10 +2,10 @@ import type { ArtifactClient } from '@actions/artifact';
 import * as actionsCache from '@actions/cache';
 import type { Endpoint } from '../client.js';
 import type { TunnelSpec } from '../tunnels/index.js';
-import { makeCertificate } from './certificate.js';
+import { makeCertificate, type Certificate } from './certificate.js';
 import { publishChannelEndpoint, type Auth, type ChannelEndpoint } from './endpoint.js';
 import { openGate, openPassage, type Answer, type Gate, type Passage } from './gate.js';
-import { keyAnswer, keyVerifier, restoreKey, saveKey, type KeyCache } from './key.js';
+import { certificateAnswer, certificateVerifier, restoreKey, saveKey, secretLines, type KeyCache } from './key.js';
 import type { AuthInput } from './inputs.js';
 import { checkScope, DEFAULT_SCOPE } from './scope.js';
 import { audience, gated, requestToken, runClaims, verifier } from './oidc.js';
@@ -76,20 +76,23 @@ export function hostChannel(options: HostOptions): HostedChannel {
   const { time = (_phase, work) => work, workspace, tunnelTimeoutMs = 60_000, scope = DEFAULT_SCOPE } = options;
   checkScope(scope);
   const auth = gated(options.auth, warn, env, options.cacheAvailable);
-  // The key that workers prove themselves with, saved before they hear of the channel.
+  if (auth === 'key' && !encrypt) {
+    throw new Error(
+      'Workers prove themselves with a certificate when auth is key, which takes TLS, so the coordinator runs nothing rather than send the queue in the clear; set encrypt to true, or auth to oidc or none.',
+    );
+  }
+  // The certificate and key that workers prove themselves with, saved before they hear of the channel.
   const key =
     auth === 'key'
       ? saveKey(id, keyCache, workspace, scope).then((made) => {
-          hide(made);
+          secretLines(made.key).forEach(hide);
           log('Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.');
           return made;
         })
       : undefined;
   key?.catch(() => undefined);
   const answer: Answer | undefined =
-    auth === 'oidc'
-      ? (challenge) => requestToken(audience(challenge, scope))
-      : key && (async (challenge) => keyAnswer(await key)(challenge));
+    auth === 'oidc' ? (challenge) => requestToken(audience(challenge, scope)) : key && certificateAnswer;
   // The gate speaks TLS with a certificate made for this run. Without a gate, there is nothing to speak it.
   const encrypted = auth !== 'none' && encrypt;
   const certificate = encrypted ? makeCertificate(new Date(), scope) : undefined;
@@ -106,7 +109,7 @@ export function hostChannel(options: HostOptions): HostedChannel {
     if (auth === 'oidc') {
       gate = await openGate(target, verifier(runClaims(await requestToken(scope)), undefined, scope), gateOptions);
     } else if (key) {
-      gate = await openGate(target, keyVerifier(await key), gateOptions);
+      gate = await openGate(target, certificateVerifier, { ...gateOptions, clients: (await key).cert });
     }
     return (tunneled = await time('tunnel', tunnel.kind.open(gate?.port ?? port, tunnel.server, tunnelTimeoutMs)));
   })();
@@ -121,7 +124,13 @@ export function hostChannel(options: HostOptions): HostedChannel {
       const address = await opened;
       if (!answer) return address;
       const trust = (await certificate)?.cert;
-      passage = await openPassage(address, answer, { log, scope, ...(trust === undefined ? {} : { trust }) });
+      const identity = await key;
+      passage = await openPassage(address, answer, {
+        log,
+        scope,
+        ...(trust === undefined ? {} : { trust }),
+        ...(identity ? { identity } : {}),
+      });
       await passage.check();
       return passage;
     },
@@ -161,17 +170,19 @@ export async function joinChannel(channel: ChannelEndpoint, options: JoinOptions
   checkScope(scope);
   if (channel.auth === 'none') return { endpoint: channel, close: () => undefined };
   let answer: Answer;
+  let identity: Certificate | undefined;
   if (channel.auth === 'oidc') {
     answer = (challenge) => requestToken(audience(challenge, scope));
   } else {
-    const key = await restoreKey(id, keyCache, { scope, ...(workspace === undefined ? {} : { workspace }) });
-    hide(key);
-    answer = keyAnswer(key);
+    identity = await restoreKey(id, keyCache, { scope, ...(workspace === undefined ? {} : { workspace }) });
+    secretLines(identity.key).forEach(hide);
+    answer = certificateAnswer;
   }
   const passage = await openPassage(channel, answer, {
     log,
     scope,
     ...(channel.cert === undefined ? {} : { trust: channel.cert }),
+    ...(identity ? { identity } : {}),
   });
   try {
     await passage.check();

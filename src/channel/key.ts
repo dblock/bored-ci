@@ -1,15 +1,16 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { makeCertificate, type Certificate } from './certificate.js';
 import type { Answer, Verify } from './gate.js';
 import { checkScope, DEFAULT_SCOPE } from './scope.js';
 
-// Jobs that cannot get OIDC tokens, as in pull requests from forks, prove that they belong to a run with a key that the
-// coordinator makes for the run and saves in the Actions cache. Only jobs can restore from the cache, and an entry that
-// a pull request's run saved only by runs of that pull request, so the key reaches the workers and nobody outside.
-// Each answer to the gate's challenge is a hash of the challenge with the key, so the key never crosses the tunnel, and
-// an answer seen on its way through cannot be used again.
+// Jobs that cannot get OIDC tokens, as in pull requests from forks, prove that they belong to a run with a client
+// certificate that the coordinator makes for the run and saves, with its private key, in the Actions cache. Only jobs can
+// restore from the cache, and an entry that a pull request's run saved only runs of that pull request can restore, so the
+// certificate reaches the workers and nobody outside. The gate asks every client for it in the TLS handshake, and trusts
+// that certificate and no other, so a client that does not have it is refused before it can send a line. The private key
+// never crosses the tunnel, and TLS does not let a signature be used twice.
 
 // The Actions cache, as the key uses it, so that tests can stand in for it. Entries restore on every system, since
 // workers run on other systems than the coordinator.
@@ -26,8 +27,6 @@ export function keyPath(scope = DEFAULT_SCOPE): string {
   return `.${scope}-key/key`;
 }
 
-const KEY_BYTES = 32;
-
 // Each attempt of a run has a key of its own, under the coordinator's name, since a run can have several.
 export function keyName(
   id: string,
@@ -42,20 +41,20 @@ function keyFile(workspace: string, scope: string): string {
   return join(workspace, keyPath(scope));
 }
 
-// Makes a key and saves it in the cache for the workers of this attempt of the run. The file is gone when this
-// returns, so that nothing a later step runs can read it.
+// Makes the client certificate and its key and saves them in the cache for the workers of this attempt of the run. The
+// file is gone when this returns, so that nothing a later step runs can read it.
 export async function saveKey(
   id: string,
   cache: KeyCache,
   workspace = process.env.GITHUB_WORKSPACE ?? process.cwd(),
   scope = DEFAULT_SCOPE,
-): Promise<string> {
+): Promise<Certificate> {
   checkScope(scope);
-  const key = randomBytes(KEY_BYTES).toString('hex');
+  const credential = await makeCertificate(new Date(), `${scope}-worker`);
   const file = keyFile(workspace, scope);
   await mkdir(dirname(file), { recursive: true });
   try {
-    await writeFile(file, key, { mode: 0o600 });
+    await writeFile(file, JSON.stringify(credential), { mode: 0o600 });
     if ((await cache.save([keyPath(scope)], keyName(id, undefined, undefined, scope))) < 0) {
       throw new Error(
         'The coordinator could not save the key that workers prove themselves with in the Actions cache, so it runs nothing rather than leave the queue open; set auth to none to run without it.',
@@ -64,7 +63,7 @@ export async function saveKey(
   } finally {
     await rm(dirname(file), { recursive: true, force: true });
   }
-  return key;
+  return credential;
 }
 
 export interface RestoreOptions {
@@ -76,16 +75,16 @@ export interface RestoreOptions {
   delayMs?: number;
 }
 
-// Restores the key that the coordinator saved for this attempt of the run.
-export async function restoreKey(id: string, cache: KeyCache, options: RestoreOptions = {}): Promise<string> {
+// Restores the certificate and key that the coordinator saved for this attempt of the run.
+export async function restoreKey(id: string, cache: KeyCache, options: RestoreOptions = {}): Promise<Certificate> {
   const { workspace = process.env.GITHUB_WORKSPACE ?? process.cwd(), attempts = 5, delayMs = 2000 } = options;
   const scope = checkScope(options.scope ?? DEFAULT_SCOPE);
   const file = keyFile(workspace, scope);
   try {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       if ((await cache.restore([keyPath(scope)], keyName(id, undefined, undefined, scope))) !== undefined) {
-        const key = (await readFile(file, 'utf8')).trim();
-        if (/^[0-9a-f]+$/.test(key) && key.length === KEY_BYTES * 2) return key;
+        const credential = parseCredential(await readFile(file, 'utf8'));
+        if (credential) return credential;
         throw new Error('The Actions cache holds no key where the coordinator saved one for this run.');
       }
       if (attempt < attempts) await sleep(delayMs);
@@ -98,23 +97,33 @@ export async function restoreKey(id: string, cache: KeyCache, options: RestoreOp
   );
 }
 
-// The answer to a challenge: its hash with the key.
-export function sign(key: string, challenge: string): string {
-  return createHmac('sha256', Buffer.from(key, 'hex')).update(challenge).digest('hex');
-}
-
-export function keyAnswer(key: string): Answer {
-  return (challenge) => Promise.resolve(sign(key, challenge));
-}
-
-// Accepts the hash of the challenge with the same key.
-export function keyVerifier(key: string): Verify {
-  return (answer, challenge) => {
-    const expected = Buffer.from(sign(key, challenge));
-    const given = Buffer.from(answer);
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-      return Promise.reject(new Error('The answer was not made with the key of this run.'));
+// What a file in the cache holds, if it is a certificate and its private key, in PEM.
+function parseCredential(text: string): Certificate | undefined {
+  try {
+    const { cert, key } = JSON.parse(text) as Partial<Certificate>;
+    if (typeof cert === 'string' && typeof key === 'string' && CERT.test(cert) && PRIVATE_KEY.test(key)) {
+      return { cert, key };
     }
-    return Promise.resolve();
-  };
+  } catch {
+    // Anything that is not JSON is not a credential.
+  }
+  return undefined;
 }
+
+const CERT = /^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n$/;
+const PRIVATE_KEY = /^-----BEGIN PRIVATE KEY-----\n[A-Za-z0-9+/=\n]+-----END PRIVATE KEY-----\n$/;
+
+// The lines of a private key that a job's logs must never show: GitHub masks a secret that spans lines only line by line.
+export function secretLines(key: string): string[] {
+  return key.split('\n').filter((line) => /^[A-Za-z0-9+/=]{8,}$/.test(line));
+}
+
+// The answer to a challenge. The gate has already checked the client's certificate in the TLS handshake, so the answer
+// only says that the client has one.
+export const certificateAnswer: Answer = () => Promise.resolve('certificate');
+
+// Accepts that answer, from a client that the TLS handshake let through.
+export const certificateVerifier: Verify = (answer) =>
+  answer === 'certificate'
+    ? Promise.resolve()
+    : Promise.reject(new Error('The client did not answer with the certificate of this run.'));

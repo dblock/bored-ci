@@ -127,7 +127,7 @@ describe('openGate and openPassage', () => {
   it('refuse a client that speaks the store protocol without answering', async () => {
     const opened = await gate();
     const received = await raw(opened.port, '*1\r\n$4\r\nPING\r\n');
-    expect(received).toMatch(/^bored-ci-gate 1 [0-9a-f]{32}\nrefused Wrong answer\.\n$/);
+    expect(received).toMatch(/^bored-ci-gate 2 [0-9a-f]{32}\nrefused Wrong answer\.\n$/);
   });
 
   it('refuse a client that does not answer in time or sends too much', async () => {
@@ -150,9 +150,9 @@ describe('openGate and openPassage', () => {
   it('fail against something that is not a gate', async () => {
     const other = await impostor('hello\n');
     await expect((await passage(local((other.address() as AddressInfo).port))).check()).rejects.toThrow(
-      'The coordinator did not greet this worker as a bored-ci gate of version 1 does.',
+      'The coordinator did not greet this worker as a bored-ci gate of version 2 does.',
     );
-    const odd = await impostor('bored-ci-gate 1 abc\nmaybe\n');
+    const odd = await impostor('bored-ci-gate 2 abc\nmaybe\n');
     await expect((await passage(local((odd.address() as AddressInfo).port))).check()).rejects.toThrow(
       'The coordinator replied with "maybe" to the handshake.',
     );
@@ -173,13 +173,13 @@ describe('openGate and openPassage', () => {
     await vi.waitFor(() => expect(received).toMatch(/\nok\n\+PONG\r\n$/));
     socket.destroy();
 
-    const early = await impostor('bored-ci-gate 1 abc\nok\n+early\r\n');
+    const early = await impostor('bored-ci-gate 2 abc\nok\n+early\r\n');
     const through = await passage(local((early.address() as AddressInfo).port));
     expect(await raw(through.port)).toBe('+early\r\n');
   });
 
   it('fail when the gate closes before replying', async () => {
-    const closing = await impostor('bored-ci-gate 1 abc\n');
+    const closing = await impostor('bored-ci-gate 2 abc\n');
     await expect((await passage(local((closing.address() as AddressInfo).port))).check()).rejects.toThrow(
       'The connection closed during the handshake.',
     );
@@ -227,7 +227,7 @@ describe('openGate and openPassage with a certificate', () => {
   it('carry the store protocol so that the tunnel cannot read it', async () => {
     const plain = await carried();
     expect(plain).toContain('private-task-name');
-    expect(plain).toContain('bored-ci-gate 1');
+    expect(plain).toContain('bored-ci-gate 2');
 
     const private_ = await carried(await makeCertificate());
     expect(private_.length).toBeGreaterThan(0);
@@ -291,16 +291,16 @@ describe('openGate and openPassage with a scope', () => {
 
   it('greets with the scope, and a passage with the same scope gets through', async () => {
     const opened = await track(await openGate(endpoint, async () => undefined, { timeoutMs: 2_000, scope: 'cache' }));
-    expect(await raw(opened.port, '')).toMatch(/^cache-gate 1 [0-9a-f]{32}\n/);
+    expect(await raw(opened.port, '')).toMatch(/^cache-gate 2 [0-9a-f]{32}\n/);
     await expect((await scoped('cache', 'cache')).check()).resolves.toBeUndefined();
   });
 
   it('refuses a gate of another scope, and says which it expected', async () => {
     await expect((await scoped('cache')).check()).rejects.toThrow(
-      'The coordinator did not greet this worker as a bored-ci gate of version 1 does.',
+      'The coordinator did not greet this worker as a bored-ci gate of version 2 does.',
     );
     await expect((await scoped(undefined, 'cache')).check()).rejects.toThrow(
-      'The coordinator did not greet this worker as a cache gate of version 1 does.',
+      'The coordinator did not greet this worker as a cache gate of version 2 does.',
     );
   });
 

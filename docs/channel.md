@@ -17,7 +17,7 @@ A scope names what the channel puts on the wire and in the run's cache. It is `b
 
 The coordinator and the workers of a run must use the same release of bored-ci. The `@v0` tag gives them that, unless a release lands in the middle of a run.
 
-The gate's greeting, such as `bored-ci-gate 1`, carries the version of the handshake. The version changes when the handshake changes in a way that an older gate or passage cannot follow, such as another order of lines, another form of answer, or a new requirement for TLS. A worker that meets another version or scope fails at its first connection and says which it expected.
+The gate's greeting, such as `bored-ci-gate 1`, carries the version of the handshake. The version changes when the handshake changes in a way that an older gate or passage cannot follow, such as another order of lines, another form of answer, or a new requirement for TLS. A worker that meets another version or scope fails at its first connection and says which it expected. Version 2 is the first with TLS and client certificates.
 
 The endpoint artifact only grows. Readers ignore strings that they do not know. Removing a field or changing what one means is incompatible, and changes the version of the handshake too. A certificate in the endpoint means that the gate speaks TLS, so a worker that does not know the field fails at the handshake.
 
