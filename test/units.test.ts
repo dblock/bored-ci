@@ -8,8 +8,7 @@ import { parse } from 'yaml';
 import { message } from '../src/client.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
-import { makeCertificate } from '../src/channel/certificate.js';
-import { artifactName, CoordinatorFailedError } from '../src/channel/endpoint.js';
+import { HostFailedError } from 'actions-tunnel';
 import { parseEndpoint } from '../src/endpoint.js';
 import {
   adaptersDirectory,
@@ -391,41 +390,38 @@ describe('parsePort', () => {
 });
 
 describe('endpoint', () => {
-  it('names the artifact after the queue and run attempt', () => {
-    expect(artifactName('bored-ci', '2')).toBe('bored-ci-endpoint-2');
-  });
+  const services = ['store'];
+  const endpoint = (auth: string) => ({ store: 'valkey', host: 'bore.pub', port: 41234, auth, services });
 
   it('parses an endpoint with how workers get through to it', () => {
     for (const auth of ['oidc', 'key', 'none']) {
-      expect(parseEndpoint(`{"store":"valkey","host":"bore.pub","port":41234,"auth":"${auth}"}`)).toEqual({
-        store: 'valkey',
-        host: 'bore.pub',
-        port: 41234,
-        auth,
-      });
+      const text = `{"store":"valkey","host":"bore.pub","port":41234,"auth":"${auth}","services":["store"]}`;
+      expect(parseEndpoint(text)).toEqual(endpoint(auth));
     }
   });
 
-  it('parses the certificate that the gate speaks TLS with', async () => {
-    const { cert } = await makeCertificate();
-    const text = JSON.stringify({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
-    expect(parseEndpoint(text)).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
+  it('parses the certificate that the gate speaks TLS with', () => {
+    const cert = '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIJAKHBfpegPjMC\n-----END CERTIFICATE-----\n';
+    const text = JSON.stringify({ ...endpoint('oidc'), cert });
+    expect(parseEndpoint(text)).toEqual({ ...endpoint('oidc'), cert });
   });
 
-  it('fails with the error that the coordinator published', () => {
+  it('fails with the error that the host published', () => {
     const parse = () => parseEndpoint('{"error":"bore exited with 1."}');
-    expect(parse).toThrow(CoordinatorFailedError);
-    expect(parse).toThrow('The coordinator failed: bore exited with 1.');
+    expect(parse).toThrow(HostFailedError);
+    expect(parse).toThrow('The host failed: bore exited with 1.');
   });
 
   it('rejects anything else', () => {
     for (const text of [
       '{"host":"bore.pub"}',
       '{"host":"bore.pub","port":41234}',
-      '{"store":"valkey","host":"bore.pub","port":41234}',
-      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"password"}',
-      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"oidc","cert":42}',
-      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"oidc","cert":"not a certificate"}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"services":["store"]}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"password","services":["store"]}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"oidc"}',
+      '{"host":"bore.pub","port":41234,"auth":"oidc","services":["store"]}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"oidc","services":["store"],"cert":42}',
+      '{"store":"valkey","host":"bore.pub","port":41234,"auth":"oidc","services":["store"],"cert":"not a certificate"}',
     ]) {
       expect(() => parseEndpoint(text)).toThrow('The endpoint artifact holds no endpoint');
     }

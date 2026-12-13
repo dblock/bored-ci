@@ -1,12 +1,10 @@
 import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
+import { actionsKeyCache, hostChannel, parseAuth, parseEncrypt, parseTunnel, publishFailure } from 'actions-tunnel';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { publishDone, publishResults } from '../endpoint.js';
-import { publishFailure } from '../channel/endpoint.js';
-import { actionsKeyCache, hostChannel } from '../channel/index.js';
-import { parseAuth, parseEncrypt } from '../channel/inputs.js';
+import { publishDone, publishResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseBatch,
@@ -26,7 +24,6 @@ import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
 import type { Timings } from '../timings.js';
-import { parseTunnel } from '../tunnels/index.js';
 
 const cache: Cache = {
   available: () => actionsCache.isFeatureAvailable(),
@@ -149,7 +146,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
     auth,
     encrypt,
     tunnel: { kind, server },
-    port,
+    services: { [STORE_SERVICE]: port },
+    scope: SCOPE,
     keyCache: actionsKeyCache,
     cacheAvailable: cache.available(),
     log: core.info,
@@ -214,7 +212,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (expected !== undefined) await joining.limit(expected);
     const opened = await channel.opened;
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    queues.push(await store.kind.connect(await channel.reach(), id, 60_000));
+    queues.push(await store.kind.connect((await channel.reach())[STORE_SERVICE]!, id, 60_000));
     stopwatch.lap('ready');
     const endpoint = `${opened.host}:${opened.port}`;
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);

@@ -1,7 +1,4 @@
-export interface Endpoint {
-  host: string;
-  port: number;
-}
+export type { Endpoint } from 'actions-tunnel';
 
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

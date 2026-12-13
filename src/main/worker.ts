@@ -1,9 +1,8 @@
 import * as core from '@actions/core';
+import { actionsKeyCache, HostFailedError, joinChannel, pollInterval, type JoinedChannel } from 'actions-tunnel';
 import { message, sleep, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
-import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults } from '../endpoint.js';
-import { CoordinatorFailedError, pollInterval } from '../channel/endpoint.js';
-import { actionsKeyCache, joinChannel, type JoinedChannel } from '../channel/index.js';
+import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -126,7 +125,7 @@ async function runQueue(job: Job): Promise<void> {
   try {
     endpoint = await discoverEndpoint(id, (previous ? replaySeconds : waitSeconds) * 1000, pollInterval, core.info);
   } catch (error) {
-    if (!previous || error instanceof CoordinatorFailedError) throw error;
+    if (!previous || error instanceof HostFailedError) throw error;
     core.info(
       `No coordinator runs in attempt ${attempt}, so this worker replays the failed tasks of attempt ${previous.attempt}.`,
     );
@@ -147,9 +146,17 @@ async function runQueue(job: Job): Promise<void> {
   let channel: JoinedChannel | undefined;
   let queue;
   try {
-    channel = await joinChannel(endpoint, { id, keyCache: actionsKeyCache, log: core.info, hide: core.setSecret });
-    if (group !== undefined) await join(store, channel.endpoint, id, group, settings);
-    queue = await store.connect(channel.endpoint, queueKey(id, group, '/'), 60_000);
+    channel = await joinChannel(endpoint, {
+      id,
+      keyCache: actionsKeyCache,
+      log: core.info,
+      hide: core.setSecret,
+      scope: SCOPE,
+      services: [STORE_SERVICE],
+    });
+    const address = channel.services[STORE_SERVICE]!;
+    if (group !== undefined) await join(store, address, id, group, settings);
+    queue = await store.connect(address, queueKey(id, group, '/'), 60_000);
   } catch (error) {
     channel?.close();
     // The coordinator may have finished while this worker was connecting.

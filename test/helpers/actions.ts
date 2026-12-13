@@ -156,8 +156,12 @@ export async function start(action: 'coordinator' | 'worker', inputs: Record<str
   vi.doMock('@actions/core', () => core(job));
   vi.doMock('@actions/artifact', () => artifactModule);
   vi.doMock('@actions/cache', () => cacheModule);
-  vi.doMock('../../src/tunnels/bore.js', () => ({ openBore: open }));
-  vi.doMock('../../src/tunnels/pinggy.js', () => ({ openPinggy: open }));
+  // The tunnels go nowhere: the library's own kinds open the local port instead.
+  vi.doMock('actions-tunnel', async (original) => {
+    const actual = await original<typeof import('actions-tunnel')>();
+    for (const kind of Object.values(actual.TUNNELS)) kind.open = open;
+    return actual;
+  });
   const { finished } = (await (action === 'coordinator'
     ? import('../../src/main/coordinator.js')
     : import('../../src/main/worker.js'))) as { finished: Promise<void> };

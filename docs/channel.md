@@ -1,30 +1,16 @@
 # Channel
 
-The channel is how the coordinator and the workers of a run reach each other. GitHub Actions jobs accept no inbound connections, so the coordinator puts a service on its own runner behind a public tunnel, and the channel keeps everyone but the jobs of the run out of it. Valkey, the store of the queue, is the service that bored-ci puts there.
+The channel is how the coordinator and the workers of a run reach each other. GitHub Actions jobs accept no inbound connections, so the coordinator puts a service on its own runner behind a public tunnel, and the channel keeps everyone but the jobs of the run out of it.
 
-The channel lives in `src/channel` and holds no queue code. The coordinator and the workers use it only through two functions in `src/channel/index.ts`.
+The channel lives in the actions-tunnel library, which bored-ci installs from npm: <https://www.npmjs.com/package/actions-tunnel>. Its source is <https://github.com/dblock/actions-tunnel>. Its documentation describes the interface, the handshake and what stays the same between releases.
 
-## Interface
+## How bored-ci Uses It
 
-- **`hostChannel`** puts a channel in front of a local port. It decides how workers prove themselves, saves the key when it needs one, makes the certificate, opens the gate and the tunnel, and publishes the endpoint. It fails at once when the run cannot be gated as `auth` asks, before the service starts.
-- **`joinChannel`** takes the published endpoint and returns a local address that reaches the service, through a passage that answers the gate. It fails with the gate's reason when the gate refuses the job.
-
-The endpoint is an artifact named `<id>-endpoint-<run attempt>` that holds the tunnel's host and port, how to get through (`oidc`, `key` or `none`), the certificate when the gate speaks TLS, and any strings that the host adds. The queue adds the kind of store. [Security](security.md) says what the gate protects.
-
-A scope names what the channel puts on the wire and in the run's cache. It is `bored-ci` unless the host and the workers are given another, so that two products in one run cannot meet each other's keys.
+- The coordinator hosts the channel with `hostChannel`, in front of one service named `store`, the Valkey container that holds the queue. Workers join it with `joinChannel` and reach `store` through a local address.
+- The scope is `bored-ci`. It names what the channel puts on the wire and in the run's cache: the first word of the gate's greeting, the audience of OIDC tokens, the key's cache entry, and the name in the certificate.
+- The endpoint artifact is named `<id>-endpoint-<run attempt>`. It holds the tunnel's address, how to get through (`oidc`, `key` or `none`), the certificate when the gate speaks TLS, the names of the services, and the kind of store, which bored-ci adds so that workers connect to it without an input of their own.
+- The `tunnel`, `auth` and `encrypt` inputs are the library's: see [Tunnels](tunnels/pinggy.md) and [Security](security.md).
 
 ## Compatibility
 
-The coordinator and the workers of a run must use the same release of bored-ci. The `@v0` tag gives them that, unless a release lands in the middle of a run.
-
-The gate's greeting, such as `bored-ci-gate 1`, carries the version of the handshake. The version changes when the handshake changes in a way that an older gate or passage cannot follow, such as another order of lines, another form of answer, or a new requirement for TLS. A worker that meets another version or scope fails at its first connection and says which it expected. Version 2 is the first with TLS and client certificates.
-
-The endpoint artifact only grows. Readers ignore strings that they do not know. Removing a field or changing what one means is incompatible, and changes the version of the handshake too. A certificate in the endpoint means that the gate speaks TLS, so a worker that does not know the field fails at the handshake.
-
-The TypeScript interface of `src/channel` is not published, so it has no promise of stability. It changes with bored-ci until it is published as an action or a package of its own.
-
-## Lifetime
-
-The channel lives as long as the process that hosts it. For bored-ci that is the coordinator, which runs for the whole job. In a test on GitHub's Linux, macOS and Windows runners, a server that one step started, detached with its output ignored, stayed up through the later steps, a delay of 20 seconds, and the post step of the same action. The runner stops what is left at the end of the job.
-
-A channel has one service, and workers reach it only through the coordinator's tunnel, so workers cannot reach each other. Pinggy's free tunnels close after 60 minutes, and the channel ends with them.
+The coordinator and the workers of a run must use the same release of bored-ci. The `@v0` tag gives them that, unless a release lands in the middle of a run. The gate's greeting, `bored-ci-gate 3`, carries the version of the handshake, and a worker that meets another version or scope fails at its first connection and says which it expected.

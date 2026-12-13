@@ -5,14 +5,27 @@ import {
   discoverEndpoint,
   doneArtifactName,
   publishDone,
-  publishEndpoint,
   previousResults,
   publishResults,
   type Results,
 } from '../src/endpoint.js';
-import { makeCertificate } from '../src/channel/certificate.js';
-import { CoordinatorFailedError, pollInterval, publishFailure } from '../src/channel/endpoint.js';
+import { HostFailedError, pollInterval, publishChannelEndpoint, publishFailure } from 'actions-tunnel';
+import type { Auth, Endpoint } from 'actions-tunnel';
+import type { ArtifactClient } from '@actions/artifact';
 import { MemoryArtifacts } from './helpers/artifacts.js';
+
+// A certificate in the shape that the endpoint artifact takes.
+const CERT = '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIJAKHBfpegPjMC\n-----END CERTIFICATE-----\n';
+
+// Publishes the endpoint as the coordinator does: the store is the only service, and its kind travels beside it.
+const publishEndpoint = (
+  name: string,
+  store: string,
+  endpoint: Endpoint,
+  auth: Auth,
+  cert: string | undefined,
+  artifacts: ArtifactClient,
+) => publishChannelEndpoint(name, endpoint, auth, ['store'], cert, { store }, artifacts);
 
 describe('publishDone and finishedQueues', () => {
   it('tell workers that the coordinator is done, per run attempt', async () => {
@@ -42,8 +55,8 @@ describe('publishEndpoint and discoverEndpoint', () => {
 
     const lines: string[] = [];
     const endpoint = await discoverEndpoint('queue', 1_000, 10, (line) => lines.push(line), artifacts.client());
-    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc' });
-    expect(lines).toEqual(['Waiting for the coordinator to publish queue-endpoint-1.']);
+    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', services: ['store'] });
+    expect(lines).toEqual(['Waiting for the host to publish queue-endpoint-1.']);
   });
 
   it('tell workers to prove themselves with the key in the cache, or not at all', async () => {
@@ -51,16 +64,23 @@ describe('publishEndpoint and discoverEndpoint', () => {
       const artifacts = new MemoryArtifacts();
       await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, auth, undefined, artifacts.client());
       const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
-      expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth });
+      expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth, services: ['store'] });
     }
   });
 
   it('pass the certificate of the gate to workers', async () => {
     const artifacts = new MemoryArtifacts();
-    const { cert } = await makeCertificate();
+    const cert = CERT;
     await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', cert, artifacts.client());
     const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
-    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
+    expect(endpoint).toEqual({
+      store: 'valkey',
+      host: 'bore.pub',
+      port: 41234,
+      auth: 'oidc',
+      services: ['store'],
+      cert,
+    });
     const published = [...artifacts.artifacts.get('queue-endpoint-1')!.files.values()].join('');
     expect(published).toContain('BEGIN CERTIFICATE');
     expect(published).not.toContain('PRIVATE KEY');
@@ -73,9 +93,15 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const discovered = discoverEndpoint('queue', 5_000, 10, (line) => lines.push(line), artifacts.client());
     await new Promise((resolve) => setTimeout(resolve, 50));
     await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', undefined, artifacts.client());
-    await expect(discovered).resolves.toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc' });
+    await expect(discovered).resolves.toEqual({
+      store: 'valkey',
+      host: 'bore.pub',
+      port: 41234,
+      auth: 'oidc',
+      services: ['store'],
+    });
     expect(lines).toEqual([
-      'Waiting for the coordinator to publish queue-endpoint-1.',
+      'Waiting for the host to publish queue-endpoint-1.',
       'Could not read queue-endpoint-1: The artifact service is unavailable.',
     ]);
   });
@@ -97,14 +123,14 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const artifacts = new MemoryArtifacts();
     await publishFailure('queue', 'docker run failed.', artifacts.client());
     const discovered = discoverEndpoint('queue', 60_000, 10, () => {}, artifacts.client());
-    await expect(discovered).rejects.toThrow(CoordinatorFailedError);
-    await expect(discovered).rejects.toThrow('The coordinator failed: docker run failed.');
+    await expect(discovered).rejects.toThrow(HostFailedError);
+    await expect(discovered).rejects.toThrow('The host failed: docker run failed.');
   });
 
   it('give up when no coordinator publishes in time', async () => {
     const artifacts = new MemoryArtifacts();
     await expect(discoverEndpoint('queue', 1_000, 100, () => {}, artifacts.client())).rejects.toThrow(
-      'The coordinator did not publish queue-endpoint-1 within 1 second(s); check that a coordinator with the same name runs in this workflow.',
+      'The host did not publish queue-endpoint-1 within 1 second(s); check that a host with the same name runs in this workflow.',
     );
   });
 });
