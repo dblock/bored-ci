@@ -2,7 +2,7 @@
 
 # bored-ci
 
-[![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml) [![Lint](https://github.com/dblock/bored-ci/actions/workflows/lint.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/lint.yml) [![Coverage](https://coveralls.io/repos/github/dblock/bored-ci/badge.svg?branch=main)](https://coveralls.io/github/dblock/bored-ci?branch=main)
+[![npm version](https://img.shields.io/npm/v/bored-ci.svg)](https://www.npmjs.com/package/bored-ci) [![Test](https://github.com/dblock/bored-ci/actions/workflows/test.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/test.yml) [![Lint](https://github.com/dblock/bored-ci/actions/workflows/lint.yml/badge.svg)](https://github.com/dblock/bored-ci/actions/workflows/lint.yml) [![Coverage](https://coveralls.io/repos/github/dblock/bored-ci/badge.svg?branch=main)](https://coveralls.io/github/dblock/bored-ci?branch=main)
 
 Split a test suite across GitHub Actions jobs from a shared queue, with no service to run outside GitHub Actions.
 
