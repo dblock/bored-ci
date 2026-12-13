@@ -198,18 +198,16 @@ describe('parseStandby', () => {
 });
 
 describe('parseAuth', () => {
-  it('accepts oidc, oidc:required, oidc:optional and none', () => {
-    expect(parseAuth(' oidc ')).toBe('oidc');
-    expect(parseAuth('oidc:required')).toBe('oidc:required');
-    expect(parseAuth('oidc:optional')).toBe('oidc:optional');
+  it('accepts auto, oidc, key and none', () => {
+    expect(parseAuth(' auto ')).toBe('auto');
+    expect(parseAuth('oidc')).toBe('oidc');
+    expect(parseAuth('key')).toBe('key');
     expect(parseAuth('none')).toBe('none');
   });
 
-  it('rejects anything else', () => {
-    for (const value of ['password', 'required', 'oidc:maybe']) {
-      expect(() => parseAuth(value)).toThrow(
-        `Input auth must be oidc, oidc:required, oidc:optional or none, not "${value}".`,
-      );
+  it('rejects anything else, and the names that auth had before', () => {
+    for (const value of ['password', 'required', 'oidc:required', 'oidc:optional']) {
+      expect(() => parseAuth(value)).toThrow(`Input auth must be auto, oidc, key or none, not "${value}".`);
     }
   });
 });
@@ -412,7 +410,7 @@ describe('endpoint', () => {
   });
 
   it('parses an endpoint with how workers get through to it', () => {
-    for (const auth of ['oidc', 'none']) {
+    for (const auth of ['oidc', 'key', 'none']) {
       expect(parseEndpoint(`{"store":"valkey","host":"bore.pub","port":41234,"auth":"${auth}"}`)).toEqual({
         store: 'valkey',
         host: 'bore.pub',

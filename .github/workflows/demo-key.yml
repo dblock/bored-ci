@@ -13,9 +13,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The Demo workflow with a coordinator whose jobs get no OIDC tokens, as the jobs of a pull request from a fork get
-  # none: its workers, one on each system, prove that they belong to the run with the key that it saves in the Actions
-  # cache, which shows that a key saved on Linux restores on the others.
+  # The Demo workflow with auth: key, as in a pull request from a fork, whose jobs get no OIDC tokens: its workers, one
+  # on each system, prove that they belong to the run with the key that it saves in the Actions cache, which shows that
+  # a key saved on Linux restores on the others.
   coordinator:
     name: Key Coordinator
     runs-on: ubuntu-latest
@@ -33,7 +33,7 @@ jobs:
         with:
           id: demo-key
           name: Demo-Key
-          auth: oidc:optional
+          auth: key
           list: cd demo && find spec -name '*_spec.rb' | sort
           batch: 2
           retries: 1

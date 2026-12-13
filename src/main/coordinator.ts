@@ -152,13 +152,13 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const queues: Queue[] = [];
   // Decided before the store starts, so that a coordinator that requires a gate and cannot have one fails at once.
   const how = gated(auth, core.warning, process.env, cache.available());
-  // The key that workers prove themselves with where they get no OIDC tokens, saved before they hear of the queue.
+  // The key that workers prove themselves with, saved before they hear of the queue.
   const key =
     how === 'key'
       ? saveKey(id, keyCache).then((made) => {
           core.setSecret(made);
           core.info(
-            'The coordinator cannot get an OIDC token, so workers prove that they belong to this run with a key that it saved in the Actions cache.',
+            'Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.',
           );
           return made;
         })
