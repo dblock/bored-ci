@@ -84,7 +84,7 @@ It takes the options of [List](#list), except `--tasks`, and these:
 
 ## Work
 
-`bored-ci work <owner/repo>` makes your machine an optional worker of a run that is in progress, which takes batches and runs them at the run's commit in a throwaway checkout. It picks the pull requests that you opened and started, not on the default branch, and widens with `--author`, `--any-author`, `--include-default-branch` and `--event`; it never runs a fork. It asks before it runs anything, or needs `--yes`. It presents your operating system, which `--os` changes, in the summary only, and with `--workers` it runs several workers, each in a checkout of its own. It runs the code on your machine and is not a sandbox. [Local Workers](local-workers.md) has the setup, every option and the security model.
+`bored-ci work <owner/repo>` makes your machine an optional worker of a run that is in progress, which takes batches and runs them at the run's commit in a throwaway checkout. It picks the pull requests that you opened and started, not on the default branch, and widens with `--author`, `--any-author`, `--include-default-branch` and `--event`; it never runs a fork. It runs without asking, so its filter matters. It presents your operating system, which `--os` changes, in the summary only, and with `--workers` it runs several workers, each in a checkout of its own. It runs the code on your machine and is not a sandbox. [Local Workers](local-workers.md) has the setup, every option and the security model.
 
 ```console
 $ npx bored-ci work owner/repo --once

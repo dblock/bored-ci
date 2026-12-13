@@ -87,11 +87,8 @@ export interface LocalWorkerOptions {
   key?: string;
   // The command to run in place of the workflow's.
   command?: string;
-  // Stop after one run, and run without asking.
+  // Stop after one run.
   once: boolean;
-  yes: boolean;
-  // Asks the user whether to run, which a terminal does; without it, the local worker refuses to run unless it is told yes.
-  ask?: (question: string) => Promise<boolean>;
   // What the commands of the run get besides the little that the local worker gives them.
   environment?: Record<string, string>;
   // The process's own environment, which finds the ssh agent and the token, and never reaches the commands.
@@ -153,6 +150,10 @@ export function describeFilter(filter: Filter, login: string): string {
 interface Reason {
   text: string;
   final: boolean;
+  // The run has not published its endpoint yet, which says nothing that the other runs of a busy repository do not.
+  waiting?: boolean;
+  // The run is one that this worker helped, which is not news: the line that says that it waits for the next run does.
+  helped?: boolean;
 }
 
 // What the local worker found: a run whose endpoint it may use.
@@ -204,16 +205,18 @@ async function find(
     return {
       reason: {
         final: false,
-        text: `No run of ${repository}${branch === undefined ? '' : ` on the branch ${branch}`} is in progress.`,
+        text: `Waiting for a run of ${repository}${branch === undefined ? '' : ` on the branch ${branch}`} to start.`,
       },
     };
   }
   const reasons: Reason[] = [];
   let filtered = 0;
+  let helped = 0;
   for (const run of runs) {
     const earlier = skipped.get(key(run));
     if (earlier) {
-      reasons.push(earlier);
+      if (earlier.helped) helped += 1;
+      else reasons.push(earlier);
       continue;
     }
     if (wanted === undefined && !(await qualify(run))) {
@@ -226,7 +229,7 @@ async function find(
     };
     const text = await readArtifact(github, repository, run, endpointArtifact(name, String(run.attempt)));
     if (text === undefined) {
-      reasons.push({ final: false, text: `Run ${run.id} has no endpoint named ${name} yet.` });
+      reasons.push({ final: false, waiting: true, text: `Run ${run.id} has not started its queue yet.` });
       continue;
     }
     if ((await github.artifactId(repository, run.id, doneArtifact(name, String(run.attempt)))) !== undefined) {
@@ -260,7 +263,18 @@ async function find(
   // A run that the user named is final when it will never be helped, and not before.
   const named = wanted === undefined ? undefined : reasons[0];
   const counted = filtered === 0 ? [] : [`Skipped ${filtered} run(s) that the filter does not select.`];
-  return { reason: named ?? { final: false, text: [...reasons.map(({ text }) => text), ...counted].join(' ') } };
+  if (named !== undefined) return { reason: named };
+  // Runs that have no endpoint yet are most of the runs of a repository, and they come and go. One sentence says it for
+  // all of them, so that the line does not change, and is not printed again, each time that one starts or ends.
+  if (reasons.some(({ waiting }) => waiting)) {
+    const others = reasons.filter(({ waiting }) => !waiting).map(({ text }) => text);
+    const waiting = `A run of ${repository} has started; waiting for it to open ${name === 'bored-ci' ? 'its queue' : `the queue named ${name}`}.`;
+    return { reason: { final: false, text: [...others, waiting].join(' ') } };
+  }
+  const said = [...reasons.map(({ text }) => text), ...counted];
+  return {
+    reason: { final: false, text: said.length === 0 && helped > 0 ? 'Waiting for the next run.' : said.join(' ') },
+  };
 }
 
 // What the commands of a run get: a small environment of the local worker's own, never the user's. The home and temporary
@@ -485,23 +499,13 @@ async function help(
     if (ready.length === 0) throw failures.get(slots[slots.length - 1]!)!;
     const command = await commandOf(options, ready[0]!.dir, sha);
     log(confirmation(options, run.id, run.url, sha, command, slots));
-    if (!options.yes) {
-      if (options.ask === undefined) {
-        throw new Error(
-          'The standard input is not a terminal, so there is nobody to ask; pass --yes to run without asking.',
-        );
-      }
-      if (!(await options.ask(`Run the tasks of run ${run.id} here? [y/N] `))) {
-        log(`Declined run ${run.id}.`);
-        return [];
-      }
-    }
     const joined = await (options.join ?? joinWithSsh)(published, {
       login,
       ...(options.key === undefined ? {} : { key: options.key }),
       env: options.env,
       log,
     });
+    log(`Connected to the queue of run ${run.id} of ${options.repository} as ${login}.`);
     try {
       // Each worker has its own connection and registration, and ends alone: one that fails leaves the others running.
       const ended = await Promise.all(
@@ -574,7 +578,7 @@ function confirmation(
     ] as const
   ).filter(([, text]) => text !== undefined);
   return [
-    `About to run the tasks of run ${id} on this machine:`,
+    `Running the tasks of run ${id} on this machine:`,
     `  repository: ${options.repository}`,
     `  commit: ${sha}`,
     `  command: ${command}`,
@@ -588,8 +592,6 @@ function confirmation(
       ? [`  limit of each of before, setup and teardown: ${timeout} seconds`]
       : []),
     `  run: ${url}`,
-    options.keep ? '  the directories are kept after the run.' : '  the directories are removed after the run.',
-    "This runs the code of that commit, and the commands above, with your account's permissions; it is not sandboxed.",
   ].join('\n');
 }
 
@@ -709,7 +711,7 @@ export async function runLocalWorker(given: LocalWorkerOptions): Promise<number>
     }
     last = '';
     const { run } = found.found;
-    skipped.set(key(run), { final: true, text: `Run ${run.id} has been helped.` });
+    skipped.set(key(run), { final: true, helped: true, text: `Run ${run.id} has been helped.` });
     log(`Helping run ${run.id} of ${options.repository}, attempt ${run.attempt}, as ${login}.`);
     let outcome: string[] | 'interrupted';
     try {

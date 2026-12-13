@@ -39,17 +39,15 @@ You need Node 24 or later, git, OpenSSH with an `ssh-ed25519` or `ssh-rsa` key l
 ```console
 $ npx bored-ci work owner/repo
 Looking for runs of pull_request events by dblock, not on the default branch.
-No run of owner/repo is in progress.
+Waiting for a run of owner/repo to start.
 Helping run 42 of owner/repo, attempt 1, as dblock.
-About to run the tasks of run 42 on this machine:
+Running the tasks of run 42 on this machine:
   repository: owner/repo
   commit: 0123456789abcdef0123456789abcdef01234567
   command: bundle exec rspec
   root: /home/you/.cache/bored-ci/work
   directory: /home/you/.cache/bored-ci/work/owner-repo/42/worker-1/checkout
   run: https://github.com/owner/repo/actions/runs/42
-This runs the code of that commit, and the commands above, with your account's permissions; it is not sandboxed.
-Run the tasks of run 42 here? [y/N] y
 ```
 
 It polls every 15 seconds while it waits, and prints a line only when what it has to say changes. After a run's queue is empty, it goes back to waiting for the next run. With `--once` it exits after one run. Ctrl-C stops it: it stops taking batches, stops the one that it is running, and does not report that one, so the batch goes back to the queue when its lease ends.
@@ -80,7 +78,6 @@ It polls every 15 seconds while it waits, and prints a line only when what it ha
 | `--any-author`             |                                     | Help the pull requests of any author of the repository.                                                                                            |
 | `--include-default-branch` |                                     | Also help runs on the default branch, and runs of `push` and `workflow_dispatch`.                                                                  |
 | `--event <name>`           |                                     | Also help runs of this event, such as `schedule`; repeat it.                                                                                       |
-| `--yes`                    |                                     | Run without asking. Without it, the command asks before the first batch of each run, and refuses when the input is not a terminal.                 |
 | `--once`                   |                                     | Help one run, then exit.                                                                                                                           |
 
 The command is the `run` input of the worker in the workflows at the run's commit, found by the coordinator's `--name`, with a runner's name expanded as the worker does. A worker that sets `serve` instead needs `--command`. A [custom runner](runners/custom.md) is read from that commit too. The commands run in the checkout of that commit, as `bored-ci run` does, with the batch's tasks as arguments and in `BORED_CI_TASKS`.
@@ -125,7 +122,7 @@ These placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and
 A laptop that helps the [Playwright demo](https://github.com/dblock/bored-ci/tree/main/demo/playwright) with two workers:
 
 ```console
-$ npx bored-ci work dblock/example --workers 2 --yes \
+$ npx bored-ci work dblock/example --workers 2 \
     --setup 'cd demo/playwright && npm ci && npx playwright install chromium'
 ```
 
@@ -164,7 +161,7 @@ Today this is for reporting. The queue has no way to give a task or a batch an o
 
 This is not the coordinator's `workers` input: that counts the jobs that the run depends on, and these workers are optional, so they never count toward it. More of them only make batches slightly smaller, as any extra worker does.
 
-- The local worker finds the run, checks the filter, joins the tunnel and asks for confirmation once. Then it runs the workers in one process.
+- The local worker finds the run, checks the filter, joins the tunnel and runs the workers in one process.
 - Each worker gets its own checkout of the commit, in a directory of its own, so that the workers do not see each other's files. Each worker removes its directory when it ends, and all of them are gone after Ctrl-C.
 - Each worker has its own connection, registration, heartbeat and batches. The summary shows them as `work #1 (macOS)`, `work #2 (macOS)` and so on, and the runner ends with the number too.
 - Its output lines start with `[work #2]`, and each worker prints how many batches and tasks it ran when it ends.
@@ -195,7 +192,7 @@ The first worker gets `app_test_1`, the second `app_test_2`. A test command that
 The local worker runs the code of a commit on your machine. It is not a sandbox. The tests of that commit can read your files, use your network and do whatever your account may do. What the local worker does to limit that:
 
 - It refuses forks, and any run of another repository than the one that you asked for. The code that it runs is code that someone with write access to the repository pushed, which is still code that you must trust: a pull request of a colleague is as safe as that colleague's laptop.
-- It asks before the first batch of each run, and shows the repository, commit, command and run. Without `--yes`, it refuses to run when it cannot ask.
+- It runs without asking, so the filter is what stands between a run and your machine. By default it takes only the pull requests that you opened, never the default branch, and only from a coordinator whose `allow` input lists your login. It prints the repository, commit, command and run before it starts, and `--author`, `--any-author`, `--include-default-branch` and `--event` widen the filter on purpose.
 - It runs the command with a small environment: `PATH`, `LANG`, `LC_ALL` and `TERM` if you have them, `CI=true`, and `HOME` and `TMPDIR` set to an empty directory that it removes afterwards (unless `--keep`), plus what `--env` gives. It does not pass your own environment, so your tokens, cloud credentials and `SSH_AUTH_SOCK` do not reach the command by the usual variables. Tools that keep caches in `HOME` start cold; point them elsewhere with `--env`. Code that reads files by absolute path, such as `~/.ssh` through the user database, still can.
 - The checkout is in a directory of its own under the root, with exactly one commit with the built-in fetch, and the command runs in it. Nothing stops the command from leaving it.
 - Your GitHub token goes to GitHub's API alone. The gate sees only a signature of your ssh key, for one connection to one gate.
@@ -217,7 +214,7 @@ The `Demo Local Worker` workflow runs [`demo/local-worker`](../demo/local-worker
 
 ![In one terminal the laptop waits for a pull request; in another a change is pushed and opened as a pull request; the laptop takes tasks of the run and the report lists it next to the hosted worker.](https://github.com/user-attachments/assets/cd009096-6daf-499d-ae8f-cb9590e66a42)
 
-The recording has two terminals. In the first, the laptop runs `bored-ci work dblock/bored-ci`, with no option: the default filter is the pull requests of the logged-in user, and the worker's command installs Vitest when its directory has none. In the second, a change to a test is committed, pushed to a branch and opened as a pull request, a run of the workflow starts, and the laptop picks it up, asks for confirmation, runs its share of the tasks and waits for the next run. After the run, `bored-ci status` lists the hosted worker and the laptop with their tasks. The recording hides the waits, as [its README](media/local-worker/README.md) says, and shows the host name `laptop` in place of the machine's own.
+The recording has two terminals. In the first, the laptop runs `bored-ci work dblock/bored-ci`, with no option: the default filter is the pull requests of the logged-in user, and the worker's command installs Vitest when its directory has none. In the second, a change to a test is committed, pushed to a branch and opened as a pull request, a run of the workflow starts, and the laptop picks it up, runs its share of the tasks and waits for the next run. After the run, `bored-ci status` lists the hosted worker and the laptop with their tasks. The recording hides the waits, as [its README](media/local-worker/README.md) says, and shows the host name `laptop` in place of the machine's own.
 
 The runs of the demo took this long. Each row is one run, so the numbers are samples, not averages. The first five started from a temporary `push` trigger and used `--workers 2`; the last two are the flow of the recording, with the plain command and one laptop worker.
 
