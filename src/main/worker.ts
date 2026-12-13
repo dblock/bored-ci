@@ -1,14 +1,8 @@
 import * as core from '@actions/core';
 import { message, sleep, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
-import {
-  CoordinatorFailedError,
-  discoverEndpoint,
-  EVERY_QUEUE,
-  finishedQueues,
-  pollInterval,
-  previousResults,
-} from '../endpoint.js';
+import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults } from '../endpoint.js';
+import { CoordinatorFailedError, pollInterval } from '../channel/endpoint.js';
 import { actionsKeyCache, joinChannel, type JoinedChannel } from '../channel/index.js';
 import {
   adaptersDirectory,

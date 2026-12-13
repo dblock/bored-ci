@@ -9,11 +9,10 @@ import { message } from '../src/client.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { makeCertificate } from '../src/channel/certificate.js';
-import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
+import { artifactName, CoordinatorFailedError } from '../src/channel/endpoint.js';
+import { parseEndpoint } from '../src/endpoint.js';
 import {
   adaptersDirectory,
-  parseAuth,
-  parseEncrypt,
   parseBatch,
   parseInteger,
   parseName,
@@ -196,34 +195,6 @@ describe('parseStandby', () => {
     expect(parseStandby('3', 3)).toBe(3);
     expect(() => parseStandby('4', 3)).toThrow('Input standby must be at most the number of workers, 3, not "4".');
     expect(() => parseStandby('one', 3)).toThrow('Input standby must be a whole number of at least 0, not "one".');
-  });
-});
-
-describe('parseEncrypt', () => {
-  it('is true unless it is false', () => {
-    for (const value of ['', ' ', 'true', ' TRUE ']) expect(parseEncrypt(value)).toBe(true);
-    for (const value of ['false', ' False ']) expect(parseEncrypt(value)).toBe(false);
-  });
-
-  it('rejects anything else', () => {
-    for (const value of ['yes', '0', 'tls']) {
-      expect(() => parseEncrypt(value)).toThrow(`Input encrypt must be true or false, not "${value}".`);
-    }
-  });
-});
-
-describe('parseAuth', () => {
-  it('accepts auto, oidc, key and none', () => {
-    expect(parseAuth(' auto ')).toBe('auto');
-    expect(parseAuth('oidc')).toBe('oidc');
-    expect(parseAuth('key')).toBe('key');
-    expect(parseAuth('none')).toBe('none');
-  });
-
-  it('rejects anything else, and the names that auth had before', () => {
-    for (const value of ['password', 'required', 'oidc:required', 'oidc:optional']) {
-      expect(() => parseAuth(value)).toThrow(`Input auth must be auto, oidc, key or none, not "${value}".`);
-    }
   });
 });
 

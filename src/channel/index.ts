@@ -1,12 +1,12 @@
 import type { ArtifactClient } from '@actions/artifact';
 import * as actionsCache from '@actions/cache';
 import type { Endpoint } from '../client.js';
-import { publishEndpoint, type Auth } from '../endpoint.js';
-import type { AuthInput } from '../inputs.js';
 import type { TunnelSpec } from '../tunnels/index.js';
 import { makeCertificate } from './certificate.js';
+import { publishChannelEndpoint, type Auth, type ChannelEndpoint } from './endpoint.js';
 import { openGate, openPassage, type Answer, type Gate, type Passage } from './gate.js';
 import { keyAnswer, keyVerifier, restoreKey, saveKey, type KeyCache } from './key.js';
+import type { AuthInput } from './inputs.js';
 import { audience, gated, requestToken, runClaims, verifier } from './oidc.js';
 
 // A private channel between the jobs of a run. The coordinator hosts it in front of a service on its own runner, such
@@ -27,13 +27,6 @@ export const actionsKeyCache: KeyCache = {
   restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
   save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
 };
-
-// What workers need to join a channel: where it is, how to prove that they belong to the run, and, when it is
-// encrypted, the only certificate, in PEM, that they trust it to present.
-export interface ChannelEndpoint extends Endpoint {
-  auth: Auth;
-  cert?: string;
-}
 
 export interface HostOptions {
   // The coordinator's id, which names the key in the cache and the artifact that publishes the endpoint.
@@ -68,8 +61,8 @@ export interface HostedChannel {
   // Connects as a worker would, to check that the service answers through the tunnel. Returns the local address that
   // the coordinator's own connections use.
   reach(): Promise<Endpoint>;
-  // Tells workers where the channel is, and which store is behind it.
-  publish(store: string): Promise<void>;
+  // Tells workers where the channel is, with any strings that the caller adds, such as which store is behind it.
+  publish(extra?: Record<string, string>): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -124,8 +117,8 @@ export function hostChannel(options: HostOptions): HostedChannel {
       await passage.check();
       return passage;
     },
-    async publish(store) {
-      await publishEndpoint(id, store, await opened, auth, certificate?.cert, options.artifacts);
+    async publish(extra = {}) {
+      await publishChannelEndpoint(id, await opened, auth, certificate?.cert, extra, options.artifacts);
     },
     async close() {
       await Promise.allSettled([opened]);

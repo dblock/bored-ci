@@ -3,12 +3,12 @@ import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { publishDone, publishFailure, publishResults } from '../endpoint.js';
+import { publishDone, publishResults } from '../endpoint.js';
+import { publishFailure } from '../channel/endpoint.js';
 import { actionsKeyCache, hostChannel } from '../channel/index.js';
+import { parseAuth, parseEncrypt } from '../channel/inputs.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
-  parseAuth,
-  parseEncrypt,
   parseBatch,
   parseCustomRunner,
   parseInteger,
@@ -220,7 +220,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', listed.length);
-    await channel.publish(store.kind.name);
+    await channel.publish({ store: store.kind.name });
     published = true;
     stopwatch.lap('publish');
 

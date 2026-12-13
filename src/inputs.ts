@@ -9,7 +9,6 @@ import {
 import { existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import type { Auth } from './endpoint.js';
 import { AUTO_BATCH_MAX, type Batching } from './queue.js';
 
 // What names a coordinator or a queue, and prefixes the keys of timings: characters that are valid in the keys of a
@@ -137,29 +136,6 @@ export function parseRole(list: string, run: string, serve: string): Role {
 export function adaptersDirectory(bundle: string): string {
   const beside = fileURLToPath(new URL('../adapters', bundle));
   return existsSync(beside) ? beside : fileURLToPath(new URL('../worker/adapters', bundle));
-}
-
-// How workers prove that they belong to the run before they reach the queue: one of the ways that the endpoint names,
-// or auto, which takes the strongest that the run has.
-export type AuthInput = Auth | 'auto';
-
-const AUTH_INPUTS: AuthInput[] = ['auto', 'oidc', 'key', 'none'];
-
-// Parses how workers prove that they belong to the run before they reach the queue.
-export function parseAuth(value: string): AuthInput {
-  const trimmed = value.trim();
-  if (!(AUTH_INPUTS as string[]).includes(trimmed)) {
-    throw new Error(`Input auth must be auto, oidc, key or none, not "${value}".`);
-  }
-  return trimmed as AuthInput;
-}
-
-// Parses whether the queue's traffic is encrypted. An empty input is true, which is the default.
-export function parseEncrypt(value: string): boolean {
-  const trimmed = value.trim().toLowerCase();
-  if (trimmed === '' || trimmed === 'true') return true;
-  if (trimmed === 'false') return false;
-  throw new Error(`Input encrypt must be true or false, not "${value}".`);
 }
 
 // Parses a key prefix, which also names artifacts, so it is limited to characters valid in both: the name input, or

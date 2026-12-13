@@ -1,22 +1,17 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient, type FindOptions } from '@actions/artifact';
+import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
+import { artifactOf, downloadFile, upload } from './artifacts.js';
+import {
+  discoverChannelEndpoint,
+  parseChannelEndpoint,
+  publishChannelEndpoint,
+  type Auth,
+  type ChannelEndpoint,
+} from './channel/endpoint.js';
 import type { Endpoint } from './client.js';
 import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
 import type { Timings } from './timings.js';
-import { message, sleep } from './client.js';
-
-const FILE = 'endpoint.json';
-
-// Names the artifacts of one kind, each unique to a run attempt, so that re-running all jobs starts afresh.
-function artifactOf(kind: string) {
-  return (name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string => `${name}-${kind}-${attempt}`;
-}
-
-// The artifact that carries the endpoint.
-export const artifactName = artifactOf('endpoint');
+import { message } from './client.js';
 
 // The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
 export const doneArtifactName = artifactOf('done');
@@ -36,77 +31,15 @@ export interface Results extends Summary {
   busy?: Record<string, number>;
 }
 
-// The coordinator failed before workers could connect, so waiting longer will not help.
-export class CoordinatorFailedError extends Error {}
-
-// How workers prove that they belong to the run through the coordinator's gate: with OIDC tokens, with the key that
-// the coordinator saves in the Actions cache, or not at all.
-export type Auth = 'oidc' | 'key' | 'none';
-
-const AUTHS: unknown[] = ['oidc', 'key', 'none'] satisfies Auth[];
-
-// Where workers find the queue: the kind of store, by name, its public address, how to get through to it, and, when the
-// gate speaks TLS, the only certificate, in PEM, that workers trust it to present.
-export interface Published extends Endpoint {
+// Where workers find the queue: the kind of store, by name, and how to reach the channel in front of it.
+export interface Published extends ChannelEndpoint {
   store: string;
-  auth: Auth;
-  cert?: string;
 }
-
-const CERTIFICATE = /^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n$/;
 
 export function parseEndpoint(text: string): Published {
-  const value = JSON.parse(text) as Partial<Published> & { error?: unknown };
-  if (typeof value.error === 'string') throw new CoordinatorFailedError(`The coordinator failed: ${value.error}`);
-  if (
-    typeof value.store !== 'string' ||
-    typeof value.host !== 'string' ||
-    typeof value.port !== 'number' ||
-    !AUTHS.includes(value.auth) ||
-    (value.cert !== undefined && (typeof value.cert !== 'string' || !CERTIFICATE.test(value.cert)))
-  ) {
-    throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
-  }
-  const published = { store: value.store, host: value.host, port: value.port, auth: value.auth as Auth };
-  return value.cert === undefined ? published : { ...published, cert: value.cert };
-}
-
-// Uploads an artifact with one JSON file, kept for a day unless given another retention, or null for the
-// repository's default.
-async function upload(
-  artifact: string,
-  content: object,
-  artifacts: ArtifactClient,
-  file = FILE,
-  retentionDays: number | null = 1,
-): Promise<void> {
-  await inTemporaryDirectory(async (dir) => {
-    await writeFile(join(dir, file), JSON.stringify(content));
-    await artifacts.uploadArtifact(artifact, [join(dir, file)], dir, retentionDays === null ? {} : { retentionDays });
-  });
-}
-
-async function inTemporaryDirectory<T>(action: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), 'bored-ci-'));
-  try {
-    return await action(dir);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-// Downloads the artifact with an id, as getArtifact finds it, in another run when given one, and returns the text of
-// the JSON file that it holds.
-export async function downloadFile(
-  client: ArtifactClient,
-  id: number,
-  file = FILE,
-  findBy?: FindOptions['findBy'],
-): Promise<string> {
-  return inTemporaryDirectory(async (dir) => {
-    await client.downloadArtifact(id, { path: dir, ...(findBy ? { findBy } : {}) });
-    return readFile(join(dir, file), 'utf8');
-  });
+  const { extra, ...channel } = parseChannelEndpoint(text);
+  if (typeof extra.store !== 'string') throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
+  return { ...channel, store: extra.store };
 }
 
 export async function publishEndpoint(
@@ -117,17 +50,18 @@ export async function publishEndpoint(
   cert: string | undefined,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  const published = { store, host: endpoint.host, port: endpoint.port, auth };
-  await upload(artifactName(name), cert === undefined ? published : { ...published, cert }, artifacts);
+  await publishChannelEndpoint(name, endpoint, auth, cert, { store }, artifacts);
 }
 
-// Tells waiting workers that the coordinator failed, so that they fail at once with its error.
-export async function publishFailure(
+// Waits for the coordinator to publish where the queue is.
+export function discoverEndpoint(
   name: string,
-  error: string,
-  artifacts: ArtifactClient = new DefaultArtifactClient(),
-): Promise<void> {
-  await upload(artifactName(name), { error }, artifacts);
+  timeoutMs: number,
+  intervalMs: number | ((waitedMs: number) => number),
+  log: (line: string) => void,
+  client: ArtifactClient = new DefaultArtifactClient(),
+): Promise<Published> {
+  return discoverChannelEndpoint(name, timeoutMs, intervalMs, log, parseEndpoint, client);
 }
 
 // Tells workers that start later that every task has a final result and the coordinator's queues are going away:
@@ -172,43 +106,6 @@ export async function finishedQueues(
     return Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE;
   } catch {
     return EVERY_QUEUE;
-  }
-}
-
-// How long a worker waits before it checks again for the coordinator's endpoint, given how long it has waited: every
-// second in the first minute, when a coordinator that starts with the workers publishes, then every 5 seconds.
-export function pollInterval(waitedMs: number): number {
-  return waitedMs < 60_000 ? 1_000 : 5_000;
-}
-
-// Waits for the coordinator to publish its endpoint, checking every interval, a number or one given by how long it has
-// waited, until the timeout.
-export async function discoverEndpoint(
-  name: string,
-  timeoutMs: number,
-  intervalMs: number | ((waitedMs: number) => number),
-  log: (line: string) => void,
-  client: ArtifactClient = new DefaultArtifactClient(),
-): Promise<Published> {
-  const artifact = artifactName(name);
-  const started = Date.now();
-  const deadline = started + timeoutMs;
-  log(`Waiting for the coordinator to publish ${artifact}.`);
-  for (;;) {
-    try {
-      const { artifact: found } = await client.getArtifact(artifact);
-      return parseEndpoint(await downloadFile(client, found.id));
-    } catch (error) {
-      if (error instanceof CoordinatorFailedError) throw error;
-      if (!(error instanceof ArtifactNotFoundError)) log(`Could not read ${artifact}: ${message(error)}`);
-    }
-    if (Date.now() >= deadline) {
-      throw new Error(
-        `The coordinator did not publish ${artifact} within ${Math.round(timeoutMs / 1000)} second(s); check that a coordinator with the same name runs in this workflow.`,
-      );
-    }
-    const interval = typeof intervalMs === 'number' ? intervalMs : intervalMs(Date.now() - started);
-    await sleep(interval);
   }
 }
 
