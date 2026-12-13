@@ -12,6 +12,7 @@
 - [#128](https://github.com/dblock/bored-ci/pull/128): Added `bored-ci work`, which makes a laptop an optional worker of a run in progress, with the pull requests of its user by default, a throwaway checkout of the run's commit, a confirmation and a minimal environment, and never a fork - [@dblock](https://github.com/dblock).
 - [#130](https://github.com/dblock/bored-ci/pull/130): Added --workers to bored-ci work, which contributes several optional workers from one machine - [@dblock](https://github.com/dblock).
 - [#131](https://github.com/dblock/bored-ci/pull/131): Made the demos run only on demand, so that they no longer hold the queue of every pull request - [@dblock](https://github.com/dblock).
+- [#133](https://github.com/dblock/bored-ci/pull/133): Added a Playwright demo, Chromium tests with uneven run times against a small app, which the `Demo Playwright` workflow runs on demand - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)

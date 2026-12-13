@@ -1,0 +1,78 @@
+name: Demo Playwright
+
+# Runs only on demand, from the Actions tab or with `gh workflow run demo-playwright.yml --ref <branch>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # One coordinator and three workers run the Playwright tests in demo/playwright in Chromium, through the public tunnel.
+  # The files take very different times: two of them load 25 reports, which the app takes two seconds to serve each.
+  # A queue gives each file to the next worker that is free, where a fixed split can give one worker both slow files.
+  coordinator:
+    name: Playwright Coordinator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demo/playwright/package-lock.json
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Install Playwright
+        run: npm ci
+        working-directory: demo/playwright
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          id: demo-playwright
+          name: Demo-Playwright
+          list: cd demo/playwright && npm run --silent list
+          batch: 1
+          retries: 1
+          timeout: 900
+
+  worker:
+    name: Playwright Worker ${{ matrix.worker }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demo/playwright/package-lock.json
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Install Playwright
+        run: npm ci && npx playwright install --with-deps chromium
+        working-directory: demo/playwright
+      - name: Work
+        uses: ./worker
+        with:
+          coordinator: demo-playwright
+          run: cd demo/playwright && npx playwright test
