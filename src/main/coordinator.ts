@@ -1,10 +1,18 @@
 import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
-import { actionsKeyCache, hostChannel, parseAuth, parseEncrypt, parseTunnel, publishFailure } from 'actions-tunnel';
+import {
+  actionsKeyCache,
+  hostChannel,
+  parseAllow,
+  parseAuth,
+  parseEncrypt,
+  parseTunnel,
+  publishFailure,
+} from 'actions-tunnel';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { publishDone, publishResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
+import { publishDone, publishResults, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseBatch,
@@ -70,9 +78,10 @@ function inputs() {
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
   const encrypt = parseEncrypt(core.getInput('encrypt'));
+  const allow = parseAllow(core.getInput('allow'));
   const prefix = parseTimings(core.getInput('timings'));
   const defaults: QueueOptions = { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) };
-  return { expected, timeoutSeconds, store, kind, server, auth, encrypt, prefix, defaults };
+  return { expected, timeoutSeconds, store, kind, server, auth, encrypt, allow, prefix, defaults };
 }
 
 // Adds a section for each queue to the job summary, saving the timings that it learned, and returns what each ran.
@@ -126,7 +135,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const input = core.getInput('list', { required: true });
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const { command: list, split } = await parseList(input, process.cwd(), custom);
-  const { expected, timeoutSeconds, store, kind, server, auth, encrypt, prefix, defaults } = inputs();
+  const { expected, timeoutSeconds, store, kind, server, auth, encrypt, allow, prefix, defaults } = inputs();
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
@@ -145,6 +154,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     id,
     auth,
     encrypt,
+    allow,
     tunnel: { kind, server },
     services: { [STORE_SERVICE]: port },
     scope: SCOPE,
@@ -218,7 +228,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', listed.length);
-    await channel.publish({ store: store.kind.name });
+    await channel.publish({ ...runFields(process.env), store: store.kind.name });
     published = true;
     stopwatch.lap('publish');
 

@@ -48,6 +48,8 @@ inputs:
   encrypt:
     description: Whether the queue's traffic is encrypted with TLS, with a certificate that the coordinator makes for the run, so that whoever runs the tunnel cannot read or change it. true, the default, encrypts whenever auth leaves a gate on. false leaves the traffic plain, which auth key does not allow. Workers follow what the coordinator publishes.
     default: 'true'
+  allow:
+    description: GitHub logins, separated by commas or new lines, whose ssh keys may also use the queue from outside the run, such as for bored-ci assist on a laptop. Each proves itself with a signature from an ssh-ed25519 key that GitHub lists for it, which takes TLS, so it needs encrypt true and an auth other than none. Empty by default, which lets in the jobs of the run alone.
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.
     default: pinggy

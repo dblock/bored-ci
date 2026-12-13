@@ -9,11 +9,12 @@ import { message } from '../src/client.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { HostFailedError } from 'actions-tunnel';
-import { parseEndpoint } from '../src/endpoint.js';
+import { parseEndpoint, runFields } from '../src/endpoint.js';
 import {
   adaptersDirectory,
   parseBatch,
   parseInteger,
+  parseLease,
   parseName,
   parseOptionalName,
   parseOptionalInteger,
@@ -49,6 +50,26 @@ describe('parseOptionalInteger', () => {
     expect(() => parseOptionalInteger('workers', '0', 1)).toThrow(
       'Input workers must be a whole number of at least 1, not "0".',
     );
+  });
+});
+
+describe('parseLease', () => {
+  it('reads the lease and the heartbeat in seconds, and gives the heartbeat in milliseconds', () => {
+    expect(parseLease('30', '10')).toEqual({ leaseSeconds: 30, heartbeatMs: 10_000 });
+    expect(parseLease(' 2 ', '1')).toEqual({ leaseSeconds: 2, heartbeatMs: 1_000 });
+  });
+
+  it('wants a heartbeat that is shorter than the lease', () => {
+    expect(() => parseLease('10', '10')).toThrow(
+      'Input heartbeat must be shorter than input lease, which is 10 seconds, not "10".',
+    );
+    expect(() => parseLease('10', '20')).toThrow('Input heartbeat must be shorter than input lease');
+  });
+
+  it('rejects numbers that are too small, and anything else', () => {
+    expect(() => parseLease('1', '1')).toThrow('Input lease must be a whole number of at least 2, not "1".');
+    expect(() => parseLease('30', '0')).toThrow('Input heartbeat must be a whole number of at least 1, not "0".');
+    expect(() => parseLease('soon', '10')).toThrow('Input lease must be a whole number of at least 2, not "soon".');
   });
 });
 
@@ -406,6 +427,30 @@ describe('endpoint', () => {
     expect(parseEndpoint(text)).toEqual({ ...endpoint('oidc'), cert });
   });
 
+  it('parses the commit, repository and ref that the coordinator publishes', () => {
+    const text = JSON.stringify({
+      ...endpoint('oidc'),
+      sha: 'abc123',
+      repository: 'dblock/bored-ci',
+      ref: 'refs/heads/x',
+    });
+    expect(parseEndpoint(text)).toEqual({
+      ...endpoint('oidc'),
+      sha: 'abc123',
+      repository: 'dblock/bored-ci',
+      ref: 'refs/heads/x',
+    });
+  });
+
+  it('names the commit, repository and ref of the run from the environment, when it has them', () => {
+    expect(runFields({ GITHUB_SHA: 'abc', GITHUB_REPOSITORY: 'o/r', GITHUB_REF: 'refs/heads/x', OTHER: 'y' })).toEqual({
+      sha: 'abc',
+      repository: 'o/r',
+      ref: 'refs/heads/x',
+    });
+    expect(runFields({ GITHUB_SHA: '', GITHUB_REF: undefined })).toEqual({});
+  });
+
   it('fails with the error that the host published', () => {
     const parse = () => parseEndpoint('{"error":"bore exited with 1."}');
     expect(parse).toThrow(HostFailedError);
@@ -458,6 +503,15 @@ describe('renderSummary', () => {
       '## bored-ci: linux\n\nRan 0 task(s) on 0 worker(s): 0 failed, 0 flaky.\n\nSettings: batch 4, retries 0.\n',
     );
     expect(renderSummary(summary, 0, undefined, 'linux')).not.toContain('Settings');
+  });
+
+  it('marks an optional worker', () => {
+    const workers = [
+      { id: '1', job: 'local', runner: 'laptop', status: 'passed', started: 0, tasks: ['a'], optional: true },
+    ];
+    const summary = { workers, results: { a: 'passed' } } as unknown as Parameters<typeof renderSummary>[0];
+    expect(renderSummary(summary, 1)).toContain('| 1 | local | laptop | 1 | 0 |  | ✅ passed (optional) |');
+    expect(renderText(summary, 1)).toContain('laptop (local): 1 task(s), 0 failed, passed (optional).');
   });
 
   it('shows a worker status that it does not know as it is', () => {

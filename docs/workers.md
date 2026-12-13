@@ -30,6 +30,20 @@ Three inputs change who counts:
 - The coordinator's `workers` makes it wait for that many workers to start, and fail as soon as they are all done or lost with tasks left, rather than wait for another until `timeout`. See [Lost Workers](failures.md#lost-workers) and [Late Workers](failures.md#late-workers).
 - The coordinator's `standby` keeps that many idle workers until the others are done, to run the tasks of a worker that is lost. See [Lost Workers](failures.md#lost-workers).
 
+## Optional Workers
+
+An optional worker helps a run without being part of it. A laptop that takes batches while the run lasts is one. It registers with the optional flag, which changes what the coordinator counts:
+
+- It counts toward neither the workers that the coordinator waits for nor the number in `workers`. The coordinator stops once the workers that the run depends on are done, and tells optional workers that it is done through the same marker that late workers read.
+- Losing it never fails the run. Its tasks go back to the queue when its lease ends, like those of any lost worker, and the summary shows it as lost.
+- It never stands by. When the queue is empty, it stops and leaves tasks that come back to the others, and it takes no place among the `standby` workers.
+- It shows as `optional` in the summary and in `bored-ci status`.
+- It shrinks batches slightly while it runs, since `auto` and `time` batches count the processes that run, and it does not reduce the workers that they expect when it finishes.
+- When it is the only worker that has registered, the coordinator does not stop, so a laptop that drains the queue before the first job starts cannot end the run. The jobs still start, find nothing to run and pass.
+- Tasks that finally fail on it fail the coordinator, since no job reports them: the job of a worker that the run depends on fails for its own tasks alone. The coordinator names the tasks.
+
+Keep `standby` set when an optional worker may take tasks that it cannot finish. With `standby: 1` and `workers: 3`, a laptop that takes a batch and goes to sleep leaves the batch in flight until its lease ends. A worker that the run depends on stands by when it finds the queue empty, and runs the batch when it comes back, so the run still completes. Without `standby`, every job may already have exited by then, and the coordinator fails with the number of tasks that did not run. Shorten the worker's `lease` to get the tasks back sooner.
+
 [`bored-ci list`](cli.md#list) estimates the batches that a number of workers would take, and [`bored-ci run`](cli.md#run) runs them on local workers, before a workflow does.
 
 ## Processes

@@ -8,6 +8,7 @@
 - [#125](https://github.com/dblock/bored-ci/pull/125): Tested the coordinator, worker and root action entry points and the command entry point in the test process, which raised statement coverage from 86% to 98% - [@dblock](https://github.com/dblock).
 - [#132](https://github.com/dblock/bored-ci/pull/132): Added the Playwright runner, which detects a Playwright project, lists its test files and tests, and runs batches of them, with `list: playwright:files` and `run: playwright` - [@dblock](https://github.com/dblock).
 - [#126](https://github.com/dblock/bored-ci/pull/126): Moved the channel and the tunnels to actions-tunnel, which bored-ci installs from npm - [@dblock](https://github.com/dblock).
+- [#127](https://github.com/dblock/bored-ci/pull/127): Added the `lease` and `heartbeat` inputs of the worker, the `allow` input of the coordinator, optional workers, which the run does not depend on, and the commit, repository and ref of the run in the endpoint artifact, so that a machine outside the run can help it - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)

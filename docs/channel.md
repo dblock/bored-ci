@@ -8,7 +8,7 @@ The channel lives in the actions-tunnel library, which bored-ci installs from np
 
 - The coordinator hosts the channel with `hostChannel`, in front of one service named `store`, the Valkey container that holds the queue. Workers join it with `joinChannel` and reach `store` through a local address.
 - The scope is `bored-ci`. It names what the channel puts on the wire and in the run's cache: the first word of the gate's greeting, the audience of OIDC tokens, the key's cache entry, and the name in the certificate.
-- The endpoint artifact is named `<id>-endpoint-<run attempt>`. It holds the tunnel's address, how to get through (`oidc`, `key` or `none`), the certificate when the gate speaks TLS, the names of the services, and the kind of store, which bored-ci adds so that workers connect to it without an input of their own.
+- The endpoint artifact is named `<id>-endpoint-<run attempt>`. It holds the tunnel's address, how to get through (`oidc`, `key` or `none`), the certificate when the gate speaks TLS, the names of the services, the logins that `allow` lists, and what bored-ci adds: the kind of store, so that workers connect to it without an input of their own, and the `sha`, `repository` and `ref` of the run, from `GITHUB_SHA`, `GITHUB_REPOSITORY` and `GITHUB_REF`, for workers outside the run that need the commit that the run tests.
 - The `tunnel`, `auth` and `encrypt` inputs are the library's: see [Tunnels](tunnels/pinggy.md) and [Security](security.md).
 
 ## Compatibility

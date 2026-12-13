@@ -130,6 +130,43 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(actions.artifacts.artifacts.has('bored-ci-done-1')).toBe(false);
   });
 
+  it('publishes the commit, repository and ref of its run for workers outside it', async () => {
+    vi.stubEnv('GITHUB_SHA', '0123456789abcdef0123456789abcdef01234567');
+    vi.stubEnv('GITHUB_REPOSITORY', 'dblock/bored-ci');
+    vi.stubEnv('GITHUB_REF', 'refs/heads/dblock/helper');
+    const coordinating = await coordinator({}, []);
+    await coordinating.finished;
+
+    expect(published('bored-ci-endpoint-1')).toMatchObject({
+      store: 'valkey',
+      sha: '0123456789abcdef0123456789abcdef01234567',
+      repository: 'dblock/bored-ci',
+      ref: 'refs/heads/dblock/helper',
+    });
+  });
+
+  it('publishes the logins that may use the queue from outside the run', async () => {
+    const coordinating = await coordinator({ auth: 'key', allow: 'DBlock, octocat' }, []);
+    await coordinating.finished;
+
+    expect(coordinating.failures).toEqual([]);
+    expect(published('bored-ci-endpoint-1')).toMatchObject({ allow: ['dblock', 'octocat'] });
+  });
+
+  it('runs nothing for allowed logins when the queue is open, since a signature needs TLS', async () => {
+    const coordinating = await coordinator({ auth: 'none', allow: 'dblock' }, []);
+    await coordinating.finished;
+
+    expect(coordinating.failures).toEqual([expect.stringContaining('The allowed logins prove themselves')]);
+  });
+
+  it('fails for a login that is not one', async () => {
+    const coordinating = await coordinator({ allow: 'not a login' }, []);
+    await coordinating.finished;
+
+    expect(coordinating.failures).toEqual([expect.stringContaining('Input allow must list GitHub logins')]);
+  });
+
   it('warns that a free tunnel closes before the timeout', async () => {
     const coordinating = await coordinator({ tunnel: 'pinggy', timeout: '3600' }, []);
     await coordinating.finished;

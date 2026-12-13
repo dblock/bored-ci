@@ -24,6 +24,25 @@ export function parseInteger(name: string, value: string, min: number): number {
   return Number(trimmed);
 }
 
+// The lease of a worker, in seconds, and how often it sends a heartbeat, in milliseconds: the coordinator puts the tasks
+// of a worker that sent none within its lease back on the queue, so a heartbeat must come well before the lease ends.
+export interface Lease {
+  leaseSeconds: number;
+  heartbeatMs: number;
+}
+
+// Parses the lease and heartbeat inputs, in seconds. The heartbeat must be shorter than the lease.
+export function parseLease(lease: string, heartbeat: string): Lease {
+  const leaseSeconds = parseInteger('lease', lease, 2);
+  const heartbeatSeconds = parseInteger('heartbeat', heartbeat, 1);
+  if (heartbeatSeconds >= leaseSeconds) {
+    throw new Error(
+      `Input heartbeat must be shorter than input lease, which is ${leaseSeconds} seconds, not "${heartbeat}".`,
+    );
+  }
+  return { leaseSeconds, heartbeatMs: heartbeatSeconds * 1000 };
+}
+
 // Parses the standby input, how many workers stand by when the queue is empty, which is at most the number of workers
 // when that is known.
 export function parseStandby(value: string, workers: number | undefined): number {

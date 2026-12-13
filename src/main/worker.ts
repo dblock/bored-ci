@@ -6,6 +6,7 @@ import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults, SCOPE, 
 import {
   adaptersDirectory,
   parseInteger,
+  parseLease,
   parseName,
   parseCustomRunner,
   parseOptionalInteger,
@@ -13,6 +14,7 @@ import {
   parseProcesses,
   parseReproduction,
   parseRunner,
+  type Lease,
 } from '../inputs.js';
 import { queueKey, type QueueSettings } from '../queue.js';
 import type { Reproduction } from '../reproduce.js';
@@ -30,6 +32,7 @@ async function main(): Promise<void> {
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const runner = parseRunner(core.getInput('run'), core.getInput('serve'), custom);
   const reproduction = parseReproduction(core.getInput('run'), core.getInput('serve'), custom);
+  const lease = parseLease(core.getInput('lease'), core.getInput('heartbeat'));
   const waitSeconds = parseInteger('wait', core.getInput('wait'), 1);
   const replaySeconds = parseInteger('replay', core.getInput('replay'), 0);
   const count = parseProcesses(core.getInput('processes'));
@@ -61,6 +64,7 @@ async function main(): Promise<void> {
       settings,
       waitSeconds,
       replaySeconds,
+      lease,
       run: runner.command,
       reproduction,
       processes,
@@ -93,6 +97,7 @@ interface Job {
   settings: QueueSettings;
   waitSeconds: number;
   replaySeconds: number;
+  lease: Lease;
   run: string;
   reproduction: Reproduction;
   processes: Process[];
@@ -101,7 +106,7 @@ interface Job {
 }
 
 async function runQueue(job: Job): Promise<void> {
-  const { id, group, settings, waitSeconds, replaySeconds, run, reproduction, processes, servers, ready } = job;
+  const { id, group, settings, waitSeconds, replaySeconds, lease, run, reproduction, processes, servers, ready } = job;
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
   const runBatch = async (tasks: string[], process = 1): Promise<Ran> => {
     const { env, say, output } = processes[process - 1]!;
@@ -178,8 +183,8 @@ async function runQueue(job: Job): Promise<void> {
         ran += tasks.length;
         return runBatch(tasks, process);
       },
-      heartbeatSeconds: 30,
-      heartbeatIntervalMs: 10_000,
+      heartbeatSeconds: lease.leaseSeconds,
+      heartbeatIntervalMs: lease.heartbeatMs,
       pollMs: 2_000,
       log: core.info,
     });
