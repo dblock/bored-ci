@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (Next)
+
+- Your contribution here.
+
 ## 0.6.0 (2026/12/13)
 
 - [#91](https://github.com/dblock/bored-ci/pull/91): Fixed runs that failed with tasks that never ran after a worker lost its connection while taking a batch - [@dblock](https://github.com/dblock).
