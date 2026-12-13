@@ -1,4 +1,3 @@
-import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
 import { message, sleep, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
@@ -10,8 +9,7 @@ import {
   pollInterval,
   previousResults,
 } from '../endpoint.js';
-import { openPassage, type Passage } from '../channel/gate.js';
-import { keyAnswer, restoreKey, type KeyCache } from '../channel/key.js';
+import { actionsKeyCache, joinChannel, type JoinedChannel } from '../channel/index.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -23,7 +21,6 @@ import {
   parseReproduction,
   parseRunner,
 } from '../inputs.js';
-import { audience, requestToken } from '../channel/oidc.js';
 import { queueKey, type QueueSettings } from '../queue.js';
 import type { Reproduction } from '../reproduce.js';
 import { processEnv, tagged } from '../processes.js';
@@ -31,19 +28,6 @@ import { disagreement, parseSettings } from '../settings.js';
 import { Server, type Ran } from '../serve.js';
 import { findStore, type StoreKind } from '../stores/index.js';
 import { replay, work } from '../worker.js';
-
-// Entries with a key restore on every system, since workers run on other systems than the coordinator.
-const keyCache: KeyCache = {
-  restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
-  save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
-};
-
-// The key that the coordinator saved for the run, which no log shows.
-async function theKey(id: string): Promise<string> {
-  const key = await restoreKey(id, keyCache);
-  core.setSecret(key);
-  return key;
-}
 
 async function main(): Promise<void> {
   // The coordinator's id is the coordinator input, or else the name input, as it is the coordinator's.
@@ -166,25 +150,14 @@ async function runQueue(job: Job): Promise<void> {
   if (await done()) return nothingLeft();
   const store = findStore(endpoint.store);
   core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
-  let passage: Passage | undefined;
+  let channel: JoinedChannel | undefined;
   let queue;
   try {
-    if (endpoint.auth !== 'none') {
-      const answer =
-        endpoint.auth === 'oidc'
-          ? (challenge: string) => requestToken(audience(challenge))
-          : keyAnswer(await theKey(id));
-      passage = await openPassage(endpoint, answer, {
-        log: core.info,
-        ...(endpoint.cert === undefined ? {} : { trust: endpoint.cert }),
-      });
-      // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
-      await passage.check();
-    }
-    if (group !== undefined) await join(store, passage ?? endpoint, id, group, settings);
-    queue = await store.connect(passage ?? endpoint, queueKey(id, group, '/'), 60_000);
+    channel = await joinChannel(endpoint, { id, keyCache: actionsKeyCache, log: core.info, hide: core.setSecret });
+    if (group !== undefined) await join(store, channel.endpoint, id, group, settings);
+    queue = await store.connect(channel.endpoint, queueKey(id, group, '/'), 60_000);
   } catch (error) {
-    passage?.close();
+    channel?.close();
     // The coordinator may have finished while this worker was connecting.
     if (await done()) return nothingLeft();
     throw error;
@@ -216,7 +189,7 @@ async function runQueue(job: Job): Promise<void> {
     throw error;
   } finally {
     queue.close();
-    passage?.close();
+    channel.close();
   }
 }
 
