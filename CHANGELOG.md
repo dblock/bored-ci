@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 (Next)
+
+- Your contribution here.
+
 ## 0.7.0 (2026/12/13)
 
 - [#111](https://github.com/dblock/bored-ci/pull/111): Encrypted the queue's traffic. The coordinator makes a certificate for each run and publishes it with the address. The gate speaks TLS 1.3 with it, and workers trust that certificate alone, so whoever runs the tunnel can no longer read or change the traffic - [@dblock](https://github.com/dblock).
