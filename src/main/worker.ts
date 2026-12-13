@@ -174,7 +174,10 @@ async function runQueue(job: Job): Promise<void> {
         endpoint.auth === 'oidc'
           ? (challenge: string) => requestToken(audience(challenge))
           : keyAnswer(await theKey(id));
-      passage = await openPassage(endpoint, answer, { log: core.info });
+      passage = await openPassage(endpoint, answer, {
+        log: core.info,
+        ...(endpoint.cert === undefined ? {} : { trust: endpoint.cert }),
+      });
       // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
       await passage.check();
     }

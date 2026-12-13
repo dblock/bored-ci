@@ -4,6 +4,7 @@ import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
+import { makeCertificate } from '../certificate.js';
 import { openGate, openPassage, type Answer, type Gate, type Passage } from '../gate.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
@@ -177,13 +178,17 @@ async function main(id: string, label: string | undefined): Promise<void> {
     )
     .then(() => stopwatch.time('store', startContainer(store.image, store.kind.port, port)))
     .then((started) => (container = started));
+  // The gate speaks TLS with a certificate made for this run, which workers trust and no other, so that the tunnel
+  // carries bytes that it cannot read or change. Without a gate, there is nothing to speak it.
+  const certificate = how === 'none' ? undefined : makeCertificate();
   const opening = (async () => {
-    if (how === 'oidc') {
+    if (certificate && how === 'oidc') {
       gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), {
         log: core.info,
+        certificate,
       });
-    } else if (key) {
-      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), { log: core.info });
+    } else if (certificate && key) {
+      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), { log: core.info, certificate });
     }
     return (tunnel = await stopwatch.time('tunnel', kind.open(gate?.port ?? port, server, 60_000)));
   })();
@@ -237,8 +242,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (expected !== undefined) await joining.limit(expected);
     const opened = await opening;
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    if (answer) {
-      passage = await openPassage(opened, answer, { log: core.info });
+    if (answer && certificate) {
+      passage = await openPassage(opened, answer, { log: core.info, trust: certificate.cert });
       await passage.check();
     }
     queues.push(await store.kind.connect(passage ?? opened, id, 60_000));
@@ -247,7 +252,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', listed.length);
-    await publishEndpoint(id, store.kind.name, opened, how);
+    await publishEndpoint(id, store.kind.name, opened, how, certificate?.cert);
     published = true;
     stopwatch.lap('publish');
 

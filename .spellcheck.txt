@@ -12,6 +12,7 @@ pytest
 rustdoc
 rubygems
 tinybench
+TLS
 Valkey
 Vite
 Vitest
