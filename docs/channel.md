@@ -28,3 +28,9 @@ The TypeScript interface of `src/channel` is not published, so it has no promise
 The channel lives as long as the process that hosts it. For bored-ci that is the coordinator, which runs for the whole job. In a test on GitHub's Linux, macOS and Windows runners, a server that one step started, detached with its output ignored, stayed up through the later steps, a delay of 20 seconds, and the post step of the same action. The runner stops what is left at the end of the job.
 
 A channel has one service, and workers reach it only through the coordinator's tunnel, so workers cannot reach each other. Pinggy's free tunnels close after 60 minutes, and the channel ends with them.
+
+## Hosting Beyond a Step
+
+An action step ends with its process, so a channel that must outlive the step runs in a process of its own. `src/channel/host.ts` and `src/channel/join.ts` hold both sides, each in three functions that an action wraps: `startHost` and `startJoin` in the main step, `serveHost` and `serveJoin` in the detached process, and `finishHost` and `finishJoin` in the post step. The step and the process talk through a state file, a log and a stop file in the runner's temporary directory, which `src/channel/detached.ts` manages.
+
+The host fails at once, and tells waiting workers why, when nothing listens on the service's port. A worker that is done uploads an artifact under `<name>-left-<attempt>-`, and the host waits for as many as it expects, up to a timeout, before it closes the channel. No action in this repository wraps them yet.
