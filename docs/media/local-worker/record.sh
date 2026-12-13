@@ -9,6 +9,7 @@ cd "$(dirname "$0")/../../.."
 root="$PWD"
 clone=/Users/Shared/bored-ci-demo-repo
 branch=dblock/local-worker-demo-edit
+base="${BASE_BRANCH:-main}"
 cleanup() {
   pkill -f 'index.mjs work' || true
   gh pr close "$branch" -R dblock/bored-ci --delete-branch >/dev/null 2>&1 || true
@@ -20,6 +21,9 @@ cleanup() {
 }
 trap cleanup EXIT
 rm -rf "$clone" /Users/Shared/bored-ci-demo
-git clone -q --depth 1 --no-single-branch --branch dblock/local-worker-demo "$(git remote get-url origin)" "$clone"
+git clone -q --depth 1 --no-single-branch --branch "$base" "$(git remote get-url origin)" "$clone"
 cd docs/media/local-worker
-BORED_CI_ROOT="$root" vhs local-worker.tape
+# The tape opens its pull request against main; BASE_BRANCH changes that.
+sed "s|--base main|--base $base|" local-worker.tape > recording.tmp.tape
+BORED_CI_ROOT="$root" vhs recording.tmp.tape
+rm -f recording.tmp.tape

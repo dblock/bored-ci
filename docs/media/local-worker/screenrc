@@ -5,9 +5,9 @@ hardstatus off
 caption always "%t"
 caption string "%{= kw} %t "
 chdir /Users/Shared
-screen -t "Terminal A: the laptop" 0 bash --norc
+screen -t "Terminal A: the laptop" 0 bash --norc +o monitor
 chdir /Users/Shared/bored-ci-demo-repo
-screen -t "Terminal B: git and GitHub" 1 bash --norc
+screen -t "Terminal B: git and GitHub" 1 bash --norc +o monitor
 split
 resize 24
 select 0

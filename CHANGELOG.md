@@ -18,6 +18,7 @@
 - [#140](https://github.com/dblock/bored-ci/pull/140): Updated actions-tunnel to 0.2.0, so that `bored-ci work` signs with an `ssh-rsa` key too, takes the key of `--key` by name or fingerprint from ssh-agent, and finds the agent that the ssh configuration names with `IdentityAgent` - [@dblock](https://github.com/dblock).
 - [#145](https://github.com/dblock/bored-ci/pull/145): Printed the version of bored-ci first in the console output of a command, except when it prints data for another program, and in its help - [@dblock](https://github.com/dblock).
 - [#146](https://github.com/dblock/bored-ci/pull/146): Made `bored-ci work` run without asking, and say more with fewer lines: it says what it waits for once, says when it has connected, and no longer prints the run it has helped or `--yes`, which is gone - [@dblock](https://github.com/dblock).
+- [#150](https://github.com/dblock/bored-ci/pull/150): Re-recorded the local worker demo for the new output of bored-ci work - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)

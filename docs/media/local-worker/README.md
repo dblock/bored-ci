@@ -6,7 +6,7 @@
 
 You need `vhs` with `ttyd` and `ffmpeg`, `screen`, a built CLI (`npm run build`), the `gh` CLI signed in, git that can push to `dblock/bored-ci`, and an `ssh-ed25519` key of your GitHub login in `ssh-agent`. The `Demo Local Worker` workflow allows `dblock`, so change `allow` for another login.
 
-Run `docs/media/local-worker/record.sh`. It clones the branch of the demo, and `local-worker.tape` types in two terminals that `screen` shows one above the other: the laptop's `bored-ci work dblock/bored-ci` in the first, and in the second a commit of a comment in a test, a push to `dblock/local-worker-demo-edit` and a pull request, which starts the workflow. When the run is done, the tape prints its report with `bored-ci status`. The script then closes the pull request, deletes its branch, cancels the runs of that branch that are still going and removes its clones.
+Run `docs/media/local-worker/record.sh`. It clones `main`, or the branch in `BASE_BRANCH`, which is also the base of the pull request that the tape opens, and `local-worker.tape` types in two terminals that `screen` shows one above the other: the laptop's `bored-ci work dblock/bored-ci` in the first, and in the second a commit of a comment in a test, a push to `dblock/local-worker-demo-edit` and a pull request, which starts the workflow. When the run is done, the tape prints its report with `bored-ci status`. The script then closes the pull request, deletes its branch, cancels the runs of that branch that are still going and removes its clones.
 
 The pull request also starts the other workflows of the repository, so each recording costs a round of CI. Nothing is merged.
 
