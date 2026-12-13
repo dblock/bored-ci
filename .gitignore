@@ -8,3 +8,6 @@ demo/vendor/
 demo/.bundle/
 __pycache__/
 .pytest_cache/
+test-results/
+blob-report/
+playwright-report/

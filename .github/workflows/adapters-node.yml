@@ -22,8 +22,10 @@ jobs:
         entry:
           - { name: Jest, test: jest, os: ubuntu-latest }
           - { name: Vitest, test: vitest, os: ubuntu-latest }
+          - { name: Playwright, test: playwright, os: ubuntu-latest }
           - { name: Jest and Serve on Windows, test: jest, os: windows-latest, serve: true }
           - { name: Vitest on Windows, test: vitest, os: windows-latest }
+          - { name: Playwright on Windows, test: playwright, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

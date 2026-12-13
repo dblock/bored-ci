@@ -39,6 +39,10 @@ const PROJECTS: Record<string, Record<string, string>[]> = {
   rspec: [{ Gemfile: '', 'spec/': '' }],
   minitest: [{ Gemfile: '', 'test/': '' }],
   vitest: [{ 'vitest.config.ts': '' }, { 'package.json': '{ "devDependencies": { "vitest": "4.0.0" } }' }],
+  playwright: [
+    { 'playwright.config.ts': '' },
+    { 'package.json': '{ "devDependencies": { "@playwright/test": "1.66.0" } }' },
+  ],
   jest: [{ 'jest.config.ts': '' }, { 'package.json': '{ "devDependencies": { "jest": "30.0.0" } }' }],
   pytest: [
     { 'pytest.ini': '' },
@@ -152,7 +156,7 @@ describe('runners', () => {
 
   it('fail to name a list command without one runner, or for a runner that cannot list single tests', async () => {
     await expect(listCommand('files', await project({ 'README.md': '' }))).rejects.toThrow(
-      'Could not detect a test runner for list: files; name one of cargo, go, jest, minitest, pytest, rspec and vitest, as in list: rspec:files.',
+      'Could not detect a test runner for list: files; name one of cargo, go, jest, minitest, playwright, pytest, rspec and vitest, as in list: rspec:files.',
     );
     await expect(listCommand('tests', await project({ 'go.mod': '', 'pytest.ini': '' }))).rejects.toThrow(
       'Detected Go and pytest for list: tests; name one, as in list: go:tests.',
@@ -174,7 +178,7 @@ describe('runners', () => {
 
   it('fail on an unknown runner', () => {
     expect(() => findRunner('mocha')).toThrow(
-      'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, pytest, rspec and vitest.',
+      'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, playwright, pytest, rspec and vitest.',
     );
   });
 
@@ -333,7 +337,7 @@ setup:
   it('are named like the ones that come with bored-ci, and are the runner of list strategies', async () => {
     const cwd = await withFiles({ 'ci/mocha.yml': MOCHA, Gemfile: '', 'spec/a_spec.rb': '' });
     const mocha = customRunner('ci/mocha.yml', cwd);
-    expect(runnerIds(mocha)).toBe('cargo, go, jest, minitest, mocha, pytest, rspec and vitest');
+    expect(runnerIds(mocha)).toBe('cargo, go, jest, minitest, mocha, playwright, pytest, rspec and vitest');
     expect(await mocha.detect(cwd)).toBeUndefined();
     expect(await listCommand('files', cwd, mocha)).toBe("find test -name '*.test.js' | sort");
     expect(await listCommand('suites', cwd, mocha)).toBe('ls -d test/*/');
@@ -440,7 +444,7 @@ describe('init', () => {
     const { code, err } = await capture(['init'], cwd);
     expect(code).toBe(1);
     expect(err).toBe(
-      `Could not detect a test runner; pass --runner with one of cargo, go, jest, minitest, pytest, rspec and vitest, or with the file of a custom runner.\n\n${init.usage}`,
+      `Could not detect a test runner; pass --runner with one of cargo, go, jest, minitest, playwright, pytest, rspec and vitest, or with the file of a custom runner.\n\n${init.usage}`,
     );
   });
 
@@ -452,6 +456,17 @@ describe('init', () => {
     expect((await capture(['init', '--runner', 'go', '--output', '-'], cwd)).out).toContain(
       '          list: go:files\n',
     );
+  });
+
+  it('asks for a runner in a project that configures Playwright and Vitest, and names Playwright in its workflow', async () => {
+    const cwd = await project({ 'playwright.config.ts': '', 'vitest.config.ts': '' });
+    const { code, err } = await capture(['init'], cwd);
+    expect(code).toBe(1);
+    expect(err).toBe(`Detected Playwright and Vitest; pass --runner with one of them.\n\n${init.usage}`);
+    const { out } = await capture(['init', '--runner', 'playwright', '--output', '-'], cwd);
+    expect(out).toContain('          list: playwright:files\n');
+    expect(out).toContain('          run: playwright\n');
+    expect(out).toContain('      - run: npx playwright install --with-deps\n');
   });
 
   it('names the runner in the list input only when the coordinator could not detect it', async () => {
@@ -517,7 +532,7 @@ describe('init', () => {
       ],
       [
         ['--runner', 'mocha'],
-        'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, pytest, rspec and vitest.',
+        'bored-ci has no runner named "mocha"; the runners are cargo, go, jest, minitest, playwright, pytest, rspec and vitest.',
       ],
     ]) {
       const { code, out, err } = await capture(['init', ...args!], cwd);

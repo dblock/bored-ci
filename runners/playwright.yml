@@ -1,0 +1,33 @@
+name: Playwright
+detect:
+  - matches: ^playwright\.config\.(js|ts|mjs|cjs|mts|cts)$
+  - file: package.json
+    mentions: '"@playwright/test"\s*:'
+list:
+  files: >-
+    npx playwright test --list --reporter=json | node -e '
+    let json = ""; process.stdin.on("data", (chunk) => (json += chunk)).on("end", () => {
+    const { join, relative, sep } = require("node:path");
+    const { config, suites } = JSON.parse(json); const files = new Set();
+    const walk = (suite) => { for (const { file } of suite.specs ?? []) files.add(relative(process.cwd(), join(config.rootDir, file)).split(sep).join("/")); (suite.suites ?? []).forEach(walk); };
+    suites.forEach(walk); for (const file of [...files].sort()) console.log(file); });'
+split: >-
+  npx playwright test --list --reporter=json "$@" | node -e '
+  let json = ""; process.stdin.on("data", (chunk) => (json += chunk)).on("end", () => {
+  const { join, relative, sep } = require("node:path");
+  const { config, suites } = JSON.parse(json); const tasks = new Set();
+  const walk = (suite) => { for (const { file, line } of suite.specs ?? []) tasks.add(relative(process.cwd(), join(config.rootDir, file)).split(sep).join("/") + ":" + line); (suite.suites ?? []).forEach(walk); };
+  suites.forEach(walk); for (const task of tasks) console.log(task); });'
+run: npx playwright test
+setup:
+  coordinator:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci
+  worker:
+    - uses: actions/setup-node@v7
+      with:
+        cache: npm
+    - run: npm ci
+    - run: npx playwright install --with-deps

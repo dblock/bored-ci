@@ -6,6 +6,7 @@
 - [#114](https://github.com/dblock/bored-ci/pull/114): Added the `encrypt` input, which is `true` by default and turns the TLS of the queue's traffic off when it is `false` - [@dblock](https://github.com/dblock).
 - [#121](https://github.com/dblock/bored-ci/pull/121): Made `auth: key` use a client certificate through mutual TLS, so that a client without it is refused before it can send a line. It takes `encrypt` to be `true` - [@dblock](https://github.com/dblock).
 - [#125](https://github.com/dblock/bored-ci/pull/125): Tested the coordinator, worker and root action entry points and the command entry point in the test process, which raised statement coverage from 86% to 98% - [@dblock](https://github.com/dblock).
+- [#132](https://github.com/dblock/bored-ci/pull/132): Added the Playwright runner, which detects a Playwright project, lists its test files and tests, and runs batches of them, with `list: playwright:files` and `run: playwright` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
