@@ -47,6 +47,8 @@ export interface WorkerInfo {
   // the workers that the coordinator waits for nor the number that it was told to expect, its loss never fails the run,
   // and it never stands by for tasks that come back.
   optional?: boolean;
+  // The operating system that the worker says it runs on, for the summary; the queue does not route by it.
+  os?: string;
 }
 
 export interface Worker extends WorkerInfo {

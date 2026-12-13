@@ -69,6 +69,11 @@ function outline(summary: Summary, total: number) {
   };
 }
 
+// The job of a worker, with the operating system that it says it runs on, such as work (macOS).
+function jobOf(worker: { job: string; os?: string }): string {
+  return worker.os === undefined ? worker.job : `${worker.job} (${worker.os})`;
+}
+
 // Renders the coordinator's job summary as Markdown, with the timings that it learned, if any, under the name of the
 // queue when the coordinator holds several, and with the settings of the queue, if given.
 export function renderSummary(
@@ -91,7 +96,7 @@ export function renderSummary(
     for (const { worker, failed, time = '' } of workers) {
       const processes = several ? ` ${worker.processes ?? 1} |` : '';
       lines.push(
-        `| ${worker.id} | ${worker.job} | ${worker.runner} |${processes} ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status}${worker.optional ? ' (optional)' : ''} |`,
+        `| ${worker.id} | ${jobOf(worker)} | ${worker.runner} |${processes} ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status}${worker.optional ? ' (optional)' : ''} |`,
       );
     }
     lines.push('');
@@ -119,7 +124,7 @@ export function renderText(summary: Summary, total: number, timings?: Timings): 
   for (const { worker, failed, time } of workers) {
     const processes = worker.processes === undefined ? '' : ` in ${worker.processes} processes`;
     lines.push(
-      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s)${processes}, ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}${worker.optional ? ' (optional)' : ''}.`,
+      `  ${worker.runner} (${jobOf(worker)}): ${worker.tasks.length} task(s)${processes}, ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}${worker.optional ? ' (optional)' : ''}.`,
     );
   }
   for (const [title, list] of lists) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));

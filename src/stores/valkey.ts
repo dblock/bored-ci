@@ -474,6 +474,7 @@ export class ValkeyQueue implements Queue {
     const multi = this.client.multi();
     if (info.jobs !== undefined) multi.hset(this.key('options'), 'jobs', info.jobs);
     if (processes > 1) multi.hset(this.key('worker', id), 'processes', processes);
+    if (info.os !== undefined) multi.hset(this.key('worker', id), 'os', info.os);
     if (info.optional) multi.hset(this.key('worker', id), 'optional', 1).sadd(this.key('optional'), id);
     const { run, reproduce } = info.reproduction ?? {};
     if (run !== undefined) multi.hset(this.key('worker', id), 'run', run);
@@ -689,6 +690,7 @@ export class ValkeyQueue implements Queue {
           job: hash.job ?? '',
           runner: hash.runner ?? '',
           ...(hash.processes === undefined ? {} : { processes: Number(hash.processes) }),
+          ...(hash.os === undefined ? {} : { os: hash.os }),
           ...(hash.optional === undefined ? {} : { optional: true }),
           ...(Object.keys(reproduction).length > 0 && { reproduction }),
           status: (hash.status ?? 'running') as WorkerStatus,

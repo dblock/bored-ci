@@ -39,7 +39,7 @@ When every worker that started is lost with tasks left, the coordinator waits fo
 
 A lost worker's tasks come back, and run while another worker still takes tasks. By default every worker exits when it finds the queue empty, so no job lasts longer than its own tasks; when a worker is lost after the others exited, its tasks do not run, and the coordinator fails and says how many. The coordinator's [`standby`](configuration.md#coordinator) input keeps workers for those tasks: with `1`, the first worker that finds the queue empty while other workers still run tasks stands by, asking again every 2 seconds until every task has a final result, so it lasts as long as the slowest worker. When it stops asking for 6 seconds, because it took tasks that came back or was lost, the next worker to find the queue empty stands by. The number of workers keeps them all. A worker with a task of its own that is being retried waits whatever `standby` is, since it may run the task again and fails with it.
 
-An [optional worker](workers.md#optional-workers), such as one on a laptop, may be lost without failing the run: its tasks come back like any lost worker's, and the coordinator does not count it among the workers that it waits for. It does not stand by. A task that finally fails on it fails the coordinator, since no worker job reports it.
+An [optional worker](workers.md#optional-workers), such as [one on a laptop](local-workers.md), may be lost without failing the run: its tasks come back like any lost worker's, and the coordinator does not count it among the workers that it waits for. It does not stand by. A task that finally fails on it fails the coordinator, since no worker job reports it.
 
 ## Late Workers
 

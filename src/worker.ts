@@ -11,6 +11,8 @@ export interface WorkOptions {
   heartbeatSeconds: number;
   heartbeatIntervalMs: number;
   pollMs: number;
+  // Whether the worker should take no more batches, such as after a Ctrl-C; a batch that it is running is not stopped by it.
+  stop?: () => boolean;
   log: (line: string) => void;
 }
 
@@ -25,7 +27,7 @@ export interface WorkResult {
 // every task has a final result, as does a worker with a task that is being retried, and the others stop. A worker
 // with several processes takes a batch for each, and is done when none of them has more to run.
 export async function work(queue: Queue, options: WorkOptions): Promise<WorkResult> {
-  const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, log } = options;
+  const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, stop, log } = options;
   const { batching, retries } = await queue.options();
   const id = await queue.register(info, heartbeatSeconds);
   log(`Registered as worker ${id}.`);
@@ -42,7 +44,7 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
   let relieved = false;
   const batches = async (process: number): Promise<void> => {
     try {
-      while (!broken) {
+      while (!broken && !stop?.()) {
         const batch = await queue.take(id, batching, process);
         if (batch.length > 0) {
           const { failed, seconds, seed } = await run(batch, process);

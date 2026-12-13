@@ -45,14 +45,14 @@ Without the permission, the coordinator fails before it starts the queue, and sa
 
 ## People Outside the Run
 
-The coordinator's `allow` input lists GitHub logins that may also use the queue from outside the run, such as a laptop. Such a laptop has no OIDC token and no key in the Actions cache, so it proves itself with a signature instead. The gate sends a challenge, and the laptop signs it with `ssh-keygen` and an `ssh-ed25519` key that GitHub lists for the login, over the service and the gate's certificate. The gate fetches the keys that GitHub lists for the login and checks the signature. The private key never leaves the laptop, and the signature works for one connection to one gate. The actions-tunnel library does this, and its [security documentation](https://github.com/dblock/actions-tunnel/blob/main/docs/security.md) has the details.
+The coordinator's `allow` input lists GitHub logins that may also use the queue from outside the run, such as [`bored-ci work`](local-workers.md) on a laptop. Such a laptop has no OIDC token and no key in the Actions cache, so it proves itself with a signature instead. The gate sends a challenge, and the laptop signs it with `ssh-keygen` and an `ssh-ed25519` key that GitHub lists for the login, over the service and the gate's certificate. The gate fetches the keys that GitHub lists for the login and checks the signature. The private key never leaves the laptop, and the signature works for one connection to one gate. The actions-tunnel library does this, and its [security documentation](https://github.com/dblock/actions-tunnel/blob/main/docs/security.md) has the details.
 
 How `allow` combines with `auth`:
 
 - `allow` adds to `auth`: the jobs of the run prove themselves the way `auth` says, and the allowed logins sign.
 - `allow` needs the gate and TLS, so the coordinator fails when `auth` is `none` or `encrypt` is `false` and `allow` lists a login, rather than send a signature's traffic in the clear.
 - With `auth: oidc` or `auth: key`, nothing else changes for jobs. `allow` does not let in anyone who is not listed, and a listed login still has to hold a key on GitHub.
-- A login in `allow` can use the queue: read it, take batches and report results. List only people whom you would let use the queue.
+- A login in `allow` can use the queue: read it, take batches and report results. List only people who may run the code of the run on their machines, and read [Local Worker Security](local-workers.md#security).
 - Do not set `allow` in workflows that run pull requests from forks.
 
 ## The `auth` Input

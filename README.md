@@ -80,6 +80,7 @@ A worker job fails when a test that it ran failed, and the coordinator's job sum
 - [Security](docs/security.md): who can use the queue, and what bored-ci does not protect.
 - [Channel](docs/channel.md): how the coordinator and the workers reach each other, which the actions-tunnel library provides.
 - [Command Line](docs/cli.md): `bored-ci init`, and running the queue locally.
+- [Local Workers](docs/local-workers.md): `bored-ci work`, which makes your laptop an optional worker of a run in progress.
 
 ## Contributing
 
