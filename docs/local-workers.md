@@ -210,3 +210,23 @@ Run `bored-ci work` in a container or a virtual machine when you need more than 
 - Tasks that finally fail on it fail the coordinator, since no worker job reports them.
 - The tunnel closes when the run's does, and the local worker then stops with an error that says so.
 - It needs bash, so it runs on Linux and macOS, and on Windows with a bash on the path.
+
+## Demo
+
+The `Demo Local Worker` workflow runs [`demo/local-worker`](../demo/local-worker), twelve Vitest files that take 2, 8 and 20 seconds, 120 seconds in all, on one coordinator and one hosted worker, and its coordinator allows `dblock`. A laptop that runs `bored-ci work` while it is in progress takes a share of the files, and the run ends sooner.
+
+![The laptop's two workers join a run of the demo, take tasks, and the status of the run lists them next to the hosted worker.](https://github.com/user-attachments/assets/fd9d0f48-cb18-49e4-a6f8-23ec7f3e732b)
+
+The recording types `bored-ci work dblock/bored-ci --name demo-local-worker --event push --workers 2 --setup 'cd demo/local-worker && npm ci --silent' --once --yes`, shows the two workers of the laptop, each with its prefix, and ends with `bored-ci status`, which lists the tasks of each worker. The recording hides the waits, as [its README](media/local-worker/README.md) says, and shows the host name `laptop` in place of the machine's own.
+
+The runs of the demo, on a branch that also ran on `push` so that it could be started from a laptop, took this long. Each row is one run, so the numbers are samples, not averages.
+
+| Laptop    | Run time | Tasks of the hosted worker | Tasks of the laptop |
+| --------- | -------- | -------------------------- | ------------------- |
+| none      | 2m52s    | 12                         | 0                   |
+| none      | 2m42s    | 12                         | 0                   |
+| 2 workers | 1m45s    | 6                          | 6                   |
+| 2 workers | 1m24s    | 3                          | 9                   |
+| 2 workers | 1m30s    | 4                          | 8                   |
+
+The run time includes about 28 seconds that the jobs spend building the actions before the queue is ready. The laptop joined while the run was in progress and ran 6 to 9 of the 12 files. The numbers come from one machine on one day, and the laptop's share depends on when it joins.
