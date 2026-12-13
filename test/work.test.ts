@@ -11,6 +11,7 @@ import {
   workCommand,
   interrupt,
   parseOs,
+  parseWorkers,
   terminalAsk,
   type WorkCommandDeps,
 } from '../src/cli/work.js';
@@ -194,6 +195,58 @@ describe('parseOs', () => {
       'any OS',
     ]);
     expect(() => parseOs('constructor')).toThrow('--os must be');
+  });
+});
+
+describe('parseWorkers', () => {
+  it('takes half the cores for auto, from 1 to 8', () => {
+    expect([1, 2, 3, 4, 7, 16, 17, 100].map((cores) => parseWorkers('auto', cores))).toEqual([1, 1, 1, 2, 3, 8, 8, 8]);
+  });
+
+  it('takes a positive whole number, up to 64, and says what is wrong otherwise', () => {
+    expect([parseWorkers('1', 8), parseWorkers('12', 8), parseWorkers('64', 8)]).toEqual([1, 12, 64]);
+    for (const value of ['0', '-1', '1.5', 'x', '', ' 2', '2x']) {
+      expect(() => parseWorkers(value, 8)).toThrow(
+        `--workers must be a positive whole number or auto, not "${value}".`,
+      );
+    }
+    expect(() => parseWorkers('65', 8)).toThrow('--workers must be at most 64, not 65.');
+  });
+
+  it('reaches the local worker from the command, with auto from the cores of the machine', async () => {
+    const published = JSON.stringify({
+      host: '127.0.0.1',
+      port: 1,
+      auth: 'key',
+      services: ['store'],
+      allow: ['dblock'],
+      store: 'valkey',
+      sha: 'c'.repeat(40),
+      repository: 'dblock/bored-ci',
+    });
+    const seen: (number | undefined)[] = [];
+    const prepare: WorkCommandDeps['prepare'] = async (options) => {
+      seen.push(options.workers);
+      throw new Error('Stopped here.');
+    };
+    for (const [args, expected] of [
+      [[], 1],
+      [['--workers', 'auto'], 5],
+      [['--workers', '3'], 3],
+    ] as const) {
+      const { given, github } = deps({ prepare, cores: () => 10 });
+      github.runs = [run()];
+      github.artifacts.set('bored-ci-endpoint-1', published);
+      const { code, err } = await call(['dblock/bored-ci', '--yes', '--run', '1', '--login', 'dblock', ...args], given);
+      expect([code, err]).toEqual([1, 'Stopped here.\n']);
+      expect(seen.pop()).toBe(expected);
+    }
+    expect((await call(['o/r', '--yes', '--workers', '0'], deps().given)).err).toContain(
+      '--workers must be a positive whole number or auto, not "0".',
+    );
+    expect((await call(['o/r', '--yes', '--workers', '100'], deps().given)).err).toContain(
+      '--workers must be at most 64',
+    );
   });
 });
 

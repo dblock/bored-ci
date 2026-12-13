@@ -62,6 +62,7 @@ It polls every 15 seconds while it waits, and prints a line only when what it ha
 | `--key <file>`             | a key from `ssh-agent`              | The `ssh-ed25519` key file to sign with, public or private.                                                                        |
 | `--command <command>`      | the workflow's `run` at that commit | The command that runs a batch. It wins over the workflow's.                                                                        |
 | `--env <NAME=value>`       |                                     | A variable for the command; repeat it. See [Security](#security).                                                                  |
+| `--workers <n\|auto>`      | `1`                                 | How many workers to run on this machine, up to 64. See [Several Workers](#several-workers).                                        |
 | `--lease <seconds>`        | `30`                                | How long the coordinator waits for a sign of life before it puts your batch back.                                                  |
 | `--heartbeat <seconds>`    | `10`                                | How often to sign that your machine is alive. It must be shorter than the lease.                                                   |
 | `--os <os>`                | this machine's                      | The operating system to present: `linux`, `macos`, `windows` or `any`. See [Operating System](#operating-system).                  |
@@ -99,6 +100,37 @@ The local worker registers with the operating system of the machine, from `proce
 
 Today this is for reporting. The queue has no way to give a task or a batch an operating system, so the local worker takes the next batch whatever it is, and an operating system that the run's matrix does not contain is allowed, since the laptop is extra capacity. Choosing batches by operating system would need the list command to tag tasks, the queue to keep the tags with the tasks and `TAKE` to skip the ones that do not match, which this version does not do.
 
+## Several Workers
+
+`--workers <n>` makes the machine several optional workers of the same run, which suits a machine with cores to spare. `--workers auto` takes half the cores, at least 1 and at most 8. A number must be a positive whole number, at most 64. Without the flag there is one worker, as before.
+
+This is not the coordinator's `workers` input: that counts the jobs that the run depends on, and these workers are optional, so they never count toward it. More of them only make batches slightly smaller, as any extra worker does.
+
+- The local worker finds the run, checks the filter, joins the tunnel and asks for confirmation once. Then it runs the workers in one process.
+- It fetches the commit once and gives each worker its own `git worktree` of it, detached at the commit, so that the workers do not see each other's files. It removes them all at the end and on Ctrl-C.
+- Each worker has its own connection, registration, heartbeat and batches. The summary shows them as `work #1 (macOS)`, `work #2 (macOS)` and so on, and the runner ends with the number too.
+- Its output lines start with `[work #2]`, and each worker prints how many batches and tasks it ran when it ends.
+- A worker that fails ends alone: it prints one line and the others go on. Its lease ends and the queue puts its batch back. When every worker fails, the command exits with the last error.
+- Ctrl-C stops all of them: they take no more batches, each batch that is running is stopped and not reported, and the batches go back to the queue when their leases end.
+
+Each worker's command gets, besides the [minimal environment](#security):
+
+| Variable                | Value                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `BORED_CI_WORKER_INDEX` | The worker's number, from 1 to the number of workers.                         |
+| `TEST_ENV_NUMBER`       | The same number as a string, such as `1` for the first. `--env` overrides it. |
+| `HOME` and `TMPDIR`     | An empty directory of its own, removed at the end.                            |
+
+`TEST_ENV_NUMBER` is the number itself, also for the first worker, where [parallel_tests](https://github.com/grosser/parallel_tests) leaves it empty, so that every worker's value tells it apart from the others. The two variables are set only when there are several workers.
+
+A value of `--env` may contain `{index}`, which each worker replaces with its number, so that the workers do not share a database or a port:
+
+```console
+$ npx bored-ci work owner/repo --workers 3 --env DATABASE=app_test_{index}
+```
+
+The first worker gets `app_test_1`, the second `app_test_2`. A test command that already uses several cores needs few workers, since they compete for the same cores. Keep `standby` set: it matters more with several workers, since a laptop that sleeps leaves several batches in flight, and a worker that the run depends on must still be there to take them back.
+
 ## Security
 
 The local worker runs the code of a commit on your machine. It is not a sandbox. The tests of that commit can read your files, use your network and do whatever your account may do. What the local worker does to limit that:
@@ -114,7 +146,7 @@ Run `bored-ci work` in a container or a virtual machine when you need more than 
 ## Limits
 
 - It helps the queue of workers that name no queue, and only runs with `list`, `run` and `workers`-style workers; a worker that names a queue has no local worker yet.
-- It runs batches one at a time, with one process, and reproduction commands in the summary are those of its command.
+- Each worker runs one batch at a time, with one process, and reproduction commands in the summary are those of its command.
 - Submodules and Git LFS files are not fetched.
 - Tasks that finally fail on it fail the coordinator, since no worker job reports them.
 - The tunnel closes when the run's does, and the local worker then stops with an error that says so.

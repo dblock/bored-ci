@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import { hostname, platform } from 'node:os';
+import { availableParallelism, hostname, platform } from 'node:os';
 import { message } from '../client.js';
 import { findToken, GithubApi, type Github } from '../github.js';
 import { runLocalWorker as run, type LocalWorkerOptions, type Filter } from '../local-worker.js';
@@ -18,6 +18,8 @@ export interface WorkCommandDeps {
   // Asks a question of the user at a terminal, or nothing when there is none.
   ask(): ((question: string) => Promise<boolean>) | undefined;
   pollMs: number;
+  // The number of cores of this machine, which --workers auto halves, unless a test gives another.
+  cores?: () => number;
   // The run's local worker joins and checks out with these, unless a test gives others.
   join?: LocalWorkerOptions['join'];
   prepare?: LocalWorkerOptions['prepare'];
@@ -31,6 +33,19 @@ export function parseOs(value: string): string {
   const found = Object.hasOwn(OSES, key) ? OSES[key] : undefined;
   if (found === undefined) throw new Error(`--os must be linux, macos, windows or any, not "${value}".`);
   return found;
+}
+
+export const MAX_WORKERS = 64;
+const MAX_AUTO_WORKERS = 8;
+
+// The number of workers that --workers asks for: a whole number up to 64, or auto for half the cores, from 1 to 8.
+export function parseWorkers(value: string, cores: number): number {
+  if (value === 'auto') return Math.min(Math.max(Math.floor(cores / 2), 1), MAX_AUTO_WORKERS);
+  if (!/^[0-9]+$/.test(value) || Number(value) < 1) {
+    throw new UsageError(`--workers must be a positive whole number or auto, not "${value}".`);
+  }
+  if (Number(value) > MAX_WORKERS) throw new UsageError(`--workers must be at most ${MAX_WORKERS}, not ${value}.`);
+  return Number(value);
 }
 
 function environment(entries: unknown): Record<string, string> {
@@ -68,6 +83,8 @@ Options:
   --key <file>         The ssh-ed25519 key file to sign with, public or private (default a key from ssh-agent).
   --command <command>  The command that runs a batch, in place of the run input of the workflow at that commit.
   --env <NAME=value>   A variable for the command, which gets only PATH, HOME, TMPDIR and CI otherwise. Repeat it for more.
+  --workers <n|auto>   How many workers to run on this machine, each in a checkout of its own, up to 64 (default 1). auto is
+                       half the cores, from 1 to 8. {index} in an --env value is the worker's number.
   --lease <seconds>    How long the coordinator waits for a sign of life before it puts your batch back (default 30).
   --heartbeat <seconds> How often to sign that this machine is alive; shorter than the lease (default 10).
   --os <os>            The operating system to present: linux, macos, windows or any (default this machine's). It shows in the
@@ -89,6 +106,7 @@ Options:
       key: { type: 'string' },
       command: { type: 'string' },
       env: { type: 'string', multiple: true },
+      workers: { type: 'string', default: '1' },
       lease: { type: 'string', default: '30' },
       heartbeat: { type: 'string', default: '10' },
       os: { type: 'string' },
@@ -106,6 +124,7 @@ Options:
       const name = option(() => parseName(values.name as string));
       const lease = option(() => parseLease(values.lease as string, values.heartbeat as string));
       const wanted = values.run === undefined ? undefined : integer('run', values.run as string, 1);
+      const workers = parseWorkers(values.workers as string, (deps.cores ?? availableParallelism)());
       const environmentOf = environment(values.env);
       const os = option(() =>
         parseOs(
@@ -146,6 +165,7 @@ Options:
           env: context.env,
           lease,
           pollMs: deps.pollMs,
+          workers,
           signal,
           log,
           environment: environmentOf,

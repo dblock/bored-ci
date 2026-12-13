@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import { HostFailedError, joinOutside, sshAnswer } from 'actions-tunnel';
-import type { Checkout } from './checkout.js';
+import type { Checkout, Tree } from './checkout.js';
 import { prepareCheckout } from './checkout.js';
 import { message, sleep, type Endpoint } from './client.js';
 import { captureTasks } from './commands.js';
@@ -9,7 +9,7 @@ import { FILE } from './artifacts.js';
 import { parseEndpoint, SCOPE, STORE_SERVICE, type Published } from './endpoint.js';
 import type { Github, Run } from './github.js';
 import type { Lease } from './inputs.js';
-import { queueKey } from './queue.js';
+import { queueKey, type Queue } from './queue.js';
 import { processEnv } from './processes.js';
 import { runCommand } from './runners.js';
 import { findStore } from './stores/index.js';
@@ -91,6 +91,8 @@ export interface LocalWorkerOptions {
   prepare?: typeof prepareCheckout;
   // The name that the local worker's worker shows in the summary.
   runner?: string;
+  // How many workers to run on this machine, each in a checkout of its own (default 1).
+  workers?: number;
   // The operating system that the local worker says it runs on, as the summary shows it, such as macOS or any OS.
   os?: string;
   // Which runs it helps when it picks one; a run that the user names is not filtered, and a fork's never runs.
@@ -233,11 +235,17 @@ async function find(
 // directories are empty ones, so that the work does not find the user's files by the usual names.
 export function commandEnvironment(
   env: Readonly<Record<string, string | undefined>>,
-  checkout: Checkout,
+  checkout: Tree,
   extra: Record<string, string> = {},
+  // Which of several workers on this machine the command is for, counted from 1. A worker that is alone gets neither.
+  worker?: { index: number; count: number },
 ): NodeJS.ProcessEnv {
   const given: NodeJS.ProcessEnv = { PATH: env.PATH ?? '', HOME: checkout.home, TMPDIR: checkout.home, CI: 'true' };
   for (const variable of ['LANG', 'LC_ALL', 'TERM']) if (env[variable]) given[variable] = env[variable];
+  if (worker !== undefined && worker.count > 1) {
+    given.BORED_CI_WORKER_INDEX = String(worker.index);
+    given.TEST_ENV_NUMBER = String(worker.index);
+  }
   return processEnv({ ...given, ...extra }, 1, 1);
 }
 
@@ -255,16 +263,25 @@ async function commandOf(options: LocalWorkerOptions, checkout: Checkout, sha: s
   return runCommand(run, await customRunnerIn(settings?.inputs.runner ?? '', checkout.dir).catch(() => undefined));
 }
 
+// Replaces {index} in the values that the user gave with the number of the worker.
+export function expand(environment: Record<string, string>, index: number): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(environment).map(([name, value]) => [name, value.replaceAll('{index}', String(index))]),
+  );
+}
+
 // Runs the batches of one run until its queue is empty. Returns the tasks that failed on this machine.
 async function help(
   options: LocalWorkerOptions,
   login: string,
   { run, published }: Candidate,
 ): Promise<string[] | 'interrupted'> {
-  const { log, signal, lease } = options;
+  const { log, signal } = options;
+  const count = options.workers ?? 1;
   const checkout = await (options.prepare ?? prepareCheckout)({
     repository: options.repository,
     sha: published.sha!,
+    workers: count,
     log,
   });
   try {
@@ -275,7 +292,12 @@ async function help(
         `  repository: ${options.repository}`,
         `  commit: ${published.sha}`,
         `  command: ${command}`,
-        `  directory: ${checkout.dir}`,
+        ...(count === 1
+          ? [`  directory: ${checkout.dir}`]
+          : [
+              `  workers: ${count}`,
+              ...checkout.trees.map((tree, index) => `  directory of worker ${index + 1}: ${tree.dir}`),
+            ]),
         `  run: ${run.url}`,
         "This runs the code of that commit with your account's permissions; it is not sandboxed.",
       ].join('\n'),
@@ -297,48 +319,103 @@ async function help(
       env: options.env,
       log,
     });
-    const queue = await findStore(published.store).connect(
-      joined.address,
-      queueKey(options.name, undefined, '/'),
-      60_000,
-    );
-    const env = commandEnvironment(options.env, checkout, options.environment);
     try {
-      const result = await work(queue, {
-        info: {
-          job: 'work',
-          runner: `${options.runner ?? hostname()}${options.os === undefined ? '' : ` (${options.os})`}`,
-          ...(options.os === undefined ? {} : { os: options.os }),
-          optional: true,
-          reproduction: { run: command },
-        },
-        heartbeatSeconds: lease.leaseSeconds,
-        heartbeatIntervalMs: lease.heartbeatMs,
-        pollMs: 2_000,
-        stop: () => signal.aborted,
-        log,
-        run: async (tasks) => {
-          if (signal.aborted) throw new Interrupted();
-          const { passed, output, aborted } = await captureTasks(command, tasks, { cwd: checkout.dir, env, signal });
-          if (aborted) throw new Interrupted();
-          log(`${passed ? 'Passed' : 'Failed'}: ${tasks.join(' ')}`);
-          if (!passed) log(output.trimEnd());
-          return { failed: passed ? [] : tasks };
-        },
-      });
-      log(
-        `Ran ${result.tasks.length} task(s) of run ${run.id}${result.failed.length > 0 ? `, ${result.failed.length} failed` : ''}.`,
+      // Each worker has its own connection and registration, and ends alone: one that fails leaves the others running.
+      const ended = await Promise.all(
+        checkout.trees.map((tree, position) =>
+          localWorker(options, { run, published, command, tree, index: position + 1, count, address: joined.address }),
+        ),
       );
-      return result.failed;
-    } catch (error) {
-      if (error instanceof Interrupted) return 'interrupted';
-      throw error;
+      if (ended.every((end) => end.error !== undefined)) throw ended[ended.length - 1]!.error;
+      if (signal.aborted && ended.some((end) => end.interrupted)) return 'interrupted';
+      return ended.flatMap((end) => end.failed);
     } finally {
-      queue.close();
       joined.close();
     }
   } finally {
     await checkout.remove();
+  }
+}
+
+// How one worker of the machine ended: the tasks that failed on it, whether Ctrl-C stopped it, or the error that did.
+interface Ended {
+  failed: string[];
+  interrupted: boolean;
+  error?: unknown;
+}
+
+// One worker of this machine, in its own tree: registers, takes batches and runs them until the queue is empty.
+async function localWorker(
+  options: LocalWorkerOptions,
+  {
+    run,
+    published,
+    command,
+    tree,
+    index,
+    count,
+    address,
+  }: {
+    run: Run;
+    published: Published;
+    command: string;
+    tree: Tree;
+    index: number;
+    count: number;
+    address: Endpoint;
+  },
+): Promise<Ended> {
+  const { signal, lease } = options;
+  const tag = count === 1 ? '' : `[work #${index}] `;
+  const log = (line: string) =>
+    options.log(
+      tag === ''
+        ? line
+        : line
+            .split('\n')
+            .map((text) => `${tag}${text}`)
+            .join('\n'),
+    );
+  const env = commandEnvironment(options.env, tree, expand(options.environment ?? {}, index), { index, count });
+  const job = count === 1 ? 'work' : `work #${index}`;
+  let batches = 0;
+  let queue: Queue | undefined;
+  try {
+    queue = await findStore(published.store).connect(address, queueKey(options.name, undefined, '/'), 60_000);
+    const result = await work(queue, {
+      info: {
+        job,
+        runner: `${options.runner ?? hostname()}${options.os === undefined ? '' : ` (${options.os})`}${count === 1 ? '' : ` #${index}`}`,
+        ...(options.os === undefined ? {} : { os: options.os }),
+        optional: true,
+        reproduction: { run: command },
+      },
+      heartbeatSeconds: lease.leaseSeconds,
+      heartbeatIntervalMs: lease.heartbeatMs,
+      pollMs: 2_000,
+      stop: () => signal.aborted,
+      log,
+      run: async (tasks) => {
+        if (signal.aborted) throw new Interrupted();
+        const { passed, output, aborted } = await captureTasks(command, tasks, { cwd: tree.dir, env, signal });
+        if (aborted) throw new Interrupted();
+        batches += 1;
+        log(`${passed ? 'Passed' : 'Failed'}: ${tasks.join(' ')}`);
+        if (!passed) log(output.trimEnd());
+        return { failed: passed ? [] : tasks };
+      },
+    });
+    log(
+      `Ran ${result.tasks.length} task(s)${count === 1 ? '' : ` in ${batches} batch(es)`} of run ${run.id}${result.failed.length > 0 ? `, ${result.failed.length} failed` : ''}.`,
+    );
+    return { failed: result.failed, interrupted: false };
+  } catch (error) {
+    if (error instanceof Interrupted) return { failed: [], interrupted: true };
+    if (count > 1)
+      log(`Ended with an error, and its batch goes back to the queue when its lease ends: ${message(error)}`);
+    return { failed: [], interrupted: false, error };
+  } finally {
+    queue?.close();
   }
 }
 

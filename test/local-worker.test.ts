@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostChannel, type HostedChannel, type TunnelKind } from 'actions-tunnel';
@@ -10,6 +10,7 @@ import { SCOPE, STORE_SERVICE } from '../src/endpoint.js';
 import {
   runLocalWorker,
   commandEnvironment,
+  expand,
   describeFilter,
   refusal,
   type LocalWorkerOptions,
@@ -190,7 +191,7 @@ describe('help with a run', { timeout: 60_000 }, () => {
     expect(home).toMatch(/bored-ci-local-.*home$/);
     expect(secret).toBe('none');
     const summary = await queue.summary();
-    expect(summary.workers.map(({ job, os, optional }) => [job, os, optional])).toEqual([
+    expect(summary.workers.map(({ job, os, optional }) => [job, os, optional]).sort()).toEqual([
       ['work', 'macOS', true],
       ['worker', undefined, undefined],
     ]);
@@ -642,7 +643,7 @@ describe('what the commands get', () => {
         GITHUB_TOKEN: 'secret',
         AWS_SECRET_ACCESS_KEY: 'x',
       },
-      { dir: '/work', home: '/work-home', remove: async () => undefined },
+      { dir: '/work', home: '/work-home' },
       { RECORD: '/r' },
     );
     expect(env).toEqual({
@@ -656,7 +657,26 @@ describe('what the commands get', () => {
       BORED_CI_PROCESS: '1',
       BORED_CI_PROCESSES: '1',
     });
-    expect(commandEnvironment({}, { dir: '/w', home: '/h', remove: async () => undefined }).PATH).toBe('');
+    expect(commandEnvironment({}, { dir: '/w', home: '/h' }).PATH).toBe('');
+  });
+
+  it('tells each of several workers apart, and leaves a lone worker as it is', () => {
+    const tree = { dir: '/w', home: '/h' };
+    const env = commandEnvironment({ PATH: '/bin' }, tree, {}, { index: 2, count: 3 });
+    expect(env).toMatchObject({ BORED_CI_WORKER_INDEX: '2', TEST_ENV_NUMBER: '2' });
+    expect(commandEnvironment({ PATH: '/bin' }, tree, {}, { index: 1, count: 1 })).toEqual(
+      commandEnvironment({ PATH: '/bin' }, tree),
+    );
+    // What the user gives wins.
+    expect(commandEnvironment({}, tree, { TEST_ENV_NUMBER: 'x' }, { index: 2, count: 3 }).TEST_ENV_NUMBER).toBe('x');
+  });
+
+  it('replaces {index} in what the user gives, and nothing else', () => {
+    expect(expand({ DATABASE: 'app_test_{index}', TWICE: '{index}-{index}', PLAIN: 'a{b}' }, 3)).toEqual({
+      DATABASE: 'app_test_3',
+      TWICE: '3-3',
+      PLAIN: 'a{b}',
+    });
   });
 });
 
@@ -675,5 +695,220 @@ describe('captureTasks with a signal', () => {
       passed: true,
       output: '',
     });
+  });
+});
+
+describe('several workers', { timeout: 90_000 }, () => {
+  // Records, for each task, who ran it: the index, the directories, the variables, and the files that it can see of the
+  // other workers.
+  const recording =
+    'touch "written-$BORED_CI_WORKER_INDEX"; sleep 0.3; for t in "$@"; do echo "$t|$PWD|$HOME|$TMPDIR|$BORED_CI_WORKER_INDEX|$TEST_ENV_NUMBER|$DATABASE|$(ls | grep written | tr "\\n" ,)" >> "$RECORD"; done; :';
+
+  async function setup(tasks: string[], batching = fixed(1), extra: Record<string, unknown> = {}) {
+    const { dir, sha } = repository();
+    const key = sshKey();
+    const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' });
+    const github = new FakeGithub();
+    github.runs = [run({ sha })];
+    github.artifacts.set('queue-endpoint-1', text);
+    await queue.fill(tasks, { batching, retries: 0, ...extra });
+    const record = join(temporary(), 'record');
+    return { dir, sha, key, queue, github, record };
+  }
+
+  const rows = (record: string) =>
+    readFileSync(record, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => line.split('|'));
+
+  it('drain a real queue together, each in a checkout and with an environment of its own', async () => {
+    const tasks = Array.from({ length: 18 }, (_, index) => `t${index}`);
+    const { dir, key, queue, github, record } = await setup(tasks);
+    const { given, logs } = options(github, {
+      key: key.file,
+      prepare: from(dir),
+      command: recording,
+      workers: 3,
+      environment: { RECORD: record, DATABASE: 'app_test_{index}' },
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+
+    const ran = rows(record);
+    expect(ran.map((row) => row[0]).sort()).toEqual([...tasks].sort());
+    const indexes = [...new Set(ran.map((row) => row[4]))].sort();
+    expect(indexes).toEqual(['1', '2', '3']);
+    for (const index of indexes) {
+      const mine = ran.filter((row) => row[4] === index);
+      expect(new Set(mine.map((row) => row[1])).size).toBe(1);
+      expect(mine[0]![1]).toMatch(new RegExp(`worker-${index}/checkout$`));
+      expect(mine[0]![2]).toMatch(new RegExp(`worker-${index}/home$`));
+      expect(mine[0]![3]).toBe(mine[0]![2]);
+      expect(mine[0]![5]).toBe(index);
+      expect(mine[0]![6]).toBe(`app_test_${index}`);
+      // It sees the file that it wrote and none that another worker wrote.
+      expect(mine.map((row) => row[7])).toEqual(mine.map(() => `written-${index},`));
+    }
+    for (const field of [1, 2])
+      expect(new Set(indexes.map((index) => ran.find((row) => row[4] === index)![field])).size).toBe(3);
+
+    const summary = await queue.summary();
+    expect(summary.workers.map(({ job, os, optional }) => [job, os, optional]).sort()).toEqual([
+      ['work #1', 'macOS', true],
+      ['work #2', 'macOS', true],
+      ['work #3', 'macOS', true],
+    ]);
+    expect(new Set(summary.workers.map(({ runner }) => runner)).size).toBe(3);
+    expect(summary.workers.map(({ runner }) => runner.replace(/^.* \(/, '(')).sort()).toEqual([
+      '(macOS) #1',
+      '(macOS) #2',
+      '(macOS) #3',
+    ]);
+    const text = logs.join('\n');
+    expect(text).toContain('  workers: 3');
+    expect(text).toMatch(/\[work #2\] Registered as worker/);
+    expect(text).toMatch(/\[work #1\] Ran \d+ task\(s\) in \d+ batch\(es\) of run 1\./);
+    // One confirmation, one tunnel, one fetch for all of them.
+    expect(text.match(/About to run/g)).toHaveLength(1);
+    expect(text.match(/Fetching/g)).toHaveLength(1);
+  });
+
+  it('never count toward the workers that the coordinator waits for', async () => {
+    const { dir, key, queue, github, record } = await setup(['a', 'b', 'c', 'd']);
+    const coordinating = coordinate(queue, { workers: 1, timeoutMs: 30_000, signalSeconds: 1, log: () => undefined });
+    let settled = false;
+    void coordinating.then(() => (settled = true));
+    const { given } = options(github, {
+      key: key.file,
+      prepare: from(dir),
+      command: recording,
+      workers: 3,
+      environment: { RECORD: record },
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+    expect(rows(record)).toHaveLength(4);
+    // Three local workers registered, none of them is the worker that the run depends on, so it is not done yet.
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(settled).toBe(false);
+    await work(queue, {
+      info: { job: 'worker', runner: 'ci' },
+      run: async () => ({ failed: [] }),
+      heartbeatSeconds: 30,
+      heartbeatIntervalMs: 1_000,
+      pollMs: 20,
+      log: () => undefined,
+    });
+    expect(await coordinating).toMatchObject({ ok: true });
+  });
+
+  it('end alone when one fails, and its batch goes back to the queue when its lease ends', async () => {
+    const tasks = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const { dir, key, queue, github, record } = await setup(tasks, fixed(1), { standby: 1 });
+    // The coordinator puts back the batch of a worker that it loses.
+    const coordinating = coordinate(queue, { workers: 1, timeoutMs: 30_000, signalSeconds: 1, log: () => undefined });
+    const { given, logs } = options(github, {
+      key: key.file,
+      command: recording,
+      workers: 3,
+      environment: { RECORD: record },
+      // The second worker's directory disappears, so its command cannot start.
+      prepare: async (prepared) => {
+        const checkout = await from(dir)(prepared);
+        rmSync(checkout.trees[1]!.dir, { recursive: true, force: true });
+        return checkout;
+      },
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+    const text = logs.join('\n');
+    expect(text).toMatch(
+      /\[work #2\] Ended with an error, and its batch goes back to the queue when its lease ends: .*ENOENT/,
+    );
+    expect(text).toMatch(/\[work #1\] Ran \d+ task\(s\)/);
+    expect(text).toMatch(/\[work #3\] Ran \d+ task\(s\)/);
+    expect(text).not.toMatch(/\[work #2\] Ran/);
+    const missing = tasks.filter((task) => !rows(record).some((row) => row[0] === task));
+    expect(missing).toHaveLength(1);
+    // A worker that the run depends on waits for the lease and runs it.
+    const ran: string[] = [];
+    await work(queue, {
+      info: { job: 'worker', runner: 'ci' },
+      run: async (batch) => (ran.push(...batch), { failed: [] }),
+      heartbeatSeconds: 30,
+      heartbeatIntervalMs: 1_000,
+      pollMs: 100,
+      log: () => undefined,
+    });
+    expect(ran).toEqual(missing);
+    expect(await coordinating).toMatchObject({ ok: true });
+    expect((await queue.progress()).completed).toBe(6);
+    expect((await queue.summary()).workers.find(({ job }) => job === 'work #2')).toMatchObject({ status: 'lost' });
+  });
+
+  it('fail with the last error when every worker does', async () => {
+    const { dir, key, github } = await setup(['a', 'b']);
+    const { given, logs } = options(github, {
+      key: key.file,
+      prepare: from(dir),
+      command: 'true',
+      workers: 2,
+      environment: { PATH: '/nonexistent' },
+    });
+    await expect(runLocalWorker(given)).rejects.toThrow('ENOENT');
+    expect(logs.join('\n')).toMatch(/\[work #1\] Ended with an error/);
+    expect(logs.join('\n')).toMatch(/\[work #2\] Ended with an error/);
+  });
+
+  it('stop together on Ctrl-C, without reporting their batches, and remove every checkout', async () => {
+    const { dir, key, queue, github, record } = await setup(['a', 'b', 'c', 'd']);
+    const { given, logs, controller } = options(github, {
+      key: key.file,
+      prepare: from(dir),
+      command: 'echo "$BORED_CI_WORKER_INDEX" >> "$RECORD"; sleep 60; :',
+      workers: 2,
+      environment: { RECORD: record },
+    });
+    const helping = runLocalWorker(given);
+    await vi.waitFor(() => expect(readFileSync(record, 'utf8').trim().split('\n').sort()).toEqual(['1', '2']), {
+      timeout: 20_000,
+      interval: 20,
+    });
+    const directories = [...logs.join('\n').matchAll(/directory of worker \d: (.*)/g)].map((match) => match[1]!);
+    expect(directories).toHaveLength(2);
+    for (const directory of directories) expect(existsSync(directory)).toBe(true);
+    const started = Date.now();
+    controller.abort();
+    expect(await helping).toBe(0);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(logs.join('\n')).toContain('Stopped.');
+    for (const directory of directories) expect(existsSync(directory)).toBe(false);
+    expect((await queue.progress()).completed).toBe(0);
+  });
+});
+
+describe('prepareCheckout for several workers', () => {
+  it('makes a detached worktree of the commit for each, from one fetch, and removes them all', async () => {
+    const { dir, sha } = repository();
+    const logs: string[] = [];
+    const checkout = await prepareCheckout({
+      repository: 'dblock/bored-ci',
+      sha,
+      url: `file://${dir}`,
+      workers: 3,
+      log: (line) => logs.push(line),
+    });
+    expect(logs.filter((line) => line.startsWith('Fetching'))).toHaveLength(1);
+    expect(checkout.trees).toHaveLength(3);
+    expect(new Set(checkout.trees.flatMap((tree) => [tree.dir, tree.home])).size).toBe(6);
+    for (const tree of checkout.trees) {
+      expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tree.dir, encoding: 'utf8' }).trim()).toBe(sha);
+      expect(() => execFileSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: tree.dir, stdio: 'pipe' })).toThrow();
+    }
+    writeFileSync(join(checkout.trees[0]!.dir, 'mine.txt'), 'x');
+    expect(existsSync(join(checkout.trees[1]!.dir, 'mine.txt'))).toBe(false);
+    const alone = await prepareCheckout({ repository: 'o/r', sha, url: `file://${dir}`, log: () => undefined });
+    expect(alone.trees).toEqual([{ dir: alone.dir, home: alone.home }]);
+    await alone.remove();
+    await checkout.remove();
+    for (const tree of checkout.trees) expect(existsSync(tree.dir)).toBe(false);
   });
 });
