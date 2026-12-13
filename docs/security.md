@@ -1,10 +1,27 @@
 # Security
 
-The coordinator publishes the queue's address in a workflow artifact, which anyone who can see the run can download; on a public repository, that is anyone with a GitHub account. The tunnel accepts connections from anywhere, so the address alone would let anyone read and change the queue while the run lasts. To keep others out, the coordinator puts a gate in front of the queue that lets a connection through only when it comes from a job in the same run.
+Only the jobs of a run can use its queue. Nobody outside the run can read the queue, change it, or report results to it. This holds for pushes, for pull requests, and for pull requests from forks, with the default settings.
+
+bored-ci does not protect a run from itself, and it does not hide the queue from the tunnel:
+
+- **A run's own jobs are trusted.** Every job of the run can use the queue, including jobs that run code from a pull request. The author of a pull request can change what its checks do, as in any workflow, so review a pull request before you trust its checks.
+- **The connection is not encrypted.** Whoever runs the tunnel server can read and change the queue's traffic. Do not put secrets in task names.
+- **A runner without the Actions cache has no gate in pull requests from forks.** The coordinator warns there. See [Pull Requests From Forks](#pull-requests-from-forks).
+
+The rest of this page says how that works and how to change it.
+
+## Why the Queue Needs a Gate
+
+The coordinator publishes the queue's address in a workflow artifact. On a public repository, anyone with a GitHub account can download it. The tunnel accepts connections from anywhere, so the address alone would let anyone use the queue while the run lasts.
+
+So the coordinator puts a gate in front of the queue. The gate lets a connection through only when it proves that it comes from a job of the same run. Jobs prove that in one of two ways:
+
+- **An OIDC token.** GitHub signs a token for the job that names its repository, run and attempt. This is the strongest proof, and bored-ci uses it wherever jobs can get a token.
+- **A key in the Actions cache.** Pull requests from forks get no tokens. There, the coordinator makes a key for the run and saves it where only that pull request's jobs can read it.
 
 ## Permissions
 
-Give the coordinator and worker jobs the `id-token: write` permission, which lets them request OIDC tokens that GitHub signs. Setting any permission removes the ones you did not name, so also keep `contents: read` for `actions/checkout`:
+Give the coordinator and worker jobs the `id-token: write` permission, so that they can request OIDC tokens. Setting any permission removes the ones you did not name, so keep `contents: read` for `actions/checkout`:
 
 ```yaml
 permissions:
@@ -12,31 +29,20 @@ permissions:
   id-token: write
 ```
 
-The `auth` input sets how jobs prove that they belong to the run:
+Without the permission, the coordinator fails before it starts the queue, and says what is missing. Pull requests from forks never get the permission, and need nothing else: they use the key.
 
-- `auto`, the default, uses OIDC tokens where jobs get them, and [a key in the Actions cache](#pull-requests-from-forks) in pull requests from forks, which never get the `id-token: write` permission. Anywhere else it fails without a token, before it starts the queue, since the permission is missing.
-- `oidc` uses OIDC tokens alone, and fails without one, in pull requests from forks too.
-- `key` uses the key alone, which needs no permission. Outside pull requests from forks, other runs can reach the key; see [The Key Elsewhere](#the-key-elsewhere).
-- `none` turns the gate off.
+## The `auth` Input
 
-The coordinator publishes how workers get through the gate with the address, and a worker that cannot request a token when the gate asks for one fails with an error that names the permission.
+The coordinator's `auth` input sets how jobs prove that they belong to the run. Workers need no input: they read how from the coordinator.
 
-## Pull Requests From Forks
+| `auth`              | Jobs Prove Themselves With                            | The Coordinator Fails When                                            |
+| ------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| `auto`, the default | OIDC tokens, and the key in pull requests from forks. | Jobs outside a pull request from a fork lack `id-token: write`.       |
+| `oidc`              | OIDC tokens alone.                                    | Jobs cannot get a token, which includes all pull requests from forks. |
+| `key`               | The key alone, which needs no permission.             | The runner has no Actions cache.                                      |
+| `none`              | Nothing. The queue is open.                           | Never.                                                                |
 
-Pull requests from forks get neither OIDC tokens nor secrets, so the coordinator makes a key for the run instead: 32 random bytes, which it saves in the [Actions cache](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) for this attempt of the run before it publishes the queue's address. Workers restore the key and answer the gate's challenge with it, and the gate lets no other connection through.
-
-This keeps the key from everyone outside the pull request:
-
-- Only jobs can restore from the cache: GitHub has no way to download an entry from outside a run.
-- GitHub saves what a pull request's run caches for that pull request alone, so the runs of the base branch and of other pull requests cannot restore it.
-- The key never crosses the tunnel. Each answer is a hash of the challenge with the key, which works for that challenge alone.
-- The key is worth nothing once the run is over, and its file is gone from the runner as soon as it is saved or restored.
-
-So someone outside the run can no longer change the queue of a pull request from a fork, or report tasks as passed that never ran. The author of the pull request still can, as with any workflow: a pull request's jobs run the code and the workflow that it brings, so review what it changes before you trust its checks.
-
-The key needs nothing in the workflow. The coordinator fails when the cache does not take the key, rather than leave the queue open; on a runner that has no Actions cache at all, as on some GitHub Enterprise Server instances, `auto` warns and leaves the queue open.
-
-To run nothing in pull requests from forks without OIDC tokens, set `auth` to `oidc`, which makes the coordinator fail before it starts the queue:
+Use `oidc` to run nothing in pull requests from forks. Use `key` when you would rather not give jobs the `id-token: write` permission; read [The Key Elsewhere](#the-key-elsewhere) first. Use `none` only when the queue holds nothing that matters:
 
 ```yaml
 - uses: dblock/bored-ci/coordinator@v0
@@ -45,42 +51,40 @@ To run nothing in pull requests from forks without OIDC tokens, set `auth` to `o
     auth: oidc
 ```
 
+## Pull Requests From Forks
+
+Pull requests from forks get neither OIDC tokens nor secrets. For them, the coordinator makes a key of 32 random bytes for this attempt of the run. It saves the key in the [Actions cache](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) before it publishes the queue's address. Workers restore the key and answer the gate with it.
+
+Nobody outside the pull request can get the key:
+
+- Only jobs can restore from the cache. GitHub offers no way to download an entry from outside a run.
+- GitHub keeps what a pull request's run caches for that pull request alone. Runs of the base branch and of other pull requests cannot restore it.
+- The key never crosses the tunnel. Each answer is a hash of the gate's challenge with the key, and works for that challenge alone.
+- The key's file is removed from the runner as soon as it is saved or restored, and the key is worth nothing once the run is over.
+
+The coordinator fails when the cache does not take the key. It does not fall back to an open queue.
+
+### Without a Cache
+
+Some runners have no Actions cache, as on some GitHub Enterprise Server instances. In a pull request from a fork, `auto` then has no way to gate the queue. It warns and leaves the queue open. Set `auth` to `oidc` to fail there instead.
+
 ## The Key Elsewhere
 
-Set `auth` to `key` to use the key in every run, when you would rather not give jobs the `id-token: write` permission:
+With `auth: key`, every run uses the key, and jobs need no `id-token: write` permission.
 
-```yaml
-- uses: dblock/bored-ci/coordinator@v0
-  with:
-    list: find spec -name '*_spec.rb'
-    auth: key
-```
+The cache keeps the key less well outside pull requests from forks. Every pull request can restore what a run of its base branch cached. So while a push to `main` runs, the jobs of any open pull request could restore its key. That takes a pull request whose workflow goes looking for the key, during that run.
 
-Outside pull requests from forks, the cache keeps the key less well: every pull request can restore what a run of its base branch cached, so the key of a push to `main` is within reach of any pull request's jobs while that run lasts. That is why `auto` does not use the key there, and fails without a token instead. The coordinator fails with `auth: key` on a runner that has no Actions cache.
+This is why `auto` does not use the key there, and fails without a token instead.
 
-## Turning It Off
+## How the Gate Works
 
-The handshake is on by default. Set the coordinator's `auth` input to `none` to leave the queue open, for example when the queue holds nothing that matters; the coordinator then gives no warning:
+For each connection, the gate sends a line with a new random challenge, and reads one line in answer.
 
-```yaml
-- uses: dblock/bored-ci/coordinator@v0
-  with:
-    list: find spec -name '*_spec.rb'
-    auth: none
-```
+- **With OIDC tokens,** the job answers with a token that GitHub issued to it for the audience `bored-ci:<challenge>`. The gate checks that GitHub signed the token and that it has not expired. It also checks that the audience, repository, run and attempt match the coordinator's own. Jobs of other runs, of another attempt of this run, and of other repositories get tokens that the gate refuses.
+- **With the key,** the job answers with the `HMAC-SHA256` of the challenge with the key, in hexadecimal. The gate accepts the answer that it computes itself.
 
-Workers need no input of their own either way: they read from the endpoint artifact whether to do the handshake, and how.
+When the answer is right, the gate replies `ok` and carries the connection to Valkey unchanged. Otherwise it replies with the reason and closes the connection, and the worker fails with that reason.
 
-## Handshake
+An answer works for one challenge alone. Someone who sees one on its way through the tunnel cannot use it again.
 
-For each connection, the gate sends a line with a new random challenge. The job answers with an OIDC token that GitHub issued to it for the audience `bored-ci:<challenge>`, and the gate checks that GitHub signed the token, with the keys it publishes for its issuer, that it has not expired, and that its audience, repository, run and attempt match the coordinator's own. When they do, the gate replies `ok` and carries the connection to Valkey unchanged; otherwise it replies with the reason and closes it, and the worker fails with that reason.
-
-A token answers one challenge alone, so someone who sees one on its way through the tunnel cannot use it again. Jobs of other runs, of another attempt of this run, and of other repositories, including forks, get tokens that the gate refuses.
-
-Where jobs prove themselves with the key, the answer is the `HMAC-SHA256` of the challenge with the key, in hexadecimal, and the gate accepts the one that it computes itself. The rest of the handshake is the same.
-
-Workers connect to Valkey through a passage, a local port on their own runner that does the handshake for each connection and then carries it through. The coordinator checks its own tunnel the same way before it publishes the address.
-
-## Limits
-
-The gate decides who may connect but does not encrypt the connection. Whoever runs the tunnel server can read and change the queue's traffic, which holds task names, results and runner names, so do not put secrets in task names or rely on the queue for anything an attacker should not see. Any job in the run that has the `id-token: write` permission can pass the gate, and so can any job that can restore the key, including jobs that run code from the pull request, so do not run untrusted code in the run either.
+Workers connect to Valkey through a passage: a local port on their own runner that answers the gate for each connection and then carries it through. The coordinator checks its own tunnel the same way before it publishes the address.

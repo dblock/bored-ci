@@ -12,8 +12,9 @@
 - [#100](https://github.com/dblock/bored-ci/pull/100): Let `list: files:60s` split slow pytest files into their tests - [@dblock](https://github.com/dblock).
 - [#101](https://github.com/dblock/bored-ci/pull/101): Let `list: files:60s` split slow Go packages into their tests - [@dblock](https://github.com/dblock).
 - [#102](https://github.com/dblock/bored-ci/pull/102): Let `list: files:60s` split slow Vitest files into their tests, which `serve: vitest` runs by line - [@dblock](https://github.com/dblock).
-- [#105](https://github.com/dblock/bored-ci/pull/105): Closed the queue in pull requests from forks, whose jobs get no OIDC tokens: workers there prove that they belong to the run with a key that the coordinator saves in the Actions cache, which only runs of that pull request can restore, and `auth: oidc:optional` uses the key wherever there is no token - [@dblock](https://github.com/dblock).
-- [#106](https://github.com/dblock/bored-ci/pull/106): Renamed the values of `auth` after what each uses. `auto`, the new default, takes OIDC tokens, and the key in pull requests from forks. `oidc` takes OIDC tokens alone and fails without one, in pull requests from forks too, as `oidc:required` did. `key` takes the key alone, in place of `oidc:optional`. `none` leaves the queue open - [@dblock](https://github.com/dblock).
+- [#105](https://github.com/dblock/bored-ci/pull/105): Closed the queue in pull requests from forks. Their jobs get no OIDC tokens, so workers there prove that they belong to the run with a key that the coordinator saves in the Actions cache - [@dblock](https://github.com/dblock).
+- [#106](https://github.com/dblock/bored-ci/pull/106): Renamed the values of `auth` to `auto`, `oidc`, `key` and `none`. `auto` is the new default: it uses OIDC tokens, and the key in pull requests from forks. `oidc:required` is now `oidc`, and `oidc:optional` is now `key` - [@dblock](https://github.com/dblock).
+- [#108](https://github.com/dblock/bored-ci/pull/108): Rewrote [Security](docs/security.md) in plain sentences. It opens with what bored-ci protects and what it does not - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.5.0 (2026/12/06)

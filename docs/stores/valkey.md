@@ -26,7 +26,7 @@ Workers need no input of their own: the coordinator publishes the kind of store 
 
 ## Security
 
-Valkey runs without a password behind the coordinator's gate, which lets a connection through only when it proves that it comes from a job in the same run; see [Security](../security.md). With `auth: none`, or on a runner that gives the coordinator neither OIDC tokens nor the Actions cache, there is no gate, and anyone who learns the tunnel's address can read and change the queue while the run lasts. Do not run untrusted code or keep secrets in it.
+Valkey runs without a password, behind the coordinator's gate. The gate lets a connection through only when it proves that it comes from a job of the same run; see [Security](../security.md). Without a gate, anyone who learns the tunnel's address can read and change the queue while the run lasts. That is so with `auth: none`, and in a pull request from a fork on a runner that has no Actions cache. Do not run untrusted code or keep secrets in the queue.
 
 ## Keys
 
