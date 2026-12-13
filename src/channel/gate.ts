@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { connect as connectTls, createServer as createTlsServer } from 'node:tls';
 import type { Certificate } from './certificate.js';
+import { checkScope, DEFAULT_SCOPE } from './scope.js';
 import type { Endpoint } from '../client.js';
 import { message } from '../client.js';
 
@@ -14,7 +15,9 @@ import { message } from '../client.js';
 // The tunnel is not private: whoever runs it can read and change what passes. So the gate can speak TLS, with the
 // certificate that the coordinator made for the run, and the passage then trusts that certificate and no other. The
 // handshake and the store's protocol both go inside it, and the tunnel only carries bytes that it cannot read or change.
-const GREETING = 'bored-ci-gate 1';
+// The greeting names the protocol and its version, which changes when the handshake changes incompatibly.
+const VERSION = 1;
+const greetingOf = (scope: string) => `${scope}-gate ${VERSION}`;
 const MAX_LINE = 16 * 1024;
 
 // Checks an answer to a challenge, throwing an error that says why it is refused.
@@ -28,6 +31,8 @@ export interface GateOptions {
   log?: (line: string) => void;
   // The certificate and key that the gate speaks TLS with. Without them, it speaks the plain protocol.
   certificate?: Certificate;
+  // The first word of the greeting, which the passage must have too.
+  scope?: string;
 }
 
 export interface PassageOptions extends Omit<GateOptions, 'certificate'> {
@@ -178,13 +183,14 @@ async function listen(
 
 // Opens the gate on a local port, in front of the store at target.
 export async function openGate(target: Endpoint, verify: Verify, options: GateOptions = {}): Promise<Gate> {
-  const { timeoutMs = 10_000, log = () => undefined, certificate } = options;
+  const { timeoutMs = 10_000, log = () => undefined, certificate, scope = DEFAULT_SCOPE } = options;
+  const greeting = greetingOf(checkScope(scope));
   const sockets = new Set<Socket>();
   const refused = (error: Error) => log(`Refused a connection: ${reason(error)}.`);
   return listen(
     (client) => {
       const challenge = randomBytes(16).toString('hex');
-      client.write(`${GREETING} ${challenge}\n`);
+      client.write(`${greeting} ${challenge}\n`);
       readLine(client, timeoutMs)
         .then(async ({ line, rest }) => {
           await verify(line, challenge);
@@ -210,15 +216,17 @@ async function pass(
   answer: Answer,
   timeoutMs: number,
   sockets: Set<Socket>,
+  scope: string,
   trust?: string,
 ): Promise<Line & { socket: Socket }> {
   const socket = await open(remote, sockets, trust);
   try {
     const greeting = await readLine(socket, timeoutMs);
-    if (!greeting.line.startsWith(`${GREETING} `)) {
-      throw new Error('The queue did not greet this worker as a bored-ci gate does.');
+    const expected = greetingOf(scope);
+    if (!greeting.line.startsWith(`${expected} `)) {
+      throw new Error(`The coordinator did not greet this worker as a ${scope} gate of version ${VERSION} does.`);
     }
-    socket.write(`${await answer(greeting.line.slice(GREETING.length + 1))}\n`);
+    socket.write(`${await answer(greeting.line.slice(expected.length + 1))}\n`);
     const reply = await readLine(socket, timeoutMs, greeting.rest);
     if (reply.line.startsWith('refused '))
       throw new Error(`The coordinator refused the connection: ${reply.line.slice(8)}`);
@@ -232,13 +240,14 @@ async function pass(
 
 // Opens a passage on a local port that carries each connection through the gate at remote.
 export async function openPassage(remote: Endpoint, answer: Answer, options: PassageOptions = {}): Promise<Passage> {
-  const { timeoutMs = 10_000, log = () => undefined, trust } = options;
+  const { timeoutMs = 10_000, log = () => undefined, trust, scope = DEFAULT_SCOPE } = options;
+  checkScope(scope);
   const sockets = new Set<Socket>();
   const server = await listen(
     (local) => {
       // Holds what the client sends until the gate lets the connection through.
       local.pause();
-      pass(remote, answer, timeoutMs, sockets, trust)
+      pass(remote, answer, timeoutMs, sockets, scope, trust)
         .then(({ socket, rest }) => {
           if (rest.length > 0) local.write(rest);
           join(socket, local, Buffer.alloc(0));
@@ -256,7 +265,7 @@ export async function openPassage(remote: Endpoint, answer: Answer, options: Pas
     host: '127.0.0.1',
     port: server.port,
     check: async () => {
-      (await pass(remote, answer, timeoutMs, sockets, trust)).socket.destroy();
+      (await pass(remote, answer, timeoutMs, sockets, scope, trust)).socket.destroy();
     },
     close: server.close,
   };

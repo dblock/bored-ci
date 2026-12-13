@@ -150,7 +150,7 @@ describe('openGate and openPassage', () => {
   it('fail against something that is not a gate', async () => {
     const other = await impostor('hello\n');
     await expect((await passage(local((other.address() as AddressInfo).port))).check()).rejects.toThrow(
-      'The queue did not greet this worker as a bored-ci gate does.',
+      'The coordinator did not greet this worker as a bored-ci gate of version 1 does.',
     );
     const odd = await impostor('bored-ci-gate 1 abc\nmaybe\n');
     await expect((await passage(local((odd.address() as AddressInfo).port))).check()).rejects.toThrow(
@@ -267,5 +267,47 @@ describe('openGate and openPassage with a certificate', () => {
     expect((error as Error).message).toBe(
       'Could not open an encrypted connection to the coordinator: wrong version number.',
     );
+  });
+});
+
+describe('openGate and openPassage with a scope', () => {
+  async function scoped(gateScope?: string, passageScope?: string) {
+    const opened = await track(
+      await openGate(
+        endpoint,
+        async (answer, challenge) => {
+          if (answer !== `answer-${challenge}`) throw new Error('Wrong answer.');
+        },
+        { timeoutMs: 2_000, ...(gateScope ? { scope: gateScope } : {}) },
+      ),
+    );
+    return track(
+      await openPassage(local(opened.port), async (challenge) => `answer-${challenge}`, {
+        timeoutMs: 2_000,
+        ...(passageScope ? { scope: passageScope } : {}),
+      }),
+    );
+  }
+
+  it('greets with the scope, and a passage with the same scope gets through', async () => {
+    const opened = await track(await openGate(endpoint, async () => undefined, { timeoutMs: 2_000, scope: 'cache' }));
+    expect(await raw(opened.port, '')).toMatch(/^cache-gate 1 [0-9a-f]{32}\n/);
+    await expect((await scoped('cache', 'cache')).check()).resolves.toBeUndefined();
+  });
+
+  it('refuses a gate of another scope, and says which it expected', async () => {
+    await expect((await scoped('cache')).check()).rejects.toThrow(
+      'The coordinator did not greet this worker as a bored-ci gate of version 1 does.',
+    );
+    await expect((await scoped(undefined, 'cache')).check()).rejects.toThrow(
+      'The coordinator did not greet this worker as a cache gate of version 1 does.',
+    );
+  });
+
+  it('rejects a scope that is not lower case words joined by hyphens', async () => {
+    await expect(openGate(endpoint, async () => undefined, { scope: 'Bad Scope' })).rejects.toThrow(
+      'The scope of a channel must be lower case words joined by hyphens, not "Bad Scope".',
+    );
+    await expect(openPassage(endpoint, async () => '', { scope: 'x y' })).rejects.toThrow('not "x y"');
   });
 });

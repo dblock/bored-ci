@@ -5,13 +5,14 @@ import { message } from '../client.js';
 import type { Auth } from './endpoint.js';
 import type { Verify } from './gate.js';
 import type { AuthInput } from './inputs.js';
+import { DEFAULT_SCOPE } from './scope.js';
 
 // Jobs prove that they belong to a run with OIDC tokens that GitHub signs for them. Each answer to the gate's challenge
 // is a token issued for that challenge alone, so a token seen on its way through the tunnel cannot be used again.
 
 // The audience of a token that answers a challenge.
-export function audience(challenge: string): string {
-  return `bored-ci:${challenge}`;
+export function audience(challenge: string, scope = DEFAULT_SCOPE): string {
+  return `${scope}:${challenge}`;
 }
 
 // Whether this job can request OIDC tokens, which takes the id-token: write permission.
@@ -106,11 +107,12 @@ export function runClaims(token: string): RunClaims {
 export function verifier(
   own: RunClaims,
   keys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${own.iss}/.well-known/jwks`)),
+  scope = DEFAULT_SCOPE,
 ): Verify {
   return async (token, challenge) => {
     const { payload } = await jwtVerify(token, keys, {
       issuer: own.iss,
-      audience: audience(challenge),
+      audience: audience(challenge, scope),
       algorithms: ['RS256'],
     }).catch((error: unknown) => {
       throw new Error(`The token is not valid: ${message(error)}.`);

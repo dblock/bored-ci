@@ -7,6 +7,7 @@ import { publishChannelEndpoint, type Auth, type ChannelEndpoint } from './endpo
 import { openGate, openPassage, type Answer, type Gate, type Passage } from './gate.js';
 import { keyAnswer, keyVerifier, restoreKey, saveKey, type KeyCache } from './key.js';
 import type { AuthInput } from './inputs.js';
+import { checkScope, DEFAULT_SCOPE } from './scope.js';
 import { audience, gated, requestToken, runClaims, verifier } from './oidc.js';
 
 // A private channel between the jobs of a run. The coordinator hosts it in front of a service on its own runner, such
@@ -48,6 +49,8 @@ export interface HostOptions {
   env?: NodeJS.ProcessEnv;
   workspace?: string;
   tunnelTimeoutMs?: number;
+  // What the channel puts on the wire and in the cache, which workers must share. Defaults to bored-ci.
+  scope?: string;
   // Where the endpoint is published, unless the run's own artifacts.
   artifacts?: ArtifactClient;
 }
@@ -70,12 +73,13 @@ export interface HostedChannel {
 // run cannot be gated as auth asks, before the service starts.
 export function hostChannel(options: HostOptions): HostedChannel {
   const { id, encrypt, tunnel, port, keyCache, log, warn, hide, env = process.env } = options;
-  const { time = (_phase, work) => work, workspace, tunnelTimeoutMs = 60_000 } = options;
+  const { time = (_phase, work) => work, workspace, tunnelTimeoutMs = 60_000, scope = DEFAULT_SCOPE } = options;
+  checkScope(scope);
   const auth = gated(options.auth, warn, env, options.cacheAvailable);
   // The key that workers prove themselves with, saved before they hear of the channel.
   const key =
     auth === 'key'
-      ? saveKey(id, keyCache, workspace).then((made) => {
+      ? saveKey(id, keyCache, workspace, scope).then((made) => {
           hide(made);
           log('Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.');
           return made;
@@ -84,20 +88,20 @@ export function hostChannel(options: HostOptions): HostedChannel {
   key?.catch(() => undefined);
   const answer: Answer | undefined =
     auth === 'oidc'
-      ? (challenge) => requestToken(audience(challenge))
+      ? (challenge) => requestToken(audience(challenge, scope))
       : key && (async (challenge) => keyAnswer(await key)(challenge));
   // The gate speaks TLS with a certificate made for this run. Without a gate, there is nothing to speak it.
-  const certificate = auth === 'none' || !encrypt ? undefined : makeCertificate();
+  const certificate = auth === 'none' || !encrypt ? undefined : makeCertificate(new Date(), scope);
   if (auth !== 'none' && !certificate) warn("The queue's traffic is not encrypted, since encrypt is false.");
 
   let gate: Gate | undefined;
   let tunneled: Awaited<ReturnType<typeof tunnel.kind.open>> | undefined;
   let passage: Passage | undefined;
   const opened = (async (): Promise<Endpoint> => {
-    const gateOptions = { log, ...(certificate ? { certificate } : {}) };
+    const gateOptions = { log, scope, ...(certificate ? { certificate } : {}) };
     const target = { host: '127.0.0.1', port };
     if (auth === 'oidc') {
-      gate = await openGate(target, verifier(runClaims(await requestToken('bored-ci'))), gateOptions);
+      gate = await openGate(target, verifier(runClaims(await requestToken(scope)), undefined, scope), gateOptions);
     } else if (key) {
       gate = await openGate(target, keyVerifier(await key), gateOptions);
     }
@@ -113,7 +117,7 @@ export function hostChannel(options: HostOptions): HostedChannel {
     async reach() {
       const address = await opened;
       if (!answer) return address;
-      passage = await openPassage(address, answer, { log, ...(certificate ? { trust: certificate.cert } : {}) });
+      passage = await openPassage(address, answer, { log, scope, ...(certificate ? { trust: certificate.cert } : {}) });
       await passage.check();
       return passage;
     },
@@ -136,6 +140,8 @@ export interface JoinOptions {
   log: (line: string) => void;
   hide: (secret: string) => void;
   workspace?: string;
+  // The scope of the channel that the coordinator hosts. Defaults to bored-ci.
+  scope?: string;
 }
 
 export interface JoinedChannel {
@@ -147,18 +153,20 @@ export interface JoinedChannel {
 // Joins the channel that the coordinator published. Fails with the gate's reason when it refuses this job, which
 // connecting to the passage would hide behind its retries.
 export async function joinChannel(channel: ChannelEndpoint, options: JoinOptions): Promise<JoinedChannel> {
-  const { id, keyCache, log, hide, workspace } = options;
+  const { id, keyCache, log, hide, workspace, scope = DEFAULT_SCOPE } = options;
+  checkScope(scope);
   if (channel.auth === 'none') return { endpoint: channel, close: () => undefined };
   let answer: Answer;
   if (channel.auth === 'oidc') {
-    answer = (challenge) => requestToken(audience(challenge));
+    answer = (challenge) => requestToken(audience(challenge, scope));
   } else {
-    const key = await restoreKey(id, keyCache, workspace === undefined ? {} : { workspace });
+    const key = await restoreKey(id, keyCache, { scope, ...(workspace === undefined ? {} : { workspace }) });
     hide(key);
     answer = keyAnswer(key);
   }
   const passage = await openPassage(channel, answer, {
     log,
+    scope,
     ...(channel.cert === undefined ? {} : { trust: channel.cert }),
   });
   try {
