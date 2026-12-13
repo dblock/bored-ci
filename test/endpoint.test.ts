@@ -57,7 +57,7 @@ describe('publishEndpoint and discoverEndpoint', () => {
 
   it('pass the certificate of the gate to workers', async () => {
     const artifacts = new MemoryArtifacts();
-    const { cert } = makeCertificate();
+    const { cert } = await makeCertificate();
     await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', cert, artifacts.client());
     const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
     expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });

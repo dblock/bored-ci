@@ -406,8 +406,8 @@ describe('endpoint', () => {
     }
   });
 
-  it('parses the certificate that the gate speaks TLS with', () => {
-    const { cert } = makeCertificate();
+  it('parses the certificate that the gate speaks TLS with', async () => {
+    const { cert } = await makeCertificate();
     const text = JSON.stringify({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
     expect(parseEndpoint(text)).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
   });

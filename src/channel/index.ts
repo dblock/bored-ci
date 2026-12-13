@@ -91,14 +91,17 @@ export function hostChannel(options: HostOptions): HostedChannel {
       ? (challenge) => requestToken(audience(challenge, scope))
       : key && (async (challenge) => keyAnswer(await key)(challenge));
   // The gate speaks TLS with a certificate made for this run. Without a gate, there is nothing to speak it.
-  const certificate = auth === 'none' || !encrypt ? undefined : makeCertificate(new Date(), scope);
-  if (auth !== 'none' && !certificate) warn("The queue's traffic is not encrypted, since encrypt is false.");
+  const encrypted = auth !== 'none' && encrypt;
+  const certificate = encrypted ? makeCertificate(new Date(), scope) : undefined;
+  certificate?.catch(() => undefined);
+  if (auth !== 'none' && !encrypted) warn("The queue's traffic is not encrypted, since encrypt is false.");
 
   let gate: Gate | undefined;
   let tunneled: Awaited<ReturnType<typeof tunnel.kind.open>> | undefined;
   let passage: Passage | undefined;
   const opened = (async (): Promise<Endpoint> => {
-    const gateOptions = { log, scope, ...(certificate ? { certificate } : {}) };
+    const made = await certificate;
+    const gateOptions = { log, scope, ...(made ? { certificate: made } : {}) };
     const target = { host: '127.0.0.1', port };
     if (auth === 'oidc') {
       gate = await openGate(target, verifier(runClaims(await requestToken(scope)), undefined, scope), gateOptions);
@@ -112,17 +115,18 @@ export function hostChannel(options: HostOptions): HostedChannel {
 
   return {
     auth,
-    encrypted: certificate !== undefined,
+    encrypted,
     opened,
     async reach() {
       const address = await opened;
       if (!answer) return address;
-      passage = await openPassage(address, answer, { log, scope, ...(certificate ? { trust: certificate.cert } : {}) });
+      const trust = (await certificate)?.cert;
+      passage = await openPassage(address, answer, { log, scope, ...(trust === undefined ? {} : { trust }) });
       await passage.check();
       return passage;
     },
     async publish(extra = {}) {
-      await publishChannelEndpoint(id, await opened, auth, certificate?.cert, extra, options.artifacts);
+      await publishChannelEndpoint(id, await opened, auth, (await certificate)?.cert, extra, options.artifacts);
     },
     async close() {
       await Promise.allSettled([opened]);
