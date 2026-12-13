@@ -72,7 +72,7 @@ A worker job fails when a test that it ran failed, and the coordinator's job sum
 
 ## Documentation
 
-- Test runners: [RSpec](docs/runners/rspec.md), [Minitest](docs/runners/minitest.md), [Jest](docs/runners/jest.md), [Vitest](docs/runners/vitest.md), [Playwright](docs/runners/playwright.md), [pytest](docs/runners/pytest.md), [Go](docs/runners/go.md), [Cargo](docs/runners/cargo.md), or [any other](docs/runners/custom.md). The [Playwright demo](demo/playwright) runs browser tests on three workers.
+- Test runners: [RSpec](docs/runners/rspec.md), [Minitest](docs/runners/minitest.md), [Jest](docs/runners/jest.md), [Vitest](docs/runners/vitest.md), [Playwright](docs/runners/playwright.md), [pytest](docs/runners/pytest.md), [Go](docs/runners/go.md), [Cargo](docs/runners/cargo.md), or [any other](docs/runners/custom.md).
 - [Configuration](docs/configuration.md): the inputs and outputs of the actions.
 - [Workers and Processes](docs/workers.md): how many jobs to run, and how many processes in each.
 - [Several Queues](docs/queues.md): the same tests in several groups of workers, such as one for each operating system.
