@@ -9,4 +9,5 @@ async function main(): Promise<void> {
   await (role === 'coordinator' ? import('./coordinator.js') : import('./worker.js'));
 }
 
-main().catch((error: unknown) => core.setFailed(message(error)));
+// Settles once the role is chosen and its code has started.
+export const finished: Promise<void> = main().catch((error: unknown) => core.setFailed(message(error)));
