@@ -43,7 +43,7 @@ The same workflow measures a whole run: a coordinator and three workers run 60 t
 
 ## Continuous Integration
 
-The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. So do `Demo`, which runs the specs in `demo` end to end through the public tunnels, with OIDC tokens, and `Demo Key`, which does the same with the key in the Actions cache, on Linux, Windows and macOS. Each workflow cancels its superseded pull request runs, but never runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
+The `Test`, `Lint` and `Package` workflows run on every pull request and on `main`. So do the two demos, which run the specs in `demo` end to end through the public tunnels. `Demo` uses OIDC tokens. `Demo Key` uses the key in the Actions cache, with a worker on Linux, Windows and macOS. Each workflow cancels its superseded pull request runs, but never runs on `main`. Workflow, job and step names use title case. CI also checks workflows with [actionlint](https://github.com/rhysd/actionlint).
 
 ## Pull Requests
 
