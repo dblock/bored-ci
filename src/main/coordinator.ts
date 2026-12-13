@@ -267,4 +267,5 @@ async function run(): Promise<void> {
   }
 }
 
-run().catch((error: unknown) => core.setFailed(message(error)));
+// Settles when the coordinator is done, for whoever imports it, such as its tests.
+export const finished: Promise<void> = run().catch((error: unknown) => core.setFailed(message(error)));

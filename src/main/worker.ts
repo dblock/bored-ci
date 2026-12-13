@@ -239,4 +239,5 @@ function nothingLeft(): void {
   core.info('The coordinator already finished every task, so this worker has nothing to run.');
 }
 
-main().catch((error: unknown) => core.setFailed(message(error)));
+// Settles when the worker is done, for whoever imports it, such as its tests.
+export const finished: Promise<void> = main().catch((error: unknown) => core.setFailed(message(error)));
