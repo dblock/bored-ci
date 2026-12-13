@@ -4,3 +4,4 @@ import { spin } from './spin.js';
 test('cart takes about 2 seconds', () => {
   expect(spin(2000)).toBe(2000);
 }, 32000);
+// Takes the cart total.
