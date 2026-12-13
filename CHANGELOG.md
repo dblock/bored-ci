@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.1 (Next)
+## 0.7.0 (2026/12/13)
 
 - [#111](https://github.com/dblock/bored-ci/pull/111): Encrypted the queue's traffic. The coordinator makes a certificate for each run and publishes it with the address. The gate speaks TLS 1.3 with it, and workers trust that certificate alone, so whoever runs the tunnel can no longer read or change the traffic - [@dblock](https://github.com/dblock).
 - [#114](https://github.com/dblock/bored-ci/pull/114): Added the `encrypt` input, which is `true` by default and turns the TLS of the queue's traffic off when it is `false` - [@dblock](https://github.com/dblock).
@@ -22,7 +22,6 @@
 - [#151](https://github.com/dblock/bored-ci/pull/151): Moved the local worker recording out of the README, and linked the local worker documentation, which has it, from the introduction - [@dblock](https://github.com/dblock).
 - [#152](https://github.com/dblock/bored-ci/pull/152): Put the demo and the usage first in the local workers documentation, and cut its prose to short sentences - [@dblock](https://github.com/dblock).
 - [#153](https://github.com/dblock/bored-ci/pull/153): Added a release version badge to the README - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.6.0 (2026/12/13)
 
