@@ -4,7 +4,7 @@ import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
-import { openGate, openPassage, type Gate, type Passage } from '../gate.js';
+import { openGate, openPassage, type Answer, type Gate, type Passage } from '../gate.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
@@ -17,6 +17,7 @@ import {
   parseStandby,
   parseTimings,
 } from '../inputs.js';
+import { keyAnswer, keyVerifier, saveKey, type KeyCache } from '../key.js';
 import { audience, gated, requestToken, runClaims, verifier } from '../oidc.js';
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues, type Held, type Opened } from '../queues.js';
@@ -32,6 +33,12 @@ const cache: Cache = {
   available: () => actionsCache.isFeatureAvailable(),
   restore: (paths, key, prefixes) => actionsCache.restoreCache(paths, key, prefixes),
   save: (paths, key) => actionsCache.saveCache(paths, key),
+};
+
+// Entries with a key restore on every system, since workers run on other systems than the coordinator.
+const keyCache: KeyCache = {
+  restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
+  save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
 };
 
 // Whether workers have been told where the queue is, or else that the coordinator failed.
@@ -144,7 +151,23 @@ async function main(id: string, label: string | undefined): Promise<void> {
   let registry: Registry | undefined;
   const queues: Queue[] = [];
   // Decided before the store starts, so that a coordinator that requires a gate and cannot have one fails at once.
-  const oidc = gated(auth, core.warning);
+  const how = gated(auth, core.warning, process.env, cache.available());
+  // The key that workers prove themselves with where they get no OIDC tokens, saved before they hear of the queue.
+  const key =
+    how === 'key'
+      ? saveKey(id, keyCache).then((made) => {
+          core.setSecret(made);
+          core.info(
+            'The coordinator cannot get an OIDC token, so workers prove that they belong to this run with a key that it saved in the Actions cache.',
+          );
+          return made;
+        })
+      : undefined;
+  key?.catch(() => undefined);
+  const answer: Answer | undefined =
+    how === 'oidc'
+      ? (challenge) => requestToken(audience(challenge))
+      : key && (async (challenge) => keyAnswer(await key)(challenge));
   const port = await freePort();
   const starting = stopwatch
     .time(
@@ -155,10 +178,12 @@ async function main(id: string, label: string | undefined): Promise<void> {
     .then(() => stopwatch.time('store', startContainer(store.image, store.kind.port, port)))
     .then((started) => (container = started));
   const opening = (async () => {
-    if (oidc) {
+    if (how === 'oidc') {
       gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), {
         log: core.info,
       });
+    } else if (key) {
+      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), { log: core.info });
     }
     return (tunnel = await stopwatch.time('tunnel', kind.open(gate?.port ?? port, server, 60_000)));
   })();
@@ -212,8 +237,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (expected !== undefined) await joining.limit(expected);
     const opened = await opening;
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    if (oidc) {
-      passage = await openPassage(opened, (challenge) => requestToken(audience(challenge)), { log: core.info });
+    if (answer) {
+      passage = await openPassage(opened, answer, { log: core.info });
       await passage.check();
     }
     queues.push(await store.kind.connect(passage ?? opened, id, 60_000));
@@ -222,7 +247,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', listed.length);
-    await publishEndpoint(id, store.kind.name, opened, oidc ? 'oidc' : 'none');
+    await publishEndpoint(id, store.kind.name, opened, how);
     published = true;
     stopwatch.lap('publish');
 

@@ -167,47 +167,65 @@ describe('gated', () => {
   it('gates the queue with every oidc input when the coordinator can get a token', () => {
     const warn = vi.fn();
     for (const auth of ['oidc', 'oidc:required', 'oidc:optional'] as const) {
-      expect(gated(auth, warn, { ...token, ...fork })).toBe(true);
+      expect(gated(auth, warn, { ...token, ...fork })).toBe('oidc');
+      expect(gated(auth, warn, { ...token, ...fork }, true)).toBe('oidc');
     }
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('fails for oidc without a token, except in a pull request from a fork, where it warns', () => {
+  it('fails for oidc without a token, except in a pull request from a fork', () => {
     const warn = vi.fn();
     const error =
       'The coordinator cannot get an OIDC token, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission, or set auth to oidc:optional or none.';
     expect(() => gated('oidc', warn, {})).toThrow(error);
     expect(() => gated('oidc', warn, own)).toThrow(error);
+    expect(() => gated('oidc', warn, own, true)).toThrow(error);
     expect(warn).not.toHaveBeenCalled();
-    expect(gated('oidc', warn, fork)).toBe(false);
+    expect(gated('oidc', warn, fork)).toBe('none');
     expect(warn).toHaveBeenCalledWith(
-      "The coordinator cannot get an OIDC token in a pull request from a fork, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; set auth to oidc:required to run nothing instead.",
+      "The coordinator cannot get an OIDC token in a pull request from a fork, and this runner has no Actions cache to keep a key in, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; set auth to oidc:required to run nothing instead.",
     );
   });
 
   it('fails for oidc:required without a token, in a pull request from a fork too', () => {
     const warn = vi.fn();
     for (const env of [{}, fork]) {
-      expect(() => gated('oidc:required', warn, env)).toThrow(
+      expect(() => gated('oidc:required', warn, env, true)).toThrow(
         'The coordinator cannot get an OIDC token, and auth is oidc:required, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission.',
       );
     }
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('leaves the queue open with a warning for oidc:optional without a token', () => {
+  it('leaves the queue open with a warning for oidc:optional without a token or a cache', () => {
     const warn = vi.fn();
-    expect(gated('oidc:optional', warn, own)).toBe(false);
+    expect(gated('oidc:optional', warn, own)).toBe('none');
     expect(warn).toHaveBeenCalledWith(
-      "The coordinator cannot get an OIDC token, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
+      "The coordinator cannot get an OIDC token, and this runner has no Actions cache to keep a key in, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; give the coordinator and worker jobs the id-token: write permission, or set auth to none.",
     );
-    expect(gated('oidc:optional', warn, fork)).toBe(false);
+    expect(gated('oidc:optional', warn, fork)).toBe('none');
     expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/^The coordinator cannot get an OIDC token in a pull/));
+  });
+
+  it('has workers prove themselves with a key in the cache in a pull request from a fork, without a warning', () => {
+    const warn = vi.fn();
+    expect(gated('oidc', warn, fork, true)).toBe('key');
+    expect(gated('oidc:optional', warn, fork, true)).toBe('key');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('warns that other runs may restore the key for oidc:optional outside a pull request from a fork', () => {
+    const warn = vi.fn();
+    expect(gated('oidc:optional', warn, own, true)).toBe('key');
+    expect(warn).toHaveBeenCalledWith(
+      'The coordinator cannot get an OIDC token, so workers prove that they belong to this run with a key that it saves in the Actions cache, which other runs of this repository may restore; give the coordinator and worker jobs the id-token: write permission, or set auth to none.',
+    );
   });
 
   it('leaves the queue open without a warning for none', () => {
     const warn = vi.fn();
-    expect(gated('none', warn, token)).toBe(false);
+    expect(gated('none', warn, token)).toBe('none');
+    expect(gated('none', warn, fork, true)).toBe('none');
     expect(warn).not.toHaveBeenCalled();
   });
 });

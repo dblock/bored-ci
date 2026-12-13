@@ -1,3 +1,4 @@
+import * as actionsCache from '@actions/cache';
 import * as core from '@actions/core';
 import { message, sleep, type Endpoint } from '../client.js';
 import { runTasks } from '../commands.js';
@@ -10,6 +11,7 @@ import {
   previousResults,
 } from '../endpoint.js';
 import { openPassage, type Passage } from '../gate.js';
+import { keyAnswer, restoreKey, type KeyCache } from '../key.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -29,6 +31,19 @@ import { disagreement, parseSettings } from '../settings.js';
 import { Server, type Ran } from '../serve.js';
 import { findStore, type StoreKind } from '../stores/index.js';
 import { replay, work } from '../worker.js';
+
+// Entries with a key restore on every system, since workers run on other systems than the coordinator.
+const keyCache: KeyCache = {
+  restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
+  save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
+};
+
+// The key that the coordinator saved for the run, which no log shows.
+async function theKey(id: string): Promise<string> {
+  const key = await restoreKey(id, keyCache);
+  core.setSecret(key);
+  return key;
+}
 
 async function main(): Promise<void> {
   // The coordinator's id is the coordinator input, or else the name input, as it is the coordinator's.
@@ -154,8 +169,12 @@ async function runQueue(job: Job): Promise<void> {
   let passage: Passage | undefined;
   let queue;
   try {
-    if (endpoint.auth === 'oidc') {
-      passage = await openPassage(endpoint, (challenge) => requestToken(audience(challenge)), { log: core.info });
+    if (endpoint.auth !== 'none') {
+      const answer =
+        endpoint.auth === 'oidc'
+          ? (challenge: string) => requestToken(audience(challenge))
+          : keyAnswer(await theKey(id));
+      passage = await openPassage(endpoint, answer, { log: core.info });
       // Fails with the gate's reason, which connecting to the passage would hide behind its retries.
       await passage.check();
     }

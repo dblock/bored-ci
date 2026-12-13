@@ -2,6 +2,7 @@ import * as core from '@actions/core';
 import { readFileSync } from 'node:fs';
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { message } from './client.js';
+import type { Auth } from './endpoint.js';
 import type { Verify } from './gate.js';
 import type { AuthInput } from './inputs.js';
 
@@ -32,13 +33,20 @@ export function fromFork(env: NodeJS.ProcessEnv = process.env): boolean {
   }
 }
 
-// Whether the coordinator puts a gate in front of the queue for its auth input. Jobs get OIDC tokens only with the
-// id-token: write permission, which pull requests from forks never get. Without a token, oidc:optional leaves the queue
-// open with a warning, and oidc:required fails, so that a workflow runs nothing with an open queue; oidc does as
-// oidc:optional in a pull request from a fork, and else as oidc:required.
-export function gated(auth: AuthInput, warn: (line: string) => void, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (auth === 'none') return false;
-  if (canRequestToken(env)) return true;
+// How jobs prove that they belong to the run for the coordinator's auth input. Jobs get OIDC tokens only with the
+// id-token: write permission, which pull requests from forks never get. Without a token, oidc:required fails, so that a
+// workflow runs nothing without OIDC tokens, and oidc:optional has workers prove themselves with a key in the Actions
+// cache, with a warning, since other runs may restore it; oidc does as oidc:optional in a pull request from a fork,
+// where only runs of that pull request can restore the key, so without a warning, and else as oidc:required. A runner
+// without the cache can keep no key, which leaves the queue open with a warning.
+export function gated(
+  auth: AuthInput,
+  warn: (line: string) => void,
+  env: NodeJS.ProcessEnv = process.env,
+  cache = false,
+): Auth {
+  if (auth === 'none') return 'none';
+  if (canRequestToken(env)) return 'oidc';
   if (auth === 'oidc:required') {
     throw new Error(
       'The coordinator cannot get an OIDC token, and auth is oidc:required, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission.',
@@ -50,10 +58,18 @@ export function gated(auth: AuthInput, warn: (line: string) => void, env: NodeJS
       'The coordinator cannot get an OIDC token, so it runs nothing rather than leave the queue open; give the coordinator and worker jobs the id-token: write permission, or set auth to oidc:optional or none.',
     );
   }
+  if (cache) {
+    if (!fork) {
+      warn(
+        'The coordinator cannot get an OIDC token, so workers prove that they belong to this run with a key that it saves in the Actions cache, which other runs of this repository may restore; give the coordinator and worker jobs the id-token: write permission, or set auth to none.',
+      );
+    }
+    return 'key';
+  }
   warn(
-    `The coordinator cannot get an OIDC token${fork ? ' in a pull request from a fork' : ''}, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; ${fork ? 'set auth to oidc:required to run nothing instead.' : 'give the coordinator and worker jobs the id-token: write permission, or set auth to none.'}`,
+    `The coordinator cannot get an OIDC token${fork ? ' in a pull request from a fork' : ''}, and this runner has no Actions cache to keep a key in, so workers connect without proving that they belong to this run, and anyone who learns the queue's address can use it; ${fork ? 'set auth to oidc:required to run nothing instead.' : 'give the coordinator and worker jobs the id-token: write permission, or set auth to none.'}`,
   );
-  return false;
+  return 'none';
 }
 
 export async function requestToken(forAudience: string): Promise<string> {

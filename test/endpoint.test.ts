@@ -47,6 +47,15 @@ describe('publishEndpoint and discoverEndpoint', () => {
     expect(lines).toEqual(['Waiting for the coordinator to publish queue-endpoint-1.']);
   });
 
+  it('tell workers to prove themselves with the key in the cache, or not at all', async () => {
+    for (const auth of ['key', 'none'] as const) {
+      const artifacts = new MemoryArtifacts();
+      await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, auth, artifacts.client());
+      const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
+      expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth });
+    }
+  });
+
   it('keep waiting until the coordinator publishes, logging errors other than a missing artifact', async () => {
     const artifacts = new MemoryArtifacts();
     artifacts.failures = 1;

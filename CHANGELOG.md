@@ -12,6 +12,7 @@
 - [#100](https://github.com/dblock/bored-ci/pull/100): Let `list: files:60s` split slow pytest files into their tests - [@dblock](https://github.com/dblock).
 - [#101](https://github.com/dblock/bored-ci/pull/101): Let `list: files:60s` split slow Go packages into their tests - [@dblock](https://github.com/dblock).
 - [#102](https://github.com/dblock/bored-ci/pull/102): Let `list: files:60s` split slow Vitest files into their tests, which `serve: vitest` runs by line - [@dblock](https://github.com/dblock).
+- [#105](https://github.com/dblock/bored-ci/pull/105): Closed the queue in pull requests from forks, whose jobs get no OIDC tokens: workers there prove that they belong to the run with a key that the coordinator saves in the Actions cache, which only runs of that pull request can restore, and `auth: oidc:optional` uses the key wherever there is no token - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.5.0 (2026/12/06)
