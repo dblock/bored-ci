@@ -16,7 +16,9 @@ import { message } from '../client.js';
 // certificate that the coordinator made for the run, and the passage then trusts that certificate and no other. The
 // handshake and the store's protocol both go inside it, and the tunnel only carries bytes that it cannot read or change.
 // The greeting names the protocol and its version, which changes when the handshake changes incompatibly.
-const VERSION = 1;
+const VERSION = 2;
+
+const CLOSED = 'The connection closed during the handshake.';
 const greetingOf = (scope: string) => `${scope}-gate ${VERSION}`;
 const MAX_LINE = 16 * 1024;
 
@@ -31,14 +33,19 @@ export interface GateOptions {
   log?: (line: string) => void;
   // The certificate and key that the gate speaks TLS with. Without them, it speaks the plain protocol.
   certificate?: Certificate;
+  // The only client certificate, in PEM, that the gate lets through the TLS handshake. Without it, any client may go on
+  // to the handshake of lines. It needs a certificate to speak TLS with.
+  clients?: string;
   // The first word of the greeting, which the passage must have too.
   scope?: string;
 }
 
-export interface PassageOptions extends Omit<GateOptions, 'certificate'> {
+export interface PassageOptions extends Omit<GateOptions, 'certificate' | 'clients'> {
   // The only certificate, in PEM, that the passage trusts the gate to present. Without it, the passage speaks the
   // plain protocol.
   trust?: string;
+  // The certificate and key that the passage shows the gate, when the gate asks clients for one.
+  identity?: Certificate;
 }
 
 export interface Gate {
@@ -80,7 +87,7 @@ function readLine(socket: Socket, timeoutMs: number, read: Buffer = Buffer.alloc
         finish({ line: buffer.subarray(0, end).toString().replace(/\r$/, ''), rest: buffer.subarray(end + 1) });
       } else if (buffer.length > MAX_LINE) finish(new Error('The handshake line is too long.'));
     };
-    const onClose = () => finish(new Error('The connection closed during the handshake.'));
+    const onClose = () => finish(new Error(CLOSED));
     const timer = setTimeout(
       () => finish(new Error(`The handshake took longer than ${timeoutMs / 1000} second(s).`)),
       timeoutMs,
@@ -107,7 +114,7 @@ function join(first: Socket, second: Socket, rest: Buffer): void {
 // Opens a socket whose errors close it rather than crash the process, waiting until it connects, and with TLS until the
 // certificate has checked out: only the one given is trusted, whatever name the endpoint has, since the certificate
 // stands for the coordinator and the tunnel's host is not its name.
-async function open(endpoint: Endpoint, sockets: Set<Socket>, trust?: string): Promise<Socket> {
+async function open(endpoint: Endpoint, sockets: Set<Socket>, trust?: string, identity?: Certificate): Promise<Socket> {
   if (trust === undefined) {
     const socket = track(connect(endpoint.port, endpoint.host), sockets);
     await once(socket, 'connect');
@@ -118,6 +125,7 @@ async function open(endpoint: Endpoint, sockets: Set<Socket>, trust?: string): P
       host: endpoint.host,
       port: endpoint.port,
       ca: trust,
+      ...(identity ? { cert: identity.cert, key: identity.key } : {}),
       minVersion: 'TLSv1.3',
       checkServerIdentity: () => undefined,
     }),
@@ -147,6 +155,8 @@ function track(socket: Socket, sockets: Set<Socket>): Socket {
 
 interface Listening {
   certificate?: Certificate | undefined;
+  // The only client certificate that the TLS handshake lets through.
+  clients?: string | undefined;
   // How long a client has to finish the TLS handshake, which it need not do before it sends its first line.
   timeoutMs: number;
   // Called with a client that fails the TLS handshake, which no connection then follows.
@@ -156,12 +166,18 @@ interface Listening {
 async function listen(
   handle: (socket: Socket) => void,
   sockets: Set<Socket>,
-  { certificate, timeoutMs, refused }: Listening,
+  { certificate, clients, timeoutMs, refused }: Listening,
 ): Promise<{ port: number; close(): void }> {
   const connection = (socket: Socket) => handle(track(socket, sockets));
   const server: Server = certificate
     ? createTlsServer(
-        { cert: certificate.cert, key: certificate.key, minVersion: 'TLSv1.3', handshakeTimeout: timeoutMs },
+        {
+          cert: certificate.cert,
+          key: certificate.key,
+          minVersion: 'TLSv1.3',
+          handshakeTimeout: timeoutMs,
+          ...(clients === undefined ? {} : { requestCert: true, rejectUnauthorized: true, ca: clients }),
+        },
         connection,
       ).on('tlsClientError', (error, socket) => {
         refused?.(error);
@@ -183,7 +199,9 @@ async function listen(
 
 // Opens the gate on a local port, in front of the store at target.
 export async function openGate(target: Endpoint, verify: Verify, options: GateOptions = {}): Promise<Gate> {
-  const { timeoutMs = 10_000, log = () => undefined, certificate, scope = DEFAULT_SCOPE } = options;
+  const { timeoutMs = 10_000, log = () => undefined, certificate, clients, scope = DEFAULT_SCOPE } = options;
+  if (clients !== undefined && !certificate)
+    throw new Error('A gate that checks the certificates of clients must speak TLS.');
   const greeting = greetingOf(checkScope(scope));
   const sockets = new Set<Socket>();
   const refused = (error: Error) => log(`Refused a connection: ${reason(error)}.`);
@@ -206,7 +224,7 @@ export async function openGate(target: Endpoint, verify: Verify, options: GateOp
         });
     },
     sockets,
-    { certificate, timeoutMs, refused },
+    { certificate, clients, timeoutMs, refused },
   );
 }
 
@@ -218,10 +236,19 @@ async function pass(
   sockets: Set<Socket>,
   scope: string,
   trust?: string,
+  identity?: Certificate,
 ): Promise<Line & { socket: Socket }> {
-  const socket = await open(remote, sockets, trust);
+  const socket = await open(remote, sockets, trust, identity);
   try {
-    const greeting = await readLine(socket, timeoutMs);
+    const greeting = await readLine(socket, timeoutMs).catch((error: unknown) => {
+      // A gate that checks certificates closes the connection of a client that has none, or the wrong one, before any line.
+      if (trust !== undefined && message(error) === CLOSED) {
+        throw new Error(
+          `The coordinator closed the connection before it greeted this worker, which it does when it does not accept the certificate of this job${identity ? '' : ', which has none'}.`,
+        );
+      }
+      throw error;
+    });
     const expected = greetingOf(scope);
     if (!greeting.line.startsWith(`${expected} `)) {
       throw new Error(`The coordinator did not greet this worker as a ${scope} gate of version ${VERSION} does.`);
@@ -240,14 +267,14 @@ async function pass(
 
 // Opens a passage on a local port that carries each connection through the gate at remote.
 export async function openPassage(remote: Endpoint, answer: Answer, options: PassageOptions = {}): Promise<Passage> {
-  const { timeoutMs = 10_000, log = () => undefined, trust, scope = DEFAULT_SCOPE } = options;
+  const { timeoutMs = 10_000, log = () => undefined, trust, identity, scope = DEFAULT_SCOPE } = options;
   checkScope(scope);
   const sockets = new Set<Socket>();
   const server = await listen(
     (local) => {
       // Holds what the client sends until the gate lets the connection through.
       local.pause();
-      pass(remote, answer, timeoutMs, sockets, scope, trust)
+      pass(remote, answer, timeoutMs, sockets, scope, trust, identity)
         .then(({ socket, rest }) => {
           if (rest.length > 0) local.write(rest);
           join(socket, local, Buffer.alloc(0));
@@ -265,7 +292,7 @@ export async function openPassage(remote: Endpoint, answer: Answer, options: Pas
     host: '127.0.0.1',
     port: server.port,
     check: async () => {
-      (await pass(remote, answer, timeoutMs, sockets, scope, trust)).socket.destroy();
+      (await pass(remote, answer, timeoutMs, sockets, scope, trust, identity)).socket.destroy();
     },
     close: server.close,
   };

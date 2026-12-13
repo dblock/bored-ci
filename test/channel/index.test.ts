@@ -111,10 +111,12 @@ describe('hostChannel and joinChannel', () => {
     expect(joined.endpoint.port).not.toBe(published.port);
     await expect(exchange(hosted.channel, joined)).resolves.toEqual(['task-one']);
 
-    // The key stays out of the logs of both sides.
-    expect(hosted.hidden).toHaveLength(1);
+    // The private key stays out of the logs of both sides, line by line, and out of what is published.
+    expect(hosted.hidden.length).toBeGreaterThan(0);
     expect(hidden).toEqual(hosted.hidden);
-    expect(JSON.stringify([hosted.logs, hosted.warnings, published])).not.toContain(hosted.hidden[0]);
+    for (const line of hosted.hidden) {
+      expect(JSON.stringify([hosted.logs, hosted.warnings, published])).not.toContain(line);
+    }
     expect(hosted.logs).toContain(
       'Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.',
     );
@@ -147,15 +149,12 @@ describe('hostChannel and joinChannel', () => {
     ).rejects.toThrow('not "a b"');
   });
 
-  it('keeps the gate but sends the traffic plain with encrypt false, and warns', async () => {
-    const hosted = host({ encrypt: false });
-    expect(hosted.channel).toMatchObject({ auth: 'key', encrypted: false });
-    expect(hosted.warnings).toEqual(["The queue's traffic is not encrypted, since encrypt is false."]);
-    await hosted.channel.publish({ store: 'valkey' });
-    const { joined, published } = await joinedBy(hosted);
-    expect(published).toMatchObject({ auth: 'key' });
-    expect(published.cert).toBeUndefined();
-    await expect(exchange(hosted.channel, joined)).resolves.toEqual(['task-one']);
+  it('takes TLS with a key, so it runs nothing rather than send the queue in the clear with encrypt false', () => {
+    const { tunnel } = host();
+    expect(() => host({ encrypt: false })).toThrow(
+      'Workers prove themselves with a certificate when auth is key, which takes TLS, so the coordinator runs nothing rather than send the queue in the clear; set encrypt to true, or auth to oidc or none.',
+    );
+    expect(tunnel.opened).toEqual([]);
   });
 
   it('puts nothing in front of the queue with auth none, and joining returns the public address', async () => {

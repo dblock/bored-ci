@@ -42,7 +42,7 @@ inputs:
     description: How jobs prove that they belong to the run before they reach the queue. auto, the default, uses GitHub OIDC tokens, which take the id-token permission, and in pull requests from forks a key that the coordinator saves in the Actions cache. oidc uses OIDC tokens alone. key uses the key alone. none leaves the queue open.
     default: auto
   encrypt:
-    description: Whether the queue's traffic is encrypted with TLS, with a certificate that the coordinator makes for the run, so that whoever runs the tunnel cannot read or change it. true, the default, encrypts whenever auth leaves a gate on. false leaves the traffic plain. Workers follow what the coordinator publishes.
+    description: Whether the queue's traffic is encrypted with TLS, with a certificate that the coordinator makes for the run, so that whoever runs the tunnel cannot read or change it. true, the default, encrypts whenever auth leaves a gate on. false leaves the traffic plain, which auth key does not allow. Workers follow what the coordinator publishes.
     default: 'true'
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com.

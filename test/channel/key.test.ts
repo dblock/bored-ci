@@ -1,9 +1,19 @@
+import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { makeCertificate } from '../../src/channel/certificate.js';
 import { openGate, openPassage } from '../../src/channel/gate.js';
-import { keyPath, keyAnswer, keyName, keyVerifier, restoreKey, saveKey, sign } from '../../src/channel/key.js';
+import {
+  certificateAnswer,
+  certificateVerifier,
+  keyName,
+  keyPath,
+  restoreKey,
+  saveKey,
+  secretLines,
+} from '../../src/channel/key.js';
 import { connectValkey } from '../../src/stores/valkey.js';
 import { MemoryCache } from '../helpers/memory-cache.js';
 import { endpoint, prefix } from '../valkey.js';
@@ -31,9 +41,9 @@ describe('saveKey and restoreKey', () => {
     const cache = new MemoryCache(coordinator);
     const mine = await saveKey('queue', cache, coordinator, 'cache');
     const theirs = await saveKey('queue', cache, coordinator);
-    expect(mine).not.toBe(theirs);
-    await expect(restoreKey('queue', cache.in(worker), { workspace: worker, scope: 'cache' })).resolves.toBe(mine);
-    await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toBe(theirs);
+    expect(mine).not.toEqual(theirs);
+    await expect(restoreKey('queue', cache.in(worker), { workspace: worker, scope: 'cache' })).resolves.toEqual(mine);
+    await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toEqual(theirs);
     expect(new Set(cache.paths.flat())).toEqual(new Set(['.cache-key/key', keyPath()]));
     await expect(saveKey('queue', cache, coordinator, 'No')).rejects.toThrow('not "No"');
     await expect(restoreKey('queue', cache, { scope: 'No' })).rejects.toThrow('not "No"');
@@ -43,11 +53,13 @@ describe('saveKey and restoreKey', () => {
     const [coordinator, worker] = [workspace(), workspace()];
     const cache = new MemoryCache(coordinator);
     const key = await saveKey('queue', cache, coordinator);
-    expect(key).toMatch(/^[0-9a-f]{64}$/);
-    expect(await saveKey('other', cache, coordinator)).not.toBe(key);
+    expect(key.cert).toMatch(/^-----BEGIN CERTIFICATE-----\n/);
+    expect(key.key).toMatch(/^-----BEGIN PRIVATE KEY-----\n/);
+    expect(new X509Certificate(key.cert).subject).toBe('CN=bored-ci-worker');
+    expect(await saveKey('other', cache, coordinator)).not.toEqual(key);
     expect(existsSync(join(coordinator, '.bored-ci-key'))).toBe(false);
 
-    await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toBe(key);
+    await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toEqual(key);
     expect(existsSync(join(worker, '.bored-ci-key'))).toBe(false);
     // The cache ties entries to their paths, so every system gives the same one.
     expect(new Set(cache.paths.flat())).toEqual(new Set([keyPath()]));
@@ -60,7 +72,7 @@ describe('saveKey and restoreKey', () => {
     try {
       const cache = new MemoryCache(dir);
       const key = await saveKey('queue', cache);
-      await expect(restoreKey('queue', cache)).resolves.toBe(key);
+      await expect(restoreKey('queue', cache)).resolves.toEqual(key);
     } finally {
       if (previous === undefined) delete process.env.GITHUB_WORKSPACE;
       else process.env.GITHUB_WORKSPACE = previous;
@@ -82,7 +94,7 @@ describe('saveKey and restoreKey', () => {
     const cache = new MemoryCache(dir);
     const key = await saveKey('queue', cache, dir);
     cache.misses = 2;
-    await expect(restoreKey('queue', cache, { workspace: dir, attempts: 3, delayMs: 1 })).resolves.toBe(key);
+    await expect(restoreKey('queue', cache, { workspace: dir, attempts: 3, delayMs: 1 })).resolves.toEqual(key);
   });
 
   it('fails when the cache has no key, or holds something else', async () => {
@@ -93,6 +105,12 @@ describe('saveKey and restoreKey', () => {
     );
     expect(cache.paths).toHaveLength(2);
 
+    for (const held of ['not a key', '{}', JSON.stringify({ cert: 'x', key: 'y' })]) {
+      cache.entries.set(keyName('queue'), held);
+      await expect(restoreKey('queue', cache, { workspace: dir })).rejects.toThrow(
+        'The Actions cache holds no key where the coordinator saved one for this run.',
+      );
+    }
     cache.entries.set(keyName('queue'), 'not a key');
     await expect(restoreKey('queue', cache, { workspace: dir })).rejects.toThrow(
       'The Actions cache holds no key where the coordinator saved one for this run.',
@@ -101,38 +119,56 @@ describe('saveKey and restoreKey', () => {
   });
 });
 
-describe('keyAnswer and keyVerifier', () => {
-  const key = 'ab'.repeat(32);
-  const other = 'cd'.repeat(32);
-
-  it('accept the hash of the challenge with the same key', async () => {
-    const answer = await keyAnswer(key)('challenge');
-    expect(answer).toBe(sign(key, 'challenge'));
-    expect(answer).toMatch(/^[0-9a-f]{64}$/);
-    expect(answer).not.toContain(key);
-    await expect(keyVerifier(key)(answer, 'challenge')).resolves.toBeUndefined();
-  });
-
-  it('refuse an answer for another challenge, made with another key, or of another length', async () => {
-    const error = 'The answer was not made with the key of this run.';
-    await expect(keyVerifier(key)(sign(key, 'challenge'), 'another')).rejects.toThrow(error);
-    await expect(keyVerifier(key)(sign(other, 'challenge'), 'challenge')).rejects.toThrow(error);
-    await expect(keyVerifier(key)('', 'challenge')).rejects.toThrow(error);
-    await expect(keyVerifier(key)(key, 'challenge')).rejects.toThrow(error);
+describe('secretLines', () => {
+  it('are the lines of the private key, and not its header or footer', async () => {
+    const { key } = await makeCertificate();
+    const lines = secretLines(key);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('')).toBe(
+      key
+        .split('\n')
+        .filter((line) => !line.startsWith('-----') && line !== '')
+        .join(''),
+    );
+    expect(lines.every((line) => !line.includes('-----'))).toBe(true);
   });
 });
 
-describe('a gate with a key', () => {
+describe('certificateAnswer and certificateVerifier', () => {
+  it('accept the answer that says the client has a certificate, and nothing else', async () => {
+    const answer = await certificateAnswer('challenge');
+    await expect(certificateVerifier(answer, 'challenge')).resolves.toBeUndefined();
+    for (const wrong of ['', 'password', 'certificate ']) {
+      await expect(certificateVerifier(wrong, 'challenge')).rejects.toThrow(
+        'The client did not answer with the certificate of this run.',
+      );
+    }
+  });
+});
+
+describe('a gate with a client certificate', () => {
   const closers: (() => void)[] = [];
   afterEach(() => closers.splice(0).forEach((close) => close()));
 
-  it('lets a worker with the key through to the store, and refuses one without', async () => {
-    const key = 'ab'.repeat(32);
-    const gate = await openGate(endpoint, keyVerifier(key), { timeoutMs: 2_000 });
+  async function opened() {
+    const server = await makeCertificate();
+    const client = await makeCertificate(new Date(), 'bored-ci-worker');
+    const gate = await openGate(endpoint, certificateVerifier, {
+      timeoutMs: 2_000,
+      certificate: server,
+      clients: client.cert,
+    });
     closers.push(() => gate.close());
-    const remote = { host: '127.0.0.1', port: gate.port };
+    return { server, client, remote: { host: '127.0.0.1', port: gate.port } };
+  }
 
-    const passage = await openPassage(remote, keyAnswer(key), { timeoutMs: 2_000 });
+  it('lets a worker with the certificate through to the store', async () => {
+    const { server, client, remote } = await opened();
+    const passage = await openPassage(remote, certificateAnswer, {
+      timeoutMs: 2_000,
+      trust: server.cert,
+      identity: client,
+    });
     closers.push(() => passage.close());
     await passage.check();
     const queue = await connectValkey(passage, prefix(), 5_000);
@@ -141,9 +177,31 @@ describe('a gate with a key', () => {
     } finally {
       await queue.close();
     }
+  });
 
-    const outsider = await openPassage(remote, keyAnswer('cd'.repeat(32)), { timeoutMs: 2_000 });
-    closers.push(() => outsider.close());
-    await expect(outsider.check()).rejects.toThrow('The answer was not made with the key of this run.');
+  it('has to speak TLS to check certificates', async () => {
+    const { cert } = await makeCertificate();
+    await expect(openGate(endpoint, certificateVerifier, { clients: cert })).rejects.toThrow(
+      'A gate that checks the certificates of clients must speak TLS.',
+    );
+  });
+
+  it('refuses a worker without one, and one with another, before it can send a line', async () => {
+    const { server, remote } = await opened();
+    const stranger = await makeCertificate(new Date(), 'bored-ci-worker');
+    const expected = (suffix: string) =>
+      `The coordinator closed the connection before it greeted this worker, which it does when it does not accept the certificate of this job${suffix}.`;
+    for (const [identity, suffix] of [
+      [undefined, ', which has none'],
+      [stranger, ''],
+    ] as const) {
+      const outsider = await openPassage(remote, certificateAnswer, {
+        timeoutMs: 2_000,
+        trust: server.cert,
+        ...(identity ? { identity } : {}),
+      });
+      closers.push(() => outsider.close());
+      await expect(outsider.check()).rejects.toThrow(expected(suffix));
+    }
   });
 });
