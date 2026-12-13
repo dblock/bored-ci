@@ -39,17 +39,10 @@ function der(tag: number, ...parts: Buffer[]): Buffer {
   return Buffer.concat([Buffer.from([tag]), derLength(body.length), body]);
 }
 
-// An object identifier from its numbers: the first two share a byte, and each other number takes as many bytes as it
-// needs, seven bits at a time, with the high bit set on all but the last.
+// An object identifier from its numbers: the first two share a byte, and each other number takes a byte, so that none
+// may be above 127. The two that this file needs are below that.
 function objectIdentifier(first: number, second: number, ...rest: number[]): Buffer {
-  const bytes = [first * 40 + second];
-  for (const number of rest) {
-    const group = [number % 128];
-    for (let left = Math.floor(number / 128); left > 0; left = Math.floor(left / 128))
-      group.unshift((left % 128) | 0x80);
-    bytes.push(...group);
-  }
-  return der(OBJECT_IDENTIFIER, Buffer.from(bytes));
+  return der(OBJECT_IDENTIFIER, Buffer.from([first * 40 + second, ...rest]));
 }
 
 // UTCTime, such as 261213054613Z, which covers the years up to 2049.
@@ -64,12 +57,13 @@ function pem(body: Buffer): string {
   return `-----BEGIN CERTIFICATE-----\n${lines}\n-----END CERTIFICATE-----\n`;
 }
 
-// Makes a certificate and its key: an elliptic curve P-256 key pair, and an X.509 certificate that it signed itself,
-// with SHA-256. The certificate has no extensions, which a certificate that is trusted by name does not need.
+// Makes a certificate and its key: an Ed25519 key pair, and an X.509 certificate that it signed itself. The certificate
+// has no extensions, which a certificate that is trusted by name does not need.
 export function makeCertificate(now: Date = new Date()): Certificate {
-  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  // ecdsa-with-SHA256, which names the algorithm twice: in the certificate to be signed, and beside the signature.
-  const algorithm = der(SEQUENCE, objectIdentifier(1, 2, 840, 10045, 4, 3, 2));
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  // Ed25519, which names the algorithm twice: in the certificate to be signed, and beside the signature. It takes no
+  // parameters, and it hashes the message itself, so there is no digest to choose.
+  const algorithm = der(SEQUENCE, objectIdentifier(1, 3, 101, 112));
   const name = der(
     SEQUENCE,
     der(SET, der(SEQUENCE, objectIdentifier(2, 5, 4, 3), der(UTF8_STRING, Buffer.from('bored-ci')))),
@@ -92,7 +86,7 @@ export function makeCertificate(now: Date = new Date()): Certificate {
     name,
     publicKey.export({ type: 'spki', format: 'der' }),
   );
-  const signature = sign('sha256', toBeSigned, { key: privateKey, dsaEncoding: 'der' });
+  const signature = sign(null, toBeSigned, privateKey);
   const certificate = der(SEQUENCE, toBeSigned, algorithm, der(BIT_STRING, Buffer.from([0]), signature));
   return { cert: pem(certificate), key: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string };
 }

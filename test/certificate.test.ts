@@ -20,8 +20,7 @@ describe('makeCertificate', () => {
     expect(parsed.verify(parsed.publicKey)).toBe(true);
     expect(parsed.checkIssued(parsed)).toBe(true);
     expect(parsed.checkPrivateKey(createPrivateKey(key))).toBe(true);
-    expect(parsed.publicKey.asymmetricKeyType).toBe('ec');
-    expect(parsed.publicKey.asymmetricKeyDetails?.namedCurve).toBe('prime256v1');
+    expect(parsed.publicKey.asymmetricKeyType).toBe('ed25519');
     expect(parsed.ca).toBe(false);
   });
 
