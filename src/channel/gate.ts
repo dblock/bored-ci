@@ -3,8 +3,8 @@ import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { connect as connectTls, createServer as createTlsServer } from 'node:tls';
 import type { Certificate } from './certificate.js';
-import type { Endpoint } from './client.js';
-import { message } from './client.js';
+import type { Endpoint } from '../client.js';
+import { message } from '../client.js';
 
 // Anyone who learns the tunnel's address can open a connection through it, so the coordinator puts a gate in front of
 // the store. The gate sends a line with a new challenge, reads one line in answer, and passes the connection on to the

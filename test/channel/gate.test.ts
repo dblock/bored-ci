@@ -1,11 +1,11 @@
 import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Server } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Endpoint } from '../src/client.js';
-import { makeCertificate, type Certificate } from '../src/certificate.js';
-import { openGate, openPassage, type Gate, type Passage } from '../src/gate.js';
-import { connectValkey } from '../src/stores/valkey.js';
-import { endpoint, fixed, prefix } from './valkey.js';
+import type { Endpoint } from '../../src/client.js';
+import { makeCertificate, type Certificate } from '../../src/channel/certificate.js';
+import { openGate, openPassage, type Gate, type Passage } from '../../src/channel/gate.js';
+import { connectValkey } from '../../src/stores/valkey.js';
+import { endpoint, fixed, prefix } from '../valkey.js';
 
 const closers: (() => void)[] = [];
 afterEach(() => closers.splice(0).forEach((close) => close()));
