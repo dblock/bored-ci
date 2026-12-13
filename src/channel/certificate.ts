@@ -1,4 +1,5 @@
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { DEFAULT_SCOPE } from './scope.js';
 
 // The coordinator makes a certificate for each run, so that workers can tell its gate from someone in the middle of the
 // tunnel and talk to it in private. The certificate is the gate's alone: it is signed with its own key, and workers
@@ -59,14 +60,14 @@ function pem(body: Buffer): string {
 
 // Makes a certificate and its key: an Ed25519 key pair, and an X.509 certificate that it signed itself. The certificate
 // has no extensions, which a certificate that is trusted by name does not need.
-export function makeCertificate(now: Date = new Date()): Certificate {
+export function makeCertificate(now: Date = new Date(), commonName: string = DEFAULT_SCOPE): Certificate {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   // Ed25519, which names the algorithm twice: in the certificate to be signed, and beside the signature. It takes no
   // parameters, and it hashes the message itself, so there is no digest to choose.
   const algorithm = der(SEQUENCE, objectIdentifier(1, 3, 101, 112));
   const name = der(
     SEQUENCE,
-    der(SET, der(SEQUENCE, objectIdentifier(2, 5, 4, 3), der(UTF8_STRING, Buffer.from('bored-ci')))),
+    der(SET, der(SEQUENCE, objectIdentifier(2, 5, 4, 3), der(UTF8_STRING, Buffer.from(commonName)))),
   );
   // A positive number with no leading zero byte, so that its encoding is the shortest.
   const serial = randomBytes(16);

@@ -1,3 +1,4 @@
+import { X509Certificate } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,7 +67,7 @@ function host(extra: Partial<HostOptions> = {}) {
   return { channel, logs, warnings, hidden, artifacts, tunnel, cache };
 }
 
-async function joinedBy(hosted: ReturnType<typeof host>, id = 'queue') {
+async function joinedBy(hosted: ReturnType<typeof host>, id = 'queue', scope?: string) {
   const published = await discoverEndpoint(id, 1_000, 10, () => undefined, hosted.artifacts.client());
   const elsewhere = workspace();
   const hidden: string[] = [];
@@ -76,6 +77,7 @@ async function joinedBy(hosted: ReturnType<typeof host>, id = 'queue') {
     log: () => undefined,
     hide: (secret) => hidden.push(secret),
     workspace: elsewhere,
+    ...(scope === undefined ? {} : { scope }),
   });
   closers.push(() => joined.close());
   return { joined, published, hidden };
@@ -117,6 +119,32 @@ describe('hostChannel and joinChannel', () => {
       'Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.',
     );
     expect(hosted.tunnel.opened).toHaveLength(1);
+  });
+
+  it('puts its names under the scope that it is given, which workers must share', async () => {
+    const hosted = host({ scope: 'cache' });
+    await hosted.channel.publish({ store: 'valkey' });
+    const { joined, published } = await joinedBy(hosted, 'queue', 'cache');
+    await expect(exchange(hosted.channel, joined)).resolves.toEqual(['task-one']);
+    expect([...hosted.cache.entries.keys()]).toEqual([expect.stringMatching(/^cache-key-queue:/)]);
+    expect(published.cert).toMatch(/^-----BEGIN CERTIFICATE-----/);
+    expect(new X509Certificate(published.cert!).subject).toBe('CN=cache');
+  });
+
+  it('rejects a scope that is not lower case words joined by hyphens, on either side', async () => {
+    expect(() => host({ scope: 'Cache' })).toThrow('not "Cache"');
+    const hosted = host();
+    await hosted.channel.publish({ store: 'valkey' });
+    const published = await discoverEndpoint('queue', 1_000, 10, () => undefined, hosted.artifacts.client());
+    await expect(
+      joinChannel(published, {
+        id: 'queue',
+        keyCache: hosted.cache,
+        log: () => undefined,
+        hide: () => undefined,
+        scope: 'a b',
+      }),
+    ).rejects.toThrow('not "a b"');
   });
 
   it('keeps the gate but sends the traffic plain with encrypt false, and warns', async () => {

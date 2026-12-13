@@ -65,6 +65,13 @@ describe('runClaims', () => {
   });
 });
 
+describe('audience', () => {
+  it('takes the scope of the channel', () => {
+    expect(audience('abc')).toBe('bored-ci:abc');
+    expect(audience('abc', 'cache')).toBe('cache:abc');
+  });
+});
+
 describe('verifier', () => {
   const own = { iss: ISSUER, ...RUN };
 

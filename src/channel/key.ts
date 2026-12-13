@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Answer, Verify } from './gate.js';
+import { checkScope, DEFAULT_SCOPE } from './scope.js';
 
 // Jobs that cannot get OIDC tokens, as in pull requests from forks, prove that they belong to a run with a key that the
 // coordinator makes for the run and saves in the Actions cache. Only jobs can restore from the cache, and an entry that
@@ -21,7 +22,9 @@ export interface KeyCache {
 
 // The file that holds the key while it is saved or restored, in the workspace. The cache ties entries to their paths,
 // so the path is the same on every system, which a path outside the workspace is not.
-export const KEY_PATH = '.bored-ci-key/key';
+export function keyPath(scope = DEFAULT_SCOPE): string {
+  return `.${scope}-key/key`;
+}
 
 const KEY_BYTES = 32;
 
@@ -30,12 +33,13 @@ export function keyName(
   id: string,
   run = process.env.GITHUB_RUN_ID ?? '0',
   attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1',
+  scope = DEFAULT_SCOPE,
 ): string {
-  return `bored-ci-key-${id}:${run}-${attempt}`;
+  return `${scope}-key-${id}:${run}-${attempt}`;
 }
 
-function keyFile(workspace: string): string {
-  return join(workspace, KEY_PATH);
+function keyFile(workspace: string, scope: string): string {
+  return join(workspace, keyPath(scope));
 }
 
 // Makes a key and saves it in the cache for the workers of this attempt of the run. The file is gone when this
@@ -44,13 +48,15 @@ export async function saveKey(
   id: string,
   cache: KeyCache,
   workspace = process.env.GITHUB_WORKSPACE ?? process.cwd(),
+  scope = DEFAULT_SCOPE,
 ): Promise<string> {
+  checkScope(scope);
   const key = randomBytes(KEY_BYTES).toString('hex');
-  const file = keyFile(workspace);
+  const file = keyFile(workspace, scope);
   await mkdir(dirname(file), { recursive: true });
   try {
     await writeFile(file, key, { mode: 0o600 });
-    if ((await cache.save([KEY_PATH], keyName(id))) < 0) {
+    if ((await cache.save([keyPath(scope)], keyName(id, undefined, undefined, scope))) < 0) {
       throw new Error(
         'The coordinator could not save the key that workers prove themselves with in the Actions cache, so it runs nothing rather than leave the queue open; set auth to none to run without it.',
       );
@@ -63,6 +69,7 @@ export async function saveKey(
 
 export interface RestoreOptions {
   workspace?: string;
+  scope?: string;
   // How often to look for the key, and how long to wait in between: the coordinator saves it before it publishes its
   // address, but the cache may take a moment to list a new entry.
   attempts?: number;
@@ -72,10 +79,11 @@ export interface RestoreOptions {
 // Restores the key that the coordinator saved for this attempt of the run.
 export async function restoreKey(id: string, cache: KeyCache, options: RestoreOptions = {}): Promise<string> {
   const { workspace = process.env.GITHUB_WORKSPACE ?? process.cwd(), attempts = 5, delayMs = 2000 } = options;
-  const file = keyFile(workspace);
+  const scope = checkScope(options.scope ?? DEFAULT_SCOPE);
+  const file = keyFile(workspace, scope);
   try {
     for (let attempt = 1; attempt <= attempts; attempt++) {
-      if ((await cache.restore([KEY_PATH], keyName(id))) !== undefined) {
+      if ((await cache.restore([keyPath(scope)], keyName(id, undefined, undefined, scope))) !== undefined) {
         const key = (await readFile(file, 'utf8')).trim();
         if (/^[0-9a-f]+$/.test(key) && key.length === KEY_BYTES * 2) return key;
         throw new Error('The Actions cache holds no key where the coordinator saved one for this run.');

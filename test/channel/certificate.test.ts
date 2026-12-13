@@ -24,6 +24,12 @@ describe('makeCertificate', () => {
     expect(parsed.ca).toBe(false);
   });
 
+  it('names itself after the scope that it is given', () => {
+    const parsed = new X509Certificate(makeCertificate(new Date(), 'cache').cert);
+    expect(parsed.subject).toBe('CN=cache');
+    expect(parsed.issuer).toBe('CN=cache');
+  });
+
   it('is valid from an hour before it was made, for two days', () => {
     const now = new Date('2026-12-13T05:46:13Z');
     const parsed = new X509Certificate(makeCertificate(now).cert);

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openGate, openPassage } from '../../src/channel/gate.js';
-import { KEY_PATH, keyAnswer, keyName, keyVerifier, restoreKey, saveKey, sign } from '../../src/channel/key.js';
+import { keyPath, keyAnswer, keyName, keyVerifier, restoreKey, saveKey, sign } from '../../src/channel/key.js';
 import { connectValkey } from '../../src/stores/valkey.js';
 import { MemoryCache } from '../helpers/memory-cache.js';
 import { endpoint, prefix } from '../valkey.js';
@@ -17,9 +17,28 @@ describe('keyName', () => {
       `bored-ci-key-queue:${process.env.GITHUB_RUN_ID ?? '0'}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`,
     );
   });
+
+  it('takes the name of its scope, and so does the path of its file', () => {
+    expect(keyName('queue', '12', '3', 'cache')).toBe('cache-key-queue:12-3');
+    expect(keyPath()).toBe('.bored-ci-key/key');
+    expect(keyPath('cache')).toBe('.cache-key/key');
+  });
 });
 
 describe('saveKey and restoreKey', () => {
+  it('keep the keys of two scopes with the same id apart', async () => {
+    const [coordinator, worker] = [workspace(), workspace()];
+    const cache = new MemoryCache(coordinator);
+    const mine = await saveKey('queue', cache, coordinator, 'cache');
+    const theirs = await saveKey('queue', cache, coordinator);
+    expect(mine).not.toBe(theirs);
+    await expect(restoreKey('queue', cache.in(worker), { workspace: worker, scope: 'cache' })).resolves.toBe(mine);
+    await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toBe(theirs);
+    expect(new Set(cache.paths.flat())).toEqual(new Set(['.cache-key/key', keyPath()]));
+    await expect(saveKey('queue', cache, coordinator, 'No')).rejects.toThrow('not "No"');
+    await expect(restoreKey('queue', cache, { scope: 'No' })).rejects.toThrow('not "No"');
+  });
+
   it('pass a new key from the coordinator to a worker on another runner, and leave no file behind', async () => {
     const [coordinator, worker] = [workspace(), workspace()];
     const cache = new MemoryCache(coordinator);
@@ -31,7 +50,7 @@ describe('saveKey and restoreKey', () => {
     await expect(restoreKey('queue', cache.in(worker), { workspace: worker })).resolves.toBe(key);
     expect(existsSync(join(worker, '.bored-ci-key'))).toBe(false);
     // The cache ties entries to their paths, so every system gives the same one.
-    expect(new Set(cache.paths.flat())).toEqual(new Set([KEY_PATH]));
+    expect(new Set(cache.paths.flat())).toEqual(new Set([keyPath()]));
   });
 
   it('uses the workspace of the job', async () => {
