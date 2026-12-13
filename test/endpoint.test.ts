@@ -13,6 +13,7 @@ import {
   publishResults,
   type Results,
 } from '../src/endpoint.js';
+import { makeCertificate } from '../src/certificate.js';
 import { MemoryArtifacts } from './helpers/artifacts.js';
 
 describe('publishDone and finishedQueues', () => {
@@ -37,7 +38,7 @@ describe('publishDone and finishedQueues', () => {
 describe('publishEndpoint and discoverEndpoint', () => {
   it('pass the store and address from the coordinator to workers for a day', async () => {
     const artifacts = new MemoryArtifacts();
-    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', undefined, artifacts.client());
     expect([...artifacts.artifacts.keys()]).toEqual(['queue-endpoint-1']);
     expect(artifacts.retention).toEqual([1]);
 
@@ -50,10 +51,21 @@ describe('publishEndpoint and discoverEndpoint', () => {
   it('tell workers to prove themselves with the key in the cache, or not at all', async () => {
     for (const auth of ['key', 'none'] as const) {
       const artifacts = new MemoryArtifacts();
-      await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, auth, artifacts.client());
+      await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, auth, undefined, artifacts.client());
       const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
       expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth });
     }
+  });
+
+  it('pass the certificate of the gate to workers', async () => {
+    const artifacts = new MemoryArtifacts();
+    const { cert } = makeCertificate();
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', cert, artifacts.client());
+    const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
+    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', cert });
+    const published = [...artifacts.artifacts.get('queue-endpoint-1')!.files.values()].join('');
+    expect(published).toContain('BEGIN CERTIFICATE');
+    expect(published).not.toContain('PRIVATE KEY');
   });
 
   it('keep waiting until the coordinator publishes, logging errors other than a missing artifact', async () => {
@@ -62,7 +74,7 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const lines: string[] = [];
     const discovered = discoverEndpoint('queue', 5_000, 10, (line) => lines.push(line), artifacts.client());
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', undefined, artifacts.client());
     await expect(discovered).resolves.toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc' });
     expect(lines).toEqual([
       'Waiting for the coordinator to publish queue-endpoint-1.',
@@ -77,7 +89,7 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const interval = (ms: number): number => waited.push(ms) && 10;
     const discovered = discoverEndpoint('queue', 5_000, interval, () => {}, artifacts.client());
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', artifacts.client());
+    await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', undefined, artifacts.client());
     await expect(discovered).resolves.toMatchObject({ host: 'bore.pub', port: 41234 });
     expect(waited.length).toBeGreaterThan(1);
     expect(waited.at(-1)).toBeGreaterThan(waited[0]!);

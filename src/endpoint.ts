@@ -45,11 +45,15 @@ export type Auth = 'oidc' | 'key' | 'none';
 
 const AUTHS: unknown[] = ['oidc', 'key', 'none'] satisfies Auth[];
 
-// Where workers find the queue: the kind of store, by name, its public address, and how to get through to it.
+// Where workers find the queue: the kind of store, by name, its public address, how to get through to it, and, when the
+// gate speaks TLS, the only certificate, in PEM, that workers trust it to present.
 export interface Published extends Endpoint {
   store: string;
   auth: Auth;
+  cert?: string;
 }
+
+const CERTIFICATE = /^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n$/;
 
 export function parseEndpoint(text: string): Published {
   const value = JSON.parse(text) as Partial<Published> & { error?: unknown };
@@ -58,11 +62,13 @@ export function parseEndpoint(text: string): Published {
     typeof value.store !== 'string' ||
     typeof value.host !== 'string' ||
     typeof value.port !== 'number' ||
-    !AUTHS.includes(value.auth)
+    !AUTHS.includes(value.auth) ||
+    (value.cert !== undefined && (typeof value.cert !== 'string' || !CERTIFICATE.test(value.cert)))
   ) {
     throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   }
-  return { store: value.store, host: value.host, port: value.port, auth: value.auth as Auth };
+  const published = { store: value.store, host: value.host, port: value.port, auth: value.auth as Auth };
+  return value.cert === undefined ? published : { ...published, cert: value.cert };
 }
 
 // Uploads an artifact with one JSON file, kept for a day unless given another retention, or null for the
@@ -108,9 +114,11 @@ export async function publishEndpoint(
   store: string,
   endpoint: Endpoint,
   auth: Auth,
+  cert: string | undefined,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(artifactName(name), { store, host: endpoint.host, port: endpoint.port, auth }, artifacts);
+  const published = { store, host: endpoint.host, port: endpoint.port, auth };
+  await upload(artifactName(name), cert === undefined ? published : { ...published, cert }, artifacts);
 }
 
 // Tells waiting workers that the coordinator failed, so that they fail at once with its error.
