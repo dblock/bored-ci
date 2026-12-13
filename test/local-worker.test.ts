@@ -1,10 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostChannel, type HostedChannel, type TunnelKind } from 'actions-tunnel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { prepareCheckout } from '../src/checkout.js';
+import { fetchCommit, headOf } from '../src/checkout.js';
 import { captureTasks } from '../src/commands.js';
 import { SCOPE, STORE_SERVICE } from '../src/endpoint.js';
 import {
@@ -128,14 +137,15 @@ function options(github: FakeGithub, overrides: Partial<LocalWorkerOptions> = {}
     signal: controller.signal,
     log: (line) => logs.push(line),
     os: 'macOS',
+    root: temporary(),
     ...overrides,
   };
   return { given, logs, controller };
 }
 
 // Fetches from a local repository, as a stand-in for the repository on GitHub.
-function from(dir: string): typeof prepareCheckout {
-  return (given) => prepareCheckout({ ...given, url: `file://${dir}` });
+function from(dir: string): typeof fetchCommit {
+  return (given) => fetchCommit({ ...given, url: `file://${dir}` });
 }
 
 // Runs until the log says something, then stops the local worker.
@@ -582,53 +592,46 @@ describe('keeping on', { timeout: 60_000 }, () => {
   });
 });
 
-describe('prepareCheckout', () => {
+describe('fetchCommit', () => {
   it('fetches from the repository on GitHub', async () => {
     const { dir, sha } = repository();
     vi.stubEnv('GIT_CONFIG_COUNT', '1');
     vi.stubEnv('GIT_CONFIG_KEY_0', `url.file://${dir}.insteadOf`);
     vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/o/r.git');
     const logs: string[] = [];
-    const checkout = await prepareCheckout({ repository: 'o/r', sha, log: (line) => logs.push(line) });
+    const into = join(temporary(), 'checkout');
+    await fetchCommit({ repository: 'o/r', sha, dir: into, log: (line) => logs.push(line) });
     vi.unstubAllEnvs();
     expect(logs[0]).toBe(`Fetching ${sha} from https://github.com/o/r.git.`);
-    expect(readFileSync(join(checkout.dir, 'check.sh'), 'utf8')).toContain('RECORD');
-    await checkout.remove();
+    expect(readFileSync(join(into, 'check.sh'), 'utf8')).toContain('RECORD');
   });
 
-  it('checks out exactly one commit in a throwaway directory, with a home of its own', async () => {
+  it('checks out exactly one commit, detached', async () => {
     const { dir, sha } = repository();
     writeFileSync(join(dir, 'later.txt'), 'later');
     execFileSync('git', ['add', '.'], { cwd: dir });
     execFileSync('git', ['commit', '-q', '-m', 'two'], { cwd: dir });
-    const logs: string[] = [];
-    const checkout = await prepareCheckout({
-      repository: 'dblock/bored-ci',
-      sha,
-      url: `file://${dir}`,
-      log: (line) => logs.push(line),
-    });
-    expect(readFileSync(join(checkout.dir, 'check.sh'), 'utf8')).toContain('RECORD');
-    expect(() => readFileSync(join(checkout.dir, 'later.txt'))).toThrow();
-    expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout.dir, encoding: 'utf8' }).trim()).toBe(sha);
-    expect(checkout.home).not.toBe(checkout.dir);
-    expect(logs[0]).toBe(`Fetching ${sha} from file://${dir}.`);
-    await checkout.remove();
-    expect(() => readFileSync(join(checkout.dir, 'check.sh'))).toThrow();
+    const into = join(temporary(), 'checkout');
+    await fetchCommit({ repository: 'o/r', sha, dir: into, url: `file://${dir}`, log: () => undefined });
+    expect(readFileSync(join(into, 'check.sh'), 'utf8')).toContain('RECORD');
+    expect(() => readFileSync(join(into, 'later.txt'))).toThrow();
+    expect(await headOf(into)).toBe(sha);
+    expect(() => execFileSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: into, stdio: 'pipe' })).toThrow();
   });
 
   it('refuses what is not a commit id, and says when git cannot find the commit', async () => {
     const { dir } = repository();
     const log = () => undefined;
-    await expect(prepareCheckout({ repository: 'o/r', sha: 'main', url: `file://${dir}`, log })).rejects.toThrow(
-      '"main" is not the full id of a commit.',
-    );
+    const into = () => join(temporary(), 'checkout');
     await expect(
-      prepareCheckout({ repository: 'o/r', sha: 'd'.repeat(40), url: `file://${dir}`, log }),
-    ).rejects.toThrow('git fetch failed');
+      fetchCommit({ repository: 'o/r', sha: 'main', dir: into(), url: `file://${dir}`, log }),
+    ).rejects.toThrow('"main" is not the full id of a commit.');
     await expect(
-      prepareCheckout({ repository: 'o/r', sha: 'd'.repeat(40), url: 'file:///nonexistent', log }),
-    ).rejects.toThrow('git');
+      fetchCommit({ repository: 'o/r', sha: 'd'.repeat(40), dir: into(), url: `file://${dir}`, log }),
+    ).rejects.toThrow(/^git fetch failed: [\s\S]*\.$/);
+    await expect(
+      fetchCommit({ repository: 'o/r', sha: 'd'.repeat(40), dir: into(), url: 'file:///nonexistent', log }),
+    ).rejects.toThrow(/^git fetch failed: /);
   });
 });
 
@@ -643,7 +646,7 @@ describe('what the commands get', () => {
         GITHUB_TOKEN: 'secret',
         AWS_SECRET_ACCESS_KEY: 'x',
       },
-      { dir: '/work', home: '/work-home' },
+      { home: '/work-home' },
       { RECORD: '/r' },
     );
     expect(env).toEqual({
@@ -657,11 +660,11 @@ describe('what the commands get', () => {
       BORED_CI_PROCESS: '1',
       BORED_CI_PROCESSES: '1',
     });
-    expect(commandEnvironment({}, { dir: '/w', home: '/h' }).PATH).toBe('');
+    expect(commandEnvironment({}, { home: '/h' }).PATH).toBe('');
   });
 
   it('tells each of several workers apart, and leaves a lone worker as it is', () => {
-    const tree = { dir: '/w', home: '/h' };
+    const tree = { home: '/h' };
     const env = commandEnvironment({ PATH: '/bin' }, tree, {}, { index: 2, count: 3 });
     expect(env).toMatchObject({ BORED_CI_WORKER_INDEX: '2', TEST_ENV_NUMBER: '2' });
     expect(commandEnvironment({ PATH: '/bin' }, tree, {}, { index: 1, count: 1 })).toEqual(
@@ -768,9 +771,9 @@ describe('several workers', { timeout: 90_000 }, () => {
     expect(text).toContain('  workers: 3');
     expect(text).toMatch(/\[work #2\] Registered as worker/);
     expect(text).toMatch(/\[work #1\] Ran \d+ task\(s\) in \d+ batch\(es\) of run 1\./);
-    // One confirmation, one tunnel, one fetch for all of them.
+    // One confirmation and one tunnel for all of them, and a fetch for each.
     expect(text.match(/About to run/g)).toHaveLength(1);
-    expect(text.match(/Fetching/g)).toHaveLength(1);
+    expect(text.match(/Fetching/g)).toHaveLength(3);
   });
 
   it('never count toward the workers that the coordinator waits for', async () => {
@@ -813,9 +816,8 @@ describe('several workers', { timeout: 90_000 }, () => {
       environment: { RECORD: record },
       // The second worker's directory disappears, so its command cannot start.
       prepare: async (prepared) => {
-        const checkout = await from(dir)(prepared);
-        rmSync(checkout.trees[1]!.dir, { recursive: true, force: true });
-        return checkout;
+        await from(dir)(prepared);
+        if (prepared.dir.includes('worker-2')) rmSync(prepared.dir, { recursive: true, force: true });
       },
     });
     expect(await runLocalWorker(given)).toBe(0);
@@ -885,30 +887,308 @@ describe('several workers', { timeout: 90_000 }, () => {
   });
 });
 
-describe('prepareCheckout for several workers', () => {
-  it('makes a detached worktree of the commit for each, from one fetch, and removes them all', async () => {
+describe('the root, the checkout and the commands around the work', { timeout: 90_000 }, () => {
+  async function setup(tasks = ['a', 'b', 'c', 'd']) {
     const { dir, sha } = repository();
-    const logs: string[] = [];
-    const checkout = await prepareCheckout({
-      repository: 'dblock/bored-ci',
-      sha,
-      url: `file://${dir}`,
-      workers: 3,
-      log: (line) => logs.push(line),
+    const key = sshKey();
+    const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' });
+    const github = new FakeGithub();
+    github.runs = [run({ sha })];
+    github.artifacts.set('queue-endpoint-1', text);
+    await queue.fill(tasks, { batching: fixed(1), retries: 0 });
+    const record = join(temporary(), 'record');
+    const root = temporary();
+    const lines = () => (existsSync(record) ? readFileSync(record, 'utf8').trim().split('\n') : []);
+    const base = { key: key.file, prepare: from(dir), root, environment: { RECORD: record } };
+    return { dir, sha, key, queue, github, record, root, lines, base };
+  }
+  const note = (what: string) =>
+    `echo "${what}|$BORED_CI_WORKER_INDEX|$PWD|$HOME|$BORED_CI_PORT_WEB|$SECRET_TOKEN" >> "$RECORD"`;
+  const runDirOf = (root: string) => join(root, 'dblock-bored-ci', '1');
+
+  it('runs before, then per worker setup, the batches and teardown, in the environment of the batches, and cleans up', async () => {
+    const { github, base, lines, root, sha } = await setup();
+    const { given, logs } = options(github, {
+      ...base,
+      command: note('batch'),
+      before: note('before') + '; echo "before says hello"',
+      setup: note('setup') + '; echo "setup says {sha} {repository} {index}"',
+      teardown: note('teardown'),
+      ports: ['web'],
     });
-    expect(logs.filter((line) => line.startsWith('Fetching'))).toHaveLength(1);
-    expect(checkout.trees).toHaveLength(3);
-    expect(new Set(checkout.trees.flatMap((tree) => [tree.dir, tree.home])).size).toBe(6);
-    for (const tree of checkout.trees) {
-      expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tree.dir, encoding: 'utf8' }).trim()).toBe(sha);
-      expect(() => execFileSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: tree.dir, stdio: 'pipe' })).toThrow();
+    expect(await runLocalWorker(given)).toBe(0);
+    const rows = lines().map((line) => line.split('|'));
+    const kinds = rows.map((row) => row[0]);
+    expect(kinds[0]).toBe('before');
+    {
+      const mine = rows.filter((row) => row[0] !== 'before').map((row) => row[0]);
+      expect(mine[0]).toBe('setup');
+      expect(mine[mine.length - 1]).toBe('teardown');
+      expect(mine.filter((kind) => kind === 'batch')).toHaveLength(4);
     }
-    writeFileSync(join(checkout.trees[0]!.dir, 'mine.txt'), 'x');
-    expect(existsSync(join(checkout.trees[1]!.dir, 'mine.txt'))).toBe(false);
-    const alone = await prepareCheckout({ repository: 'o/r', sha, url: `file://${dir}`, log: () => undefined });
-    expect(alone.trees).toEqual([{ dir: alone.dir, home: alone.home }]);
-    await alone.remove();
-    await checkout.remove();
-    for (const tree of checkout.trees) expect(existsSync(tree.dir)).toBe(false);
+    // The user's secrets never reach any step, and the port is exposed as a variable.
+    for (const row of rows) expect(row[5]).not.toContain('hunter2');
+    const [, , where, home, port] = rows.find((row) => row[0] === 'setup')!;
+    expect(where!.replace(/^\/private/, '')).toBe(join(runDirOf(root), 'worker-1', 'checkout'));
+    expect(home).toBe(join(runDirOf(root), 'worker-1', 'home'));
+    expect(Number(port)).toBeGreaterThan(0);
+    expect(rows.find((row) => row[0] === 'before')![3]).toBe(join(runDirOf(root), 'home'));
+    const text = logs.join('\n');
+    expect(text).toContain('before says hello');
+    expect(text).toContain(`setup says ${sha} dblock/bored-ci 1`);
+    expect(text).toContain('  before: ');
+    expect(text).toContain('  setup: ');
+    expect(text).toContain('  teardown: ');
+    expect(text).toContain('  ports: web');
+    expect(text).toContain(`  root: ${root}`);
+    expect(text).toContain('limit of each of before, setup and teardown: 300 seconds');
+    expect(text).toContain('the directories are removed after the run.');
+    expect(existsSync(runDirOf(root))).toBe(false);
+  });
+
+  it('keeps the directories with keep, replaces a kept run, and never deletes what it did not make', async () => {
+    const { github, base, root } = await setup();
+    const { given, logs } = options(github, { ...base, command: 'true', keep: true });
+    expect(await runLocalWorker(given)).toBe(0);
+    const run1 = runDirOf(root);
+    expect(logs.join('\n')).toContain(`Kept ${run1}`);
+    expect(existsSync(join(run1, '.bored-ci-work'))).toBe(true);
+    expect(existsSync(join(run1, 'worker-1', '.bored-ci-work'))).toBe(true);
+    expect(existsSync(join(run1, 'worker-1', 'checkout', 'check.sh'))).toBe(true);
+    // A kept run of the same id is replaced.
+    const again = await setup();
+    const second = options(again.github, { ...again.base, root, command: 'true' });
+    expect(await runLocalWorker(second.given)).toBe(0);
+    expect(existsSync(run1)).toBe(false);
+    // A directory of the same name that it did not make is left alone.
+    mkdirSync(run1, { recursive: true });
+    writeFileSync(join(run1, 'precious.txt'), 'mine');
+    const third = await setup();
+    await expect(runLocalWorker(options(third.github, { ...third.base, root, command: 'true' }).given)).rejects.toThrow(
+      `The directory ${run1} exists and was not made by this command, so it is left alone.`,
+    );
+    expect(readFileSync(join(run1, 'precious.txt'), 'utf8')).toBe('mine');
+  });
+
+  it('refuses a root that it must not fill and clean, and a placeholder that does not exist', async () => {
+    const { github, base } = await setup();
+    const home = temporary();
+    const cwd = temporary();
+    const given = (extra: Partial<LocalWorkerOptions>) =>
+      options(github, { ...base, command: 'true', homeDir: home, cwd, ...extra }).given;
+    await expect(runLocalWorker(given({ root: '/' }))).rejects.toThrow(
+      'is the root of the file system, which is refused',
+    );
+    await expect(runLocalWorker(given({ root: home }))).rejects.toThrow('is your home directory, which is refused');
+    await expect(runLocalWorker(given({ root: cwd }))).rejects.toThrow('is the current directory, which is refused');
+    await expect(runLocalWorker(given({ root: '.' }))).rejects.toThrow('is the current directory, which is refused');
+    await expect(runLocalWorker(given({ setup: 'echo {nope}' }))).rejects.toThrow(
+      'The placeholder {nope} in --setup is unknown here; use {sha}',
+    );
+    await expect(runLocalWorker(given({ before: 'echo {index}' }))).rejects.toThrow(
+      'The placeholder {index} in --before is unknown here; use {sha}, {repository}, {root}.',
+    );
+    await expect(runLocalWorker(given({ checkout: 'none', dir: '{dir}' }))).rejects.toThrow(
+      'The placeholder {dir} in --dir is unknown here',
+    );
+  });
+
+  it('fills every placeholder, gives each worker ports of its own, and checks out with a command', async () => {
+    const { github, base, lines, root, sha, dir } = await setup(['a', 'b', 'c', 'd', 'e', 'f']);
+    const { given } = options(github, {
+      ...base,
+      workers: 2,
+      command: 'sleep 0.2; true',
+      ports: ['web', 'data-base'],
+      checkout: `git clone --quiet file://${dir} {dir} && git -C {dir} checkout --quiet {sha}`,
+      setup:
+        'echo "{dir}|{sha}|{repository}|{index}|{root}|{home}|{port.web}|{port.data-base}|$BORED_CI_PORT_WEB|$BORED_CI_PORT_DATA_BASE|${HOME}" >> "$RECORD"',
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+    const rows = lines().map((line) => line.split('|'));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const index = row[3]!;
+      const base = join(runDirOf(root), `worker-${index}`);
+      expect(row.slice(0, 7)).toEqual([
+        join(base, 'checkout'),
+        sha,
+        'dblock/bored-ci',
+        index,
+        root,
+        join(base, 'home'),
+        row[6],
+      ]);
+      expect(row[8]).toBe(row[6]);
+      expect(row[9]).toBe(row[7]);
+      expect(row[10]).toBe(join(base, 'home'));
+    }
+    const ports = rows.flatMap((row) => [row[6], row[7]]);
+    expect(new Set(ports).size).toBe(4);
+  });
+
+  it('runs in an existing directory with checkout none and a directory for each worker, and never removes it', async () => {
+    const { github, base, lines, sha, dir } = await setup();
+    const parent = temporary();
+    for (const index of [1, 2]) {
+      execFileSync('git', ['clone', '--quiet', `file://${dir}`, join(parent, `copy-${index}`)]);
+      execFileSync('git', ['checkout', '--quiet', sha], { cwd: join(parent, `copy-${index}`) });
+    }
+    const { given, logs } = options(github, {
+      ...base,
+      workers: 2,
+      checkout: 'none',
+      dir: join(parent, 'copy-{index}'),
+      command: 'sleep 0.2; echo "$PWD" >> "$RECORD"; true',
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+    expect(new Set(lines().map((line) => realpathSync(line)))).toEqual(
+      new Set([realpathSync(join(parent, 'copy-1')), realpathSync(join(parent, 'copy-2'))]),
+    );
+    expect(logs.join('\n')).toContain(`directory of worker 2: ${join(parent, 'copy-2')}`);
+    expect(logs.join('\n')).toContain('checkout: none');
+    expect(existsSync(join(parent, 'copy-1', 'check.sh'))).toBe(true);
+  });
+
+  it('refuses a directory at another commit, or none', async () => {
+    const { github, base, dir, sha } = await setup();
+    const parent = temporary();
+    const other = join(parent, 'other');
+    execFileSync('git', ['clone', '--quiet', `file://${dir}`, other]);
+    execFileSync('git', ['config', 'user.email', 't@example.com'], { cwd: other });
+    execFileSync('git', ['config', 'user.name', 'T'], { cwd: other });
+    execFileSync('git', ['commit', '--quiet', '--allow-empty', '-m', 'later'], { cwd: other });
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: other, encoding: 'utf8' }).trim();
+    expect(head).not.toBe(sha);
+    const given = (extra: Partial<LocalWorkerOptions>) =>
+      options(github, { ...base, checkout: 'none', command: 'true', ...extra });
+    await expect(runLocalWorker(given({ dir: other }).given)).rejects.toThrow(
+      `The directory ${other} has the commit ${head} checked out, not the commit ${sha} of the run, so it is refused.`,
+    );
+    const empty = join(parent, 'empty');
+    mkdirSync(empty);
+    await expect(runLocalWorker(given({ dir: empty }).given)).rejects.toThrow('has no commit checked out');
+    // A checkout command that leaves the wrong commit is refused too.
+    await expect(
+      runLocalWorker(
+        options(github, { ...base, command: 'true', checkout: `git clone --quiet file://${dir} {dir}` }).given,
+      ),
+    ).resolves.toBe(0);
+    await expect(
+      runLocalWorker(
+        options(github, { ...base, command: 'true', checkout: `git clone --quiet file://${other} {dir}` }).given,
+      ),
+    ).rejects.toThrow('not the commit');
+    await expect(
+      runLocalWorker(options(github, { ...base, command: 'true', checkout: 'exit 3' }).given),
+    ).rejects.toThrow('The checkout exited with an error.');
+  });
+
+  it('ends the attempt when before fails, with its output, and runs no worker', async () => {
+    const { github, base, lines, root } = await setup();
+    const { given, logs } = options(github, {
+      ...base,
+      command: note('batch'),
+      before: 'echo "no database"; exit 2',
+      setup: note('setup'),
+      teardown: note('teardown'),
+    });
+    await expect(runLocalWorker(given)).rejects.toThrow('The before command exited with an error.');
+    expect(logs).toContain('no database');
+    expect(lines()).toEqual([]);
+    expect(existsSync(runDirOf(root))).toBe(false);
+  });
+
+  it('stops only the worker whose setup fails, tears it down, and never registers it', async () => {
+    const { github, base, lines, queue } = await setup(['a', 'b', 'c', 'd', 'e', 'f']);
+    const { given, logs } = options(github, {
+      ...base,
+      workers: 3,
+      command: 'sleep 0.2; true',
+      setup: '[ "$BORED_CI_WORKER_INDEX" != 2 ] || { echo "no npm"; exit 1; }',
+      teardown: 'echo "teardown $BORED_CI_WORKER_INDEX" >> "$RECORD"',
+    });
+    expect(await runLocalWorker(given)).toBe(0);
+    const text = logs.join('\n');
+    expect(text).toContain('[work #2] no npm');
+    expect(text).toContain('[work #2] Failed to start: The setup of worker 2 exited with an error.');
+    expect(text).toMatch(/\[work #1\] Ran \d+ task/);
+    expect(text).not.toMatch(/\[work #2\] Ran/);
+    expect(lines().sort()).toEqual(['teardown 1', 'teardown 2', 'teardown 3']);
+    expect((await queue.summary()).workers.map(({ job }) => job).sort()).toEqual(['work #1', 'work #3']);
+    expect((await queue.progress()).completed).toBe(6);
+  });
+
+  it('fails when the only setup fails, and a failing teardown only warns', async () => {
+    const { github, base, lines } = await setup();
+    const { given, logs } = options(github, {
+      ...base,
+      command: 'true',
+      setup: 'exit 1',
+      teardown: 'echo torn >> "$RECORD"; exit 4',
+    });
+    await expect(runLocalWorker(given)).rejects.toThrow('The setup exited with an error.');
+    expect(lines()).toEqual(['torn']);
+    expect(logs.join('\n')).toContain(
+      'Warning: The teardown exited with an error. The directory is removed all the same.',
+    );
+    const fine = await setup();
+    const quiet = options(fine.github, { ...fine.base, command: 'true', teardown: 'exit 4' });
+    expect(await runLocalWorker(quiet.given)).toBe(0);
+    expect(quiet.logs.join('\n')).toContain('Warning: The teardown exited with an error.');
+  });
+
+  it('runs the teardown on Ctrl-C, also in the middle of a setup, before the directory is removed', async () => {
+    const { github, base, lines, root } = await setup();
+    const { given, controller } = options(github, {
+      ...base,
+      command: 'echo batch >> "$RECORD"; sleep 60; :',
+      teardown: 'echo "torn $(ls ..| tr "\\n" " ")" >> "$RECORD"',
+    });
+    const helping = runLocalWorker(given);
+    await vi.waitFor(() => expect(lines()).toContain('batch'), { timeout: 20_000, interval: 20 });
+    controller.abort();
+    expect(await helping).toBe(0);
+    expect(lines().filter((line) => line.startsWith('torn'))).toHaveLength(1);
+    expect(existsSync(runDirOf(root))).toBe(false);
+    const slow = await setup();
+    const during = options(slow.github, {
+      ...slow.base,
+      command: 'true',
+      setup: 'echo setting >> "$RECORD"; sleep 60',
+      teardown: 'echo torn >> "$RECORD"',
+    });
+    const helpingSlow = runLocalWorker(during.given);
+    await vi.waitFor(() => expect(slow.lines()).toContain('setting'), { timeout: 20_000, interval: 20 });
+    const started = Date.now();
+    during.controller.abort();
+    expect(await helpingSlow).toBe(0);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(slow.lines()).toEqual(['setting', 'torn']);
+  });
+
+  it('kills a setup that outlasts the limit, with its process tree, and counts it as failed', async () => {
+    const { github, base, lines } = await setup();
+    const marker = join(temporary(), 'child');
+    const { given } = options(github, {
+      ...base,
+      command: 'true',
+      setupTimeout: 1,
+      setup: `(sleep 3; touch ${marker}) & wait`,
+      teardown: 'echo torn >> "$RECORD"',
+    });
+    const started = Date.now();
+    await expect(runLocalWorker(given)).rejects.toThrow('The setup did not finish in 1 seconds and was stopped.');
+    expect(Date.now() - started).toBeLessThan(10_000);
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    expect(existsSync(marker)).toBe(false);
+    expect(lines()).toEqual(['torn']);
+  });
+
+  it('leaves other things in an existing root alone', async () => {
+    const { github, base, root } = await setup();
+    writeFileSync(join(root, 'mine.txt'), 'x');
+    expect(await runLocalWorker(options(github, { ...base, command: 'true' }).given)).toBe(0);
+    expect(readdirSync(root).sort()).toEqual(['dblock-bored-ci', 'mine.txt']);
   });
 });

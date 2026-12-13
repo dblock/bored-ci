@@ -45,9 +45,10 @@ About to run the tasks of run 42 on this machine:
   repository: owner/repo
   commit: 0123456789abcdef0123456789abcdef01234567
   command: bundle exec rspec
-  directory: /tmp/bored-ci-local-Xk3d9/checkout
+  root: /home/you/.cache/bored-ci/work
+  directory: /home/you/.cache/bored-ci/work/owner-repo/42/worker-1/checkout
   run: https://github.com/owner/repo/actions/runs/42
-This runs the code of that commit with your account's permissions; it is not sandboxed.
+This runs the code of that commit, and the commands above, with your account's permissions; it is not sandboxed.
 Run the tasks of run 42 here? [y/N] y
 ```
 
@@ -63,6 +64,15 @@ It polls every 15 seconds while it waits, and prints a line only when what it ha
 | `--command <command>`      | the workflow's `run` at that commit | The command that runs a batch. It wins over the workflow's.                                                                        |
 | `--env <NAME=value>`       |                                     | A variable for the command; repeat it. See [Security](#security).                                                                  |
 | `--workers <n\|auto>`      | `1`                                 | How many workers to run on this machine, up to 64. See [Several Workers](#several-workers).                                        |
+| `--root <dir>`             | `~/.cache/bored-ci/work`            | Where the command keeps its directories. See [Setup](#setup).                                                                      |
+| `--keep`                   |                                     | Keep the directories of a run after it, instead of removing them.                                                                  |
+| `--checkout <command>`     | the built-in fetch                  | How the commit gets into `{dir}`, or `none` to use the existing `--dir`.                                                           |
+| `--dir <path>`             |                                     | With `--checkout none`, the existing directory to run in; it may contain `{index}`.                                                |
+| `--before <command>`       |                                     | Run once before any worker checks out.                                                                                             |
+| `--setup <command>`        |                                     | Run for each worker in its directory, before its first batch.                                                                      |
+| `--teardown <command>`     |                                     | Run for each worker when it ends, whatever the reason, before its directory is removed.                                            |
+| `--port <name>`            |                                     | Reserve a free TCP port for each worker; repeat it for more.                                                                       |
+| `--timeout <n>`            | `300`                               | The seconds that each `--before`, `--setup` and `--teardown` command may take.                                                     |
 | `--lease <seconds>`        | `30`                                | How long the coordinator waits for a sign of life before it puts your batch back.                                                  |
 | `--heartbeat <seconds>`    | `10`                                | How often to sign that your machine is alive. It must be shorter than the lease.                                                   |
 | `--os <os>`                | this machine's                      | The operating system to present: `linux`, `macos`, `windows` or `any`. See [Operating System](#operating-system).                  |
@@ -74,6 +84,54 @@ It polls every 15 seconds while it waits, and prints a line only when what it ha
 | `--once`                   |                                     | Help one run, then exit.                                                                                                           |
 
 The command is the `run` input of the worker in the workflows at the run's commit, found by the coordinator's `--name`, with a runner's name expanded as the worker does. A worker that sets `serve` instead needs `--command`. A [custom runner](runners/custom.md) is read from that commit too. The commands run in the checkout of that commit, as `bored-ci run` does, with the batch's tasks as arguments and in `BORED_CI_TASKS`.
+
+## Setup
+
+A fresh checkout has no dependencies and no services. These options prepare the machine, with commands of your own, which run with the same [minimal environment](#security) as the batches.
+
+Everything lives under the root, which is `~/.cache/bored-ci/work`, or `$XDG_CACHE_HOME/bored-ci/work` when that variable is set, or the local application data folder on Windows, unless `--root` says otherwise:
+
+```text
+<root>/<owner>-<repo>/<run id>/worker-<n>/checkout
+<root>/<owner>-<repo>/<run id>/worker-<n>/home
+```
+
+Each directory that the command makes has a `.bored-ci-work` file, and the command deletes only directories that have it, so a directory that you made is never removed. It refuses a root that is `/`, your home directory or the current directory. The directories of a run go when the run ends or a worker leaves, unless you pass `--keep`; a kept run is replaced when the same run is helped again.
+
+The order for a run is `--before`, once; then for each worker the checkout, `--setup`, the batches and `--teardown`, and then its directory is removed. The checkout and the commands run before you are asked, so that the question can show the command that the workflow of the commit gives, and the code of the commit runs only after you say yes, in `--setup` and the batches.
+
+- `--before <command>` runs once for the run, before any worker checks out, such as to start a database container. If it fails, the run is not helped, and its output is printed.
+- `--checkout <command>` replaces the built-in fetch of the commit. It must leave the run's commit checked out in `{dir}`. `--checkout none` skips it, and then `--dir <path>` names the existing directory to run in, which may contain `{index}` so that each worker has its own.
+- After a checkout command or with `--dir`, the directory's `HEAD` must be the run's commit, or the command refuses.
+- `--setup <command>` runs for each worker in its directory after its checkout, such as `npm ci`. If it fails, only that worker stops, with its output, and the others go on. It never registers with the queue, so it never takes a batch.
+- `--teardown <command>` runs for each worker after it is done, has failed or was interrupted, also when its setup failed and on Ctrl-C. A failing teardown prints a warning and does not change the exit code.
+- `--timeout <seconds>` limits each of `--before`, `--setup` and `--teardown`, 300 seconds by default. A command that takes longer is stopped with the processes that it started, and counts as failed.
+- `--port <name>` reserves a TCP port for each worker, different for every worker, as `BORED_CI_PORT_<NAME>` (in upper case, with `-` as `_`) and as `{port.<name>}`. The command binds port 0, notes the port and releases it right before the worker's checkout, so another process can take it before your service binds it; start the service first thing, and pick another name or run again if that happens.
+
+These placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and `--dir`, and are replaced once, so a value is never read for placeholders again. Paths are quoted for the shell in commands. A name after a dollar sign, such as `${HOME}`, is left to the shell, and an unknown name is an error.
+
+| Placeholder     | Value                                   |
+| --------------- | --------------------------------------- |
+| `{dir}`         | The worker's checkout directory.        |
+| `{sha}`         | The run's commit.                       |
+| `{repository}`  | `owner/repo`.                           |
+| `{index}`       | The worker's number, from 1.            |
+| `{root}`        | The root.                               |
+| `{home}`        | The worker's throwaway home directory.  |
+| `{port.<name>}` | The port that `--port <name>` reserved. |
+
+`--before` has only `{sha}`, `{repository}` and `{root}`, since it belongs to no worker. Every command prints its output with the worker's prefix, and the confirmation shows each of them before the first batch.
+
+A laptop that helps the [Playwright demo](https://github.com/dblock/bored-ci/tree/main/demo/playwright) with two workers:
+
+```console
+$ npx bored-ci work dblock/example --workers 2 --yes \
+    --setup 'cd demo/playwright && npm ci && npx playwright install chromium'
+```
+
+The command that runs a batch is the `run` input of the demo's worker at the run's commit, `cd demo/playwright && npx playwright test`, so the example does not give `--command`; give it to run something else. `--setup` runs in the checkout, so it changes into `demo/playwright` itself. The browsers go to the worker's home directory, which starts empty, so every run downloads them again; point `PLAYWRIGHT_BROWSERS_PATH` somewhere stable with `--env` to keep them.
+
+What these options do not do: none of them sandboxes anything. `--before`, `--checkout`, `--setup`, `--teardown`, the batches and the commands that they start run as you, with your files and network. The environment is minimal, but the commands can still read what your account can read. The marker protects directories from deletion by this command, and does not stop a command from touching them. `--port` does not reserve a port for long, and `--timeout` does not limit the batches.
 
 ## Which Runs
 
@@ -107,7 +165,7 @@ Today this is for reporting. The queue has no way to give a task or a batch an o
 This is not the coordinator's `workers` input: that counts the jobs that the run depends on, and these workers are optional, so they never count toward it. More of them only make batches slightly smaller, as any extra worker does.
 
 - The local worker finds the run, checks the filter, joins the tunnel and asks for confirmation once. Then it runs the workers in one process.
-- It fetches the commit once and gives each worker its own `git worktree` of it, detached at the commit, so that the workers do not see each other's files. It removes them all at the end and on Ctrl-C.
+- Each worker gets its own checkout of the commit, in a directory of its own, so that the workers do not see each other's files. Each worker removes its directory when it ends, and all of them are gone after Ctrl-C.
 - Each worker has its own connection, registration, heartbeat and batches. The summary shows them as `work #1 (macOS)`, `work #2 (macOS)` and so on, and the runner ends with the number too.
 - Its output lines start with `[work #2]`, and each worker prints how many batches and tasks it ran when it ends.
 - A worker that fails ends alone: it prints one line and the others go on. Its lease ends and the queue puts its batch back. When every worker fails, the command exits with the last error.
@@ -120,6 +178,7 @@ Each worker's command gets, besides the [minimal environment](#security):
 | `BORED_CI_WORKER_INDEX` | The worker's number, from 1 to the number of workers.                         |
 | `TEST_ENV_NUMBER`       | The same number as a string, such as `1` for the first. `--env` overrides it. |
 | `HOME` and `TMPDIR`     | An empty directory of its own, removed at the end.                            |
+| `BORED_CI_PORT_<NAME>`  | A port that `--port <name>` reserved for this worker.                         |
 
 `TEST_ENV_NUMBER` is the number itself, also for the first worker, where [parallel_tests](https://github.com/grosser/parallel_tests) leaves it empty, so that every worker's value tells it apart from the others. The two variables are set only when there are several workers.
 
@@ -137,8 +196,8 @@ The local worker runs the code of a commit on your machine. It is not a sandbox.
 
 - It refuses forks, and any run of another repository than the one that you asked for. The code that it runs is code that someone with write access to the repository pushed, which is still code that you must trust: a pull request of a colleague is as safe as that colleague's laptop.
 - It asks before the first batch of each run, and shows the repository, commit, command and run. Without `--yes`, it refuses to run when it cannot ask.
-- It runs the command with a small environment: `PATH`, `LANG`, `LC_ALL` and `TERM` if you have them, `CI=true`, and `HOME` and `TMPDIR` set to an empty directory that it removes afterwards, plus what `--env` gives. It does not pass your own environment, so your tokens, cloud credentials and `SSH_AUTH_SOCK` do not reach the command by the usual variables. Tools that keep caches in `HOME` start cold; point them elsewhere with `--env`. Code that reads files by absolute path, such as `~/.ssh` through the user database, still can.
-- The checkout is in a throwaway directory, with exactly one commit, and the command runs in it. Nothing stops the command from leaving it.
+- It runs the command with a small environment: `PATH`, `LANG`, `LC_ALL` and `TERM` if you have them, `CI=true`, and `HOME` and `TMPDIR` set to an empty directory that it removes afterwards (unless `--keep`), plus what `--env` gives. It does not pass your own environment, so your tokens, cloud credentials and `SSH_AUTH_SOCK` do not reach the command by the usual variables. Tools that keep caches in `HOME` start cold; point them elsewhere with `--env`. Code that reads files by absolute path, such as `~/.ssh` through the user database, still can.
+- The checkout is in a directory of its own under the root, with exactly one commit with the built-in fetch, and the command runs in it. Nothing stops the command from leaving it.
 - Your GitHub token goes to GitHub's API alone. The gate sees only a signature of your ssh key, for one connection to one gate.
 
 Run `bored-ci work` in a container or a virtual machine when you need more than that, such as one that has the Docker socket and nothing of your home directory. Do not set `allow` in workflows that run pull requests from forks.

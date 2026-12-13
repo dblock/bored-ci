@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { EventEmitter } from 'node:events';
@@ -18,7 +18,7 @@ import {
 import { work } from '../src/worker.js';
 import { run } from './helpers/github.js';
 import { FakeGithub } from './helpers/github.js';
-import { capture } from './helpers/cli.js';
+import { capture, directory } from './helpers/cli.js';
 import { fixed, queue } from './valkey.js';
 
 const exec = promisify(execFile);
@@ -35,8 +35,8 @@ function deps(overrides: Partial<WorkCommandDeps> = {}, github = new FakeGithub(
   return { given, controller, github };
 }
 
-const call = (args: string[], given: WorkCommandDeps) =>
-  capture(['work', ...args], undefined, {}, { work: workCommand(given) });
+const call = (args: string[], given: WorkCommandDeps, env: Record<string, string | undefined> = {}) =>
+  capture(['work', ...args], undefined, env, { work: workCommand(given) });
 
 describe('bored-ci work', () => {
   it('needs a repository as owner/repo', async () => {
@@ -224,11 +224,12 @@ describe('parseWorkers', () => {
       sha: 'c'.repeat(40),
       repository: 'dblock/bored-ci',
     });
-    const seen: (number | undefined)[] = [];
+    const seen: string[] = [];
     const prepare: WorkCommandDeps['prepare'] = async (options) => {
-      seen.push(options.workers);
+      seen.push(options.dir);
       throw new Error('Stopped here.');
     };
+    const root = await directory();
     for (const [args, expected] of [
       [[], 1],
       [['--workers', 'auto'], 5],
@@ -237,9 +238,12 @@ describe('parseWorkers', () => {
       const { given, github } = deps({ prepare, cores: () => 10 });
       github.runs = [run()];
       github.artifacts.set('bored-ci-endpoint-1', published);
-      const { code, err } = await call(['dblock/bored-ci', '--yes', '--run', '1', '--login', 'dblock', ...args], given);
+      const { code, err } = await call(
+        ['dblock/bored-ci', '--yes', '--run', '1', '--login', 'dblock', '--root', root, ...args],
+        given,
+      );
       expect([code, err]).toEqual([1, 'Stopped here.\n']);
-      expect(seen.pop()).toBe(expected);
+      expect(seen.splice(0)).toHaveLength(expected);
     }
     expect((await call(['o/r', '--yes', '--workers', '0'], deps().given)).err).toContain(
       '--workers must be a positive whole number or auto, not "0".',
@@ -247,6 +251,84 @@ describe('parseWorkers', () => {
     expect((await call(['o/r', '--yes', '--workers', '100'], deps().given)).err).toContain(
       '--workers must be at most 64',
     );
+  });
+});
+
+describe('the options of the root, the checkout and the commands', () => {
+  const published = JSON.stringify({
+    host: '127.0.0.1',
+    port: 1,
+    auth: 'key',
+    services: ['store'],
+    allow: ['dblock'],
+    store: 'valkey',
+    sha: 'c'.repeat(40),
+    repository: 'dblock/bored-ci',
+  });
+
+  // Runs until the checkout, which is told to stop, and says where it was asked to put the commit.
+  async function where(args: string[], env: Record<string, string> = {}, homeDir?: string) {
+    const seen: string[] = [];
+    const prepare: WorkCommandDeps['prepare'] = async (options) => {
+      seen.push(options.dir);
+      throw new Error('Stopped here.');
+    };
+    const { given, github } = deps({ prepare, ...(homeDir === undefined ? {} : { homeDir }) });
+    github.runs = [run()];
+    github.artifacts.set('bored-ci-endpoint-1', published);
+    const result = await call(['dblock/bored-ci', '--yes', '--run', '1', '--login', 'dblock', ...args], given, env);
+    return { seen, ...result };
+  }
+
+  it('keeps its directories under the cache directory, XDG_CACHE_HOME, or --root', async () => {
+    const home = await directory();
+    const xdg = await directory();
+    const root = await directory();
+    const expected = (base: string) => join(base, 'dblock-bored-ci', '1', 'worker-1', 'checkout');
+    expect((await where([], {}, home)).seen).toEqual([expected(join(home, '.cache', 'bored-ci', 'work'))]);
+    expect((await where([], { XDG_CACHE_HOME: xdg }, home)).seen).toEqual([expected(join(xdg, 'bored-ci', 'work'))]);
+    expect((await where(['--root', root], { XDG_CACHE_HOME: xdg }, home)).seen).toEqual([expected(root)]);
+  });
+
+  it('refuses a root that it must not fill, and options that do not fit', async () => {
+    const home = await directory();
+    const { code, err } = await where(['--root', '/'], {}, home);
+    expect([code, err]).toEqual([1, expect.stringContaining('is the root of the file system, which is refused')]);
+    expect((await where(['--root', home], {}, home)).err).toContain('is your home directory');
+    expect((await where(['--checkout', 'none'])).err).toContain('--checkout none needs --dir');
+    expect((await where(['--dir', '/x'])).err).toContain('--dir is for --checkout none');
+    expect((await where(['--timeout', '0'])).err).toContain('--timeout');
+    expect((await where(['--port', '1x'])).err).toContain('--port must be a name');
+    expect((await where(['--setup', 'echo {nope}', '--root', await directory()])).err).toContain(
+      'The placeholder {nope} in --setup is unknown here',
+    );
+  });
+
+  it('passes the checkout, the commands, the ports and the limit on', async () => {
+    const root = await directory();
+    const result = await where(
+      [
+        '--root',
+        root,
+        '--checkout',
+        'git clone x {dir}',
+        '--before',
+        'true',
+        '--setup',
+        'npm ci',
+        '--teardown',
+        'true',
+        '--port',
+        'web',
+        '--keep',
+        '--timeout',
+        '5',
+      ],
+      { PATH: process.env.PATH! },
+    );
+    // A checkout command leaves the directory to the command, so the built-in fetch is not used.
+    expect(result.seen).toEqual([]);
+    expect(result.err).toBe('The checkout exited with an error.\n');
   });
 });
 
