@@ -25,7 +25,6 @@ TypeScript stays on 6.0 until typescript-eslint supports TypeScript 7.
 
 Tests live in `test` and run with Vitest against a real Valkey server and real Docker containers. Add behavioral tests for new behavior and its errors, and keep coverage of `src` complete except for defensive fallbacks.
 
-- The bore test downloads the real bore release, so it needs to reach GitHub releases.
 - The tests in `test/main` run the action entry points in `src/main` in the test process, with [`test/helpers/actions.ts`](test/helpers/actions.ts). Each test starts a coordinator and its workers against a real store in a container. The helper stands in for each job's inputs, logs and outputs, the run's artifacts and cache, and the tunnel. Each entry point exports `finished`, which settles when it is done, for these tests.
 - `npm run test:adapters` runs the runners in [`runners`](runners) and the adapters in [`worker/adapters`](worker/adapters) with the real test runners, in the fixture projects in `test/fixtures`. It needs no Valkey server, and `npm run test:adapters -- test/adapters/minitest.test.ts` runs one file.
   - Jest, Vitest and Playwright come with the development dependencies. The Playwright fixture has no browser tests, so it needs no browsers.

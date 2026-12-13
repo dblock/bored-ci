@@ -7,6 +7,9 @@ export default defineConfig({
   test: {
     testTimeout: 20_000,
     setupFiles: ['test/helpers/setup.ts'],
+    // The action tests mock @actions/artifact and @actions/cache for the library too, which only works when Vitest
+    // transforms it instead of loading it from node_modules.
+    server: { deps: { inline: ['actions-tunnel'] } },
     // The adapter tests need the test runners that they adapt rather than Valkey, so they run on their own, in the
     // Adapters workflow, with npm run test:adapters.
     projects: [

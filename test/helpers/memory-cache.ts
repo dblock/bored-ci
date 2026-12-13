@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { KeyCache } from '../../src/channel/key.js';
+import type { KeyCache } from 'actions-tunnel';
 
 // Stands in for the Actions cache: keeps what the file held when it was saved, for any workspace to restore.
 export class MemoryCache implements KeyCache {

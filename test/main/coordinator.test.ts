@@ -18,7 +18,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(working.outputs).toEqual({ tasks: 3 });
     expect(coordinating.lines).toContain('Found 3 task(s).');
     expect(coordinating.lines).toContain(
-      'Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.',
+      'Workers prove that they belong to this run with a key that the host saved in the Actions cache.',
     );
     expect(coordinating.summary.join('')).toContain('## bored-ci');
     expect(working.lines.at(-1)).toMatch(/^Worker \S+ ran 3 task\(s\)\.$/);
@@ -125,7 +125,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
       'list: files:1s splits no task, since a queue with fixed batches or timings: false keeps no timings.',
     );
     expect(coordinating.failures).toEqual(['Timed out with 0 of 0 worker(s) finished and 0 of 2 task(s) completed.']);
-    expect(working.failures).toEqual(['The Actions cache holds no key where the coordinator saved one for this run.']);
+    expect(working.failures).toEqual(['The Actions cache holds no key where the host saved one for this run.']);
     expect(await ran()).toEqual([]);
     expect(actions.artifacts.artifacts.has('bored-ci-done-1')).toBe(false);
   });
@@ -149,7 +149,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
 
     expect(coordinating.failures).toEqual(['The tunnel did not open.']);
     expect(published('bored-ci-endpoint-1')).toEqual({ error: 'The tunnel did not open.' });
-    expect(working.failures).toEqual(['The coordinator failed: The tunnel did not open.']);
+    expect(working.failures).toEqual(['The host failed: The tunnel did not open.']);
     expect(await ran()).toEqual([]);
   });
 
@@ -163,7 +163,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     const open = await coordinator({ auth: 'key' });
     await open.finished;
     expect(open.failures).toEqual([
-      'This runner has no Actions cache to keep a key in, and auth is key, so the coordinator runs nothing rather than leave the queue open; set auth to auto, oidc or none.',
+      'This runner has no Actions cache to keep a key in, and auth is key, so the host runs nothing rather than leave the service open; set auth to auto, oidc or none.',
     ]);
   });
 

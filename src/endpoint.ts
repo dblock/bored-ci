@@ -1,17 +1,16 @@
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
+import { discoverChannelEndpoint, parseChannelEndpoint, type ChannelEndpoint } from 'actions-tunnel';
 import { artifactOf, downloadFile, upload } from './artifacts.js';
-import {
-  discoverChannelEndpoint,
-  parseChannelEndpoint,
-  publishChannelEndpoint,
-  type Auth,
-  type ChannelEndpoint,
-} from './channel/endpoint.js';
-import type { Endpoint } from './client.js';
 import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
 import type { Timings } from './timings.js';
 import { message } from './client.js';
+
+// The one service that the channel puts in front of the coordinator's runner: the store that holds the queue.
+export const STORE_SERVICE = 'store';
+
+// What the channel puts on the wire and in the Actions cache, which every coordinator and worker of bored-ci shares.
+export const SCOPE = 'bored-ci';
 
 // The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
 export const doneArtifactName = artifactOf('done');
@@ -40,17 +39,6 @@ export function parseEndpoint(text: string): Published {
   const { extra, ...channel } = parseChannelEndpoint(text);
   if (typeof extra.store !== 'string') throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   return { ...channel, store: extra.store };
-}
-
-export async function publishEndpoint(
-  name: string,
-  store: string,
-  endpoint: Endpoint,
-  auth: Auth,
-  cert: string | undefined,
-  artifacts: ArtifactClient = new DefaultArtifactClient(),
-): Promise<void> {
-  await publishChannelEndpoint(name, endpoint, auth, cert, { store }, artifacts);
 }
 
 // Waits for the coordinator to publish where the queue is.

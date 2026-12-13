@@ -94,8 +94,9 @@ The gate speaks [TLS](#encryption) first. Then, for each connection, it sends a 
 
 - **With OIDC tokens,** the job answers with a token that GitHub issued to it for the audience `bored-ci:<challenge>`. The gate checks that GitHub signed the token and that it has not expired. It also checks that the audience, repository, run and attempt match the coordinator's own. Jobs of other runs, of another attempt of this run, and of other repositories get tokens that the gate refuses.
 - **With the key,** the gate has already checked the job's client certificate in the TLS handshake, so the job only answers `certificate`.
+- **With `auth: none`,** there is nothing to check, and the job answers `none`.
 
-When the answer is right, the gate replies `ok` and carries the connection to Valkey unchanged. Otherwise it replies with the reason and closes the connection, and the worker fails with that reason.
+The line that the job answers with is the name of the service that it wants, which is `store` for the queue, a space, and the answer, such as `store <answer>`. The handshake is at version 3, which the gate's greeting `bored-ci-gate 3` says. When the answer is right, the gate replies `ok` and carries the connection to Valkey unchanged. Otherwise it replies with the reason and closes the connection, and the worker fails with that reason. The gate and its handshake live in the actions-tunnel library, whose [security documentation](https://github.com/dblock/actions-tunnel/blob/main/docs/security.md) has the details.
 
 A token works for one challenge alone, and the tunnel only carries it inside TLS, so someone on its path cannot see it to use it again.
 

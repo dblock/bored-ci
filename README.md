@@ -78,7 +78,7 @@ A worker job fails when a test that it ran failed, and the coordinator's job sum
 - [Several Queues](docs/queues.md): the same tests in several groups of workers, such as one for each operating system.
 - [Failures](docs/failures.md): retries, flaky tests, lost workers and re-running jobs.
 - [Security](docs/security.md): who can use the queue, and what bored-ci does not protect.
-- [Channel](docs/channel.md): how the coordinator and the workers reach each other, and what stays the same between releases.
+- [Channel](docs/channel.md): how the coordinator and the workers reach each other, which the actions-tunnel library provides.
 - [Command Line](docs/cli.md): `bored-ci init`, and running the queue locally.
 
 ## Contributing
