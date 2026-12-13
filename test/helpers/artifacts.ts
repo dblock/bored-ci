@@ -31,6 +31,12 @@ export class MemoryArtifacts {
     return { artifact: { id: found.id, name, size: 0 } };
   }
 
+  async listArtifacts() {
+    return {
+      artifacts: [...this.artifacts.keys()].map((name) => ({ name, id: this.artifacts.get(name)!.id, size: 0 })),
+    };
+  }
+
   async downloadArtifact(id: number, options?: { path?: string }) {
     const found = [...this.artifacts.values()].find((artifact) => artifact.id === id)!;
     await mkdir(options!.path!, { recursive: true });

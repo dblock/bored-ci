@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
 import { artifactOf, downloadFile, upload } from '../artifacts.js';
 import { message, sleep, type Endpoint } from '../client.js';
@@ -107,5 +108,58 @@ export async function discoverChannelEndpoint<T>(
     }
     const interval = typeof intervalMs === 'number' ? intervalMs : intervalMs(Date.now() - started);
     await sleep(interval);
+  }
+}
+
+// Workers that are done with the channel each upload an artifact of their own under this prefix, so that the host can
+// wait for as many as it expects before it closes the channel.
+export function leftPrefix(name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string {
+  return `${name}-left-${attempt}-`;
+}
+
+// Tells the host that this worker is done with the channel.
+export async function publishLeft(
+  name: string,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+  id: string = randomUUID(),
+): Promise<void> {
+  await upload(`${leftPrefix(name)}${id}`, { left: true }, artifacts);
+}
+
+// How many workers have said that they are done with the channel.
+export async function countLeft(
+  name: string,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<number> {
+  const prefix = leftPrefix(name);
+  const { artifacts: found } = await artifacts.listArtifacts();
+  return found.filter((artifact) => artifact.name.startsWith(prefix)).length;
+}
+
+// Waits until the expected number of workers are done, or the timeout, and returns how many are. A check that fails
+// counts as no news, since the next one may work.
+export async function waitForLeft(
+  name: string,
+  expected: number,
+  timeoutMs: number,
+  log: (line: string) => void,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+  intervalMs = 5_000,
+): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  let count = 0;
+  let said = -1;
+  for (;;) {
+    try {
+      count = await countLeft(name, artifacts);
+    } catch (error) {
+      log(`Could not count the workers that are done: ${message(error)}`);
+    }
+    if (count !== said) {
+      log(`${count} of ${expected} worker(s) are done with the channel.`);
+      said = count;
+    }
+    if (count >= expected || Date.now() >= deadline) return count;
+    await sleep(Math.min(intervalMs, Math.max(deadline - Date.now(), 0)));
   }
 }

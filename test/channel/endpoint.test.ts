@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   artifactName,
   CoordinatorFailedError,
+  countLeft,
   discoverChannelEndpoint,
+  leftPrefix,
   parseChannelEndpoint,
   publishChannelEndpoint,
   publishFailure,
+  publishLeft,
+  waitForLeft,
 } from '../../src/channel/endpoint.js';
 import { MemoryArtifacts } from '../helpers/artifacts.js';
 
@@ -78,5 +82,49 @@ describe('the channel endpoint', () => {
     await expect(
       discoverChannelEndpoint('broken', 60_000, 10, () => undefined, parseChannelEndpoint, artifacts.client()),
     ).rejects.toThrow(CoordinatorFailedError);
+  });
+
+  it('counts the workers that are done by the artifacts that they leave, for this attempt alone', async () => {
+    const artifacts = new MemoryArtifacts();
+    expect(leftPrefix('cache', '2')).toBe('cache-left-2-');
+    expect(await countLeft('cache', artifacts.client())).toBe(0);
+    await publishLeft('cache', artifacts.client());
+    await publishLeft('cache', artifacts.client(), 'second');
+    await publishLeft('other', artifacts.client());
+    await artifacts.uploadArtifact('cache-left-9-old', [], '', {});
+    expect(await countLeft('cache', artifacts.client())).toBe(2);
+    expect([...artifacts.artifacts.keys()]).toContain('cache-left-1-second');
+  });
+
+  it('waits until the workers that it expects are done, and says how many are', async () => {
+    const artifacts = new MemoryArtifacts();
+    const lines: string[] = [];
+    const waiting = waitForLeft('cache', 2, 5_000, (line) => lines.push(line), artifacts.client(), 10);
+    await publishLeft('cache', artifacts.client(), 'a');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await publishLeft('cache', artifacts.client(), 'b');
+    await expect(waiting).resolves.toBe(2);
+    expect(lines.at(-1)).toBe('2 of 2 worker(s) are done with the channel.');
+    expect(lines[0]).toBe('0 of 2 worker(s) are done with the channel.');
+  });
+
+  it('gives up at the timeout and says how many were done, and goes on when a count fails', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishLeft('cache', artifacts.client(), 'a');
+    const lines: string[] = [];
+    await expect(waitForLeft('cache', 3, 60, (line) => lines.push(line), artifacts.client(), 10)).resolves.toBe(1);
+
+    const broken = artifacts.client();
+    let calls = 0;
+    const flaky = {
+      ...broken,
+      listArtifacts: async () => {
+        if (calls++ === 0) throw new Error('The artifact service is unavailable.');
+        return broken.listArtifacts();
+      },
+    } as unknown as typeof broken;
+    const more: string[] = [];
+    await expect(waitForLeft('cache', 1, 5_000, (line) => more.push(line), flaky, 10)).resolves.toBe(1);
+    expect(more[0]).toBe('Could not count the workers that are done: The artifact service is unavailable.');
   });
 });
