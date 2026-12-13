@@ -44,18 +44,40 @@ export interface RunOutput {
 
 // Runs the run command as runTasks does, in a directory and environment, capturing what it prints. When the signal
 // aborts, it stops the command and everything that the command started, and says so.
-export async function captureTasks(
+export function captureTasks(
   command: string,
   tasks: string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal },
 ): Promise<RunOutput> {
+  return capture(command, tasks, true, options);
+}
+
+// Runs a command of its own, such as a setup step, in the same way, with no tasks to follow it.
+export function captureStep(
+  command: string,
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal },
+): Promise<RunOutput> {
+  return capture(command, [], false, options);
+}
+
+async function capture(
+  command: string,
+  tasks: string[],
+  append: boolean,
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal },
+): Promise<RunOutput> {
   const { signal, ...rest } = options;
   // Its own process group keeps a Ctrl-C in the terminal from reaching it, so that the caller decides what stops.
-  const child = spawnRun(command, tasks, {
-    ...rest,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: signal !== undefined,
-  });
+  const child = spawnRun(
+    command,
+    tasks,
+    {
+      ...rest,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: signal !== undefined,
+    },
+    append,
+  );
   let aborted = false;
   const stop = () => {
     aborted = true;
@@ -77,8 +99,8 @@ export async function captureTasks(
   }
 }
 
-function spawnRun(command: string, tasks: string[], options: SpawnOptions) {
-  return spawn('bash', ['-eo', 'pipefail', '-c', `${command} "$@"`, 'bored-ci', ...tasks], {
+function spawnRun(command: string, tasks: string[], options: SpawnOptions, append = true) {
+  return spawn('bash', ['-eo', 'pipefail', '-c', append ? `${command} "$@"` : command, 'bored-ci', ...tasks], {
     ...options,
     env: { ...(options.env ?? process.env), BORED_CI_TASKS: tasks.join('\n') },
   });
