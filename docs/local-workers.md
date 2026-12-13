@@ -1,17 +1,25 @@
 # Local Workers
 
-`bored-ci work` makes your own machine one more worker of a run that is in progress. It takes batches from the run's queue, runs them on your machine at the commit that the run tests, and reports the results like any worker. The run does not depend on it: it is an [optional worker](workers.md#optional-workers), so it never delays the run, and a laptop that closes its lid costs the run nothing.
+`bored-ci work` makes your machine one more worker of a run that is in progress. It takes batches from the run's queue, runs them at the run's commit, and reports the results like any worker. It is an [optional worker](workers.md#optional-workers): the run never waits for it, so a laptop that closes its lid costs nothing.
 
-## Why It Does Not Stall a Run
+## Demo
 
-- The coordinator does not count it among the workers that it waits for, or in `workers`, so the run ends when the workers that it depends on are done, whether or not the local worker is.
-- It never stands by. When the queue is empty, it stops.
-- Its batch goes back to the queue when its lease ends, as for any lost worker, and the other workers run it. Keep `standby` set, so that a worker is still there when a batch comes back; see [Optional Workers](workers.md#optional-workers). The local worker's `--lease` is how long that takes, 30 seconds by default.
-- The run does not stop early when the local worker is the only worker so far.
+The `Demo Local Worker` workflow runs [`demo/local-worker`](../demo/local-worker): twelve Vitest files that take 2, 8 and 20 seconds, 120 seconds in all, on one hosted worker. It runs for pull requests that change `demo/local-worker`, and on demand. Run `bored-ci work` while it is in progress, and your machine takes a share of the files.
+
+![In one terminal the laptop waits for a run; in another a change is pushed and opened as a pull request; the laptop connects to the run, takes tasks and passes them, and the report lists it next to the hosted worker.](https://github.com/user-attachments/assets/528574ef-69fa-4c4c-8898-e69aa833f649)
+
+In the recording, the laptop runs `bored-ci work dblock/bored-ci` with no options and waits. In a second terminal, a change to a test is pushed and opened as a pull request. The run starts, the laptop connects to its queue and runs its share, and `bored-ci status` lists it next to the hosted worker. The recording cuts the waits, as [its README](media/local-worker/README.md) says, and shows the host name `laptop`.
+
+| Laptop         | Runs | Run time       | Files run by the laptop |
+| -------------- | ---- | -------------- | ----------------------- |
+| none           | 2    | 2m42s to 2m52s | 0 of 12                 |
+| 1 or 2 workers | 7    | 1m24s to 1m59s | 5 to 9 of 12            |
+
+These are samples from one machine on one day. About 28 seconds of each run go to building the actions before the queue is ready. The laptop's share depends on when it joins.
 
 ## Setting up the Run
 
-Give the coordinator the logins that may help, with `allow`, and keep `standby` for the batches of a local worker that disappears. `allow` needs TLS and a gate, so `auth` cannot be `none`:
+Put your login in the coordinator's `allow`. Keep `standby`, so that a batch from a laptop that disappears is picked up again. `allow` needs TLS, so `auth` cannot be `none`:
 
 ```yaml
 jobs:
@@ -30,11 +38,15 @@ jobs:
           allow: dblock
 ```
 
-The workers need nothing more. Only the logins in `allow` may use the queue from outside the run; see [Security](security.md#people-outside-the-run).
+The workers need nothing more. Only the logins in `allow` can use the queue from outside the run. See [Security](security.md#people-outside-the-run).
 
 ## Running It
 
-You need Node 24 or later, git, OpenSSH with an `ssh-ed25519` or `ssh-rsa` key listed on your GitHub account at `https://github.com/<login>.keys`, and a token that can read the repository's Actions artifacts, from `GITHUB_TOKEN` or `GH_TOKEN`, else from `gh auth login`. The token goes to GitHub's API alone, never to the tunnel.
+You need:
+
+- Node 24 or later and git.
+- An `ssh-ed25519` or `ssh-rsa` key that is on your GitHub account, at `https://github.com/<login>.keys`.
+- A token that can read the repository's Actions artifacts, from `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth login`. It goes to GitHub's API only, never to the tunnel.
 
 ```console
 $ npx bored-ci work owner/repo
@@ -50,11 +62,11 @@ Running the tasks of run 42 on this machine:
   run: https://github.com/owner/repo/actions/runs/42
 ```
 
-It polls every 15 seconds while it waits, and prints a line only when what it has to say changes. After a run's queue is empty, it goes back to waiting for the next run. With `--once` it exits after one run. Ctrl-C stops it: it stops taking batches, stops the one that it is running, and does not report that one, so the batch goes back to the queue when its lease ends.
+It checks every 15 seconds and prints a line only when something changes. When a run's queue is empty, it waits for the next run, or exits with `--once`. Ctrl-C stops it. The batch in progress is stopped and not reported, so it goes back to the queue when its lease ends.
 
 | Option                     | Default                             | Description                                                                                                                                        |
 | -------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--run <id>`               | the latest that qualifies           | The run to help. A run that you name is not filtered by the options below, except that a fork is always refused.                                   |
+| `--run <id>`               | the latest that qualifies           | The run to help. The options below do not filter a run that you name, except that a fork is always refused.                                        |
 | `--branch <name>`          |                                     | Only look at the runs of this branch.                                                                                                              |
 | `--name <name>`            | `bored-ci`                          | The coordinator's `id` input, or else its `name`.                                                                                                  |
 | `--login <login>`          | the login of the token              | The GitHub login to prove, which the run's `allow` must list.                                                                                      |
@@ -80,32 +92,31 @@ It polls every 15 seconds while it waits, and prints a line only when what it ha
 | `--event <name>`           |                                     | Also help runs of this event, such as `schedule`; repeat it.                                                                                       |
 | `--once`                   |                                     | Help one run, then exit.                                                                                                                           |
 
-The command is the `run` input of the worker in the workflows at the run's commit, found by the coordinator's `--name`, with a runner's name expanded as the worker does. A worker that sets `serve` instead needs `--command`. A [custom runner](runners/custom.md) is read from that commit too. The commands run in the checkout of that commit, as `bored-ci run` does, with the batch's tasks as arguments and in `BORED_CI_TASKS`.
+The command is the `run` input of the worker in the workflows at the run's commit, found by the coordinator's `--name`. A worker that sets `serve` needs `--command`. A [custom runner](runners/custom.md) is read from that commit too. The command runs in the checkout, as `bored-ci run` does, with the batch's tasks as arguments and in `BORED_CI_TASKS`.
 
 ## Setup
 
-A fresh checkout has no dependencies and no services. These options prepare the machine, with commands of your own, which run with the same [minimal environment](#security) as the batches.
+A fresh checkout has no dependencies and no services. These options prepare the machine with commands of your own. They run with the same [minimal environment](#security) as the batches.
 
-Everything lives under the root, which is `~/.cache/bored-ci/work`, or `$XDG_CACHE_HOME/bored-ci/work` when that variable is set, or the local application data folder on Windows, unless `--root` says otherwise:
+Everything lives under the root: `~/.cache/bored-ci/work`, or `$XDG_CACHE_HOME/bored-ci/work` when that is set, or the local application data folder on Windows. `--root` changes it.
 
 ```text
 <root>/<owner>-<repo>/<run id>/worker-<n>/checkout
 <root>/<owner>-<repo>/<run id>/worker-<n>/home
 ```
 
-Each directory that the command makes has a `.bored-ci-work` file, and the command deletes only directories that have it, so a directory that you made is never removed. It refuses a root that is `/`, your home directory or the current directory. The directories of a run go when the run ends or a worker leaves, unless you pass `--keep`; a kept run is replaced when the same run is helped again.
+Each directory that the command makes has a `.bored-ci-work` file, and the command deletes only directories that have it. It refuses a root that is `/`, your home directory or the current directory. The directories of a run go when the run ends or a worker leaves. `--keep` keeps them, and a kept run is replaced when the same run is helped again.
 
-The order for a run is `--before`, once; then for each worker the checkout, `--setup`, the batches and `--teardown`, and then its directory is removed. The checkout and the commands run before you are asked, so that the question can show the command that the workflow of the commit gives, and the code of the commit runs only after you say yes, in `--setup` and the batches.
+For a run, `--before` runs once. Then each worker does its checkout, `--setup`, its batches and `--teardown`, and its directory is removed.
 
-- `--before <command>` runs once for the run, before any worker checks out, such as to start a database container. If it fails, the run is not helped, and its output is printed.
-- `--checkout <command>` replaces the built-in fetch of the commit. It must leave the run's commit checked out in `{dir}`. `--checkout none` skips it, and then `--dir <path>` names the existing directory to run in, which may contain `{index}` so that each worker has its own.
-- After a checkout command or with `--dir`, the directory's `HEAD` must be the run's commit, or the command refuses.
-- `--setup <command>` runs for each worker in its directory after its checkout, such as `npm ci`. If it fails, only that worker stops, with its output, and the others go on. It never registers with the queue, so it never takes a batch.
-- `--teardown <command>` runs for each worker after it is done, has failed or was interrupted, also when its setup failed and on Ctrl-C. A failing teardown prints a warning and does not change the exit code.
-- `--timeout <seconds>` limits each of `--before`, `--setup` and `--teardown`, 300 seconds by default. A command that takes longer is stopped with the processes that it started, and counts as failed.
-- `--port <name>` reserves a TCP port for each worker, different for every worker, as `BORED_CI_PORT_<NAME>` (in upper case, with `-` as `_`) and as `{port.<name>}`. The command binds port 0, notes the port and releases it right before the worker's checkout, so another process can take it before your service binds it; start the service first thing, and pick another name or run again if that happens.
+- `--before <command>` runs once, before any worker checks out, such as to start a database container. If it fails, the run is not helped, and its output is printed.
+- `--checkout <command>` replaces the built-in fetch. It must leave the run's commit checked out in `{dir}`. `--checkout none` skips it, and `--dir <path>` then names the directory to run in. After either, the directory's `HEAD` must be the run's commit, or the command refuses.
+- `--setup <command>` runs for each worker in its directory after the checkout, such as `npm ci`. If it fails, only that worker stops, with its output. It never takes a batch.
+- `--teardown <command>` runs for each worker when it is done, has failed or was interrupted, also after a failed setup and on Ctrl-C. A failing teardown prints a warning and does not change the exit code.
+- `--timeout <seconds>` limits each of `--before`, `--setup` and `--teardown`, 300 by default. A command that takes longer is stopped with the processes that it started, and counts as failed.
+- `--port <name>` reserves a free TCP port for each worker, as `BORED_CI_PORT_<NAME>` (upper case, `-` as `_`) and as `{port.<name>}`. The port is released right before the checkout, so another process can take it. Start your service first, and run again if that happens.
 
-These placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and `--dir`, and are replaced once, so a value is never read for placeholders again. Paths are quoted for the shell in commands. A name after a dollar sign, such as `${HOME}`, is left to the shell, and an unknown name is an error.
+Placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and `--dir`. They are replaced once. Paths are quoted for the shell. A name after a dollar sign, such as `${HOME}`, is left to the shell, and an unknown name is an error.
 
 | Placeholder     | Value                                   |
 | --------------- | --------------------------------------- |
@@ -117,7 +128,7 @@ These placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and
 | `{home}`        | The worker's throwaway home directory.  |
 | `{port.<name>}` | The port that `--port <name>` reserved. |
 
-`--before` has only `{sha}`, `{repository}` and `{root}`, since it belongs to no worker. Every command prints its output with the worker's prefix, and the confirmation shows each of them before the first batch.
+`--before` has only `{sha}`, `{repository}` and `{root}`, since it belongs to no worker. Every command prints its output with the worker's prefix, and all of them are listed before the first batch.
 
 A laptop that helps the [Playwright demo](https://github.com/dblock/bored-ci/tree/main/demo/playwright) with two workers:
 
@@ -126,49 +137,48 @@ $ npx bored-ci work dblock/example --workers 2 \
     --setup 'cd demo/playwright && npm ci && npx playwright install chromium'
 ```
 
-The command that runs a batch is the `run` input of the demo's worker at the run's commit, `cd demo/playwright && npx playwright test`, so the example does not give `--command`; give it to run something else. `--setup` runs in the checkout, so it changes into `demo/playwright` itself. The browsers go to the worker's home directory, which starts empty, so every run downloads them again; point `PLAYWRIGHT_BROWSERS_PATH` somewhere stable with `--env` to keep them.
+The batch command is the `run` input of the demo's worker, `cd demo/playwright && npx playwright test`, so the example needs no `--command`. `--setup` runs at the root of the checkout, so it changes into `demo/playwright` itself. The browsers go to the worker's empty home and download again for every run. Point `PLAYWRIGHT_BROWSERS_PATH` somewhere stable with `--env` to keep them.
 
-What these options do not do: none of them sandboxes anything. `--before`, `--checkout`, `--setup`, `--teardown`, the batches and the commands that they start run as you, with your files and network. The environment is minimal, but the commands can still read what your account can read. The marker protects directories from deletion by this command, and does not stop a command from touching them. `--port` does not reserve a port for long, and `--timeout` does not limit the batches.
+None of these options sandbox anything. `--before`, `--checkout`, `--setup`, `--teardown` and the batches run as you, with your files and network. The marker only protects directories from this command's own deletes. `--port` holds a port only briefly, and `--timeout` does not limit the batches.
 
 ## Which Runs
 
-By default, the local worker registers only with runs that you made, in pull requests, that are not on the default branch. A run qualifies only if all of these hold:
+By default, the local worker helps only runs that you made, in pull requests, that are not on the default branch. A run qualifies when all of these hold:
 
 - Its event is `pull_request`.
 - The author of the pull request and the user who started the run are your login, from `--login`, else the token.
-- Its head branch is not the repository's default branch, which the local worker reads from GitHub rather than assuming `main`.
+- Its head branch is not the repository's default branch, which it reads from GitHub.
 
-Every other run is skipped without a word, except that the waiting line counts them: `Skipped 3 run(s) that the filter does not select.` The local worker prints the effective filter when it starts. The options widen it:
+It skips every other run without a word, except that the waiting line counts them: `Skipped 3 run(s) that the filter does not select.` It prints the effective filter when it starts. The options widen it:
 
-- `--author <login>` adds a login whose pull requests, and runs, also qualify. Repeat it for more.
+- `--author <login>` adds a login whose pull requests and runs also qualify. Repeat it for more.
 - `--any-author` accepts any author in the repository.
-- `--include-default-branch` accepts the default branch, and adds the events `push` and `workflow_dispatch`, which is how runs on it start.
+- `--include-default-branch` accepts the default branch, and adds the events `push` and `workflow_dispatch`, which start runs on it.
 - `--event <name>` adds an event. Events other than `pull_request` have no pull request author, so the user who started the run must be an author that the filter allows.
 
 A run must also have the endpoint of the coordinator that `--name` names, and its `allow` must list your login.
 
-Runs of forks are always refused, whatever the options say: the local worker refuses a run whose commit comes from another repository than the one that you asked for, a run that GitHub says is of a fork, and a run whose coordinator publishes another repository. It also refuses a coordinator that publishes no commit.
+Forks are always refused, whatever the options say. That means a run whose commit comes from another repository than the one you asked for, a run that GitHub says is of a fork, and a run whose coordinator publishes another repository. A coordinator that publishes no commit is refused too.
 
 ## Operating System
 
-The local worker registers with the operating system of the machine, from `process.platform`, or the one that `--os` gives. The summary and `bored-ci status` show it next to the job, as in `work (macOS)`, and the runner is the host name followed by the same. `--os any` shows `work (any OS)`.
+The local worker registers with the operating system of the machine, from `process.platform`, or the one that `--os` gives. The summary and `bored-ci status` show it next to the job, as in `work (macOS)`, and `--os any` shows `work (any OS)`.
 
-Today this is for reporting. The queue has no way to give a task or a batch an operating system, so the local worker takes the next batch whatever it is, and an operating system that the run's matrix does not contain is allowed, since the laptop is extra capacity. Choosing batches by operating system would need the list command to tag tasks, the queue to keep the tags with the tasks and `TAKE` to skip the ones that do not match, which this version does not do.
+Today this is for reporting only. The queue cannot give a batch an operating system, so the local worker takes the next batch whatever it is. Choosing batches by operating system would need the list command to tag tasks, the queue to keep the tags and `TAKE` to skip the ones that do not match. This version does not do that.
 
 ## Several Workers
 
-`--workers <n>` makes the machine several optional workers of the same run, which suits a machine with cores to spare. `--workers auto` takes half the cores, at least 1 and at most 8. A number must be a positive whole number, at most 64. Without the flag there is one worker, as before.
+`--workers <n>` makes the machine several optional workers of the same run, which suits a machine with cores to spare. `--workers auto` takes half the cores, at least 1 and at most 8. Without the flag there is one worker.
 
-This is not the coordinator's `workers` input: that counts the jobs that the run depends on, and these workers are optional, so they never count toward it. More of them only make batches slightly smaller, as any extra worker does.
+This is not the coordinator's `workers` input. That counts the jobs that the run depends on, and these workers are optional, so they never count toward it.
 
-- The local worker finds the run, checks the filter, joins the tunnel and runs the workers in one process.
-- Each worker gets its own checkout of the commit, in a directory of its own, so that the workers do not see each other's files. Each worker removes its directory when it ends, and all of them are gone after Ctrl-C.
-- Each worker has its own connection, registration, heartbeat and batches. The summary shows them as `work #1 (macOS)`, `work #2 (macOS)` and so on, and the runner ends with the number too.
-- Its output lines start with `[work #2]`, and each worker prints how many batches and tasks it ran when it ends.
-- A worker that fails ends alone: it prints one line and the others go on. Its lease ends and the queue puts its batch back. When every worker fails, the command exits with the last error.
-- Ctrl-C stops all of them: they take no more batches, each batch that is running is stopped and not reported, and the batches go back to the queue when their leases end.
+- The local worker finds the run, checks the filter and joins the tunnel once, and runs the workers in one process.
+- Each worker has its own checkout, home directory, connection, registration, heartbeat and batches. Each removes its directory when it ends, and all of them are gone after Ctrl-C.
+- The summary shows them as `work #1 (macOS)`, `work #2 (macOS)` and so on. Output lines start with `[work #2]`, and each worker prints how many batches and tasks it ran when it ends.
+- A worker that fails ends alone with one line, and the others go on. Its lease ends and the queue puts its batch back. When every worker fails, the command exits with the last error.
+- Ctrl-C stops all of them. Batches that are running are stopped and not reported, and go back to the queue when their leases end.
 
-Each worker's command gets, besides the [minimal environment](#security):
+Each worker's command gets these, besides the [minimal environment](#security):
 
 | Variable                | Value                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------- |
@@ -177,7 +187,7 @@ Each worker's command gets, besides the [minimal environment](#security):
 | `HOME` and `TMPDIR`     | An empty directory of its own, removed at the end.                            |
 | `BORED_CI_PORT_<NAME>`  | A port that `--port <name>` reserved for this worker.                         |
 
-`TEST_ENV_NUMBER` is the number itself, also for the first worker, where [parallel_tests](https://github.com/grosser/parallel_tests) leaves it empty, so that every worker's value tells it apart from the others. The two variables are set only when there are several workers.
+`TEST_ENV_NUMBER` is `1` for the first worker, where [parallel_tests](https://github.com/grosser/parallel_tests) leaves it empty, so that every worker is told apart. The two worker variables are set only when there are several workers.
 
 A value of `--env` may contain `{index}`, which each worker replaces with its number, so that the workers do not share a database or a port:
 
@@ -185,49 +195,32 @@ A value of `--env` may contain `{index}`, which each worker replaces with its nu
 $ npx bored-ci work owner/repo --workers 3 --env DATABASE=app_test_{index}
 ```
 
-The first worker gets `app_test_1`, the second `app_test_2`. A test command that already uses several cores needs few workers, since they compete for the same cores. Keep `standby` set: it matters more with several workers, since a laptop that sleeps leaves several batches in flight, and a worker that the run depends on must still be there to take them back.
+The first worker gets `app_test_1`, the second `app_test_2`. A test command that already uses several cores needs few workers, since they compete for the same cores. Keep `standby` set. A laptop that sleeps leaves several batches in flight, and a worker that the run depends on must be there to take them back.
+
+## Why It Does Not Stall a Run
+
+- The coordinator does not count it among the workers that it waits for, so the run ends when the workers that it depends on are done, whether or not the local worker is.
+- It never stands by. When the queue is empty, it stops.
+- Its batch goes back to the queue when its lease ends, as for any lost worker, and the other workers run it. `--lease` sets how long that takes, 30 seconds by default. Keep `standby` set, so that a worker is still there when a batch comes back. See [Optional Workers](workers.md#optional-workers).
+- The run does not stop early when the local worker is the only worker so far.
 
 ## Security
 
 The local worker runs the code of a commit on your machine. It is not a sandbox. The tests of that commit can read your files, use your network and do whatever your account may do. What the local worker does to limit that:
 
-- It refuses forks, and any run of another repository than the one that you asked for. The code that it runs is code that someone with write access to the repository pushed, which is still code that you must trust: a pull request of a colleague is as safe as that colleague's laptop.
-- It runs without asking, so the filter is what stands between a run and your machine. By default it takes only the pull requests that you opened, never the default branch, and only from a coordinator whose `allow` input lists your login. It prints the repository, commit, command and run before it starts, and `--author`, `--any-author`, `--include-default-branch` and `--event` widen the filter on purpose.
-- It runs the command with a small environment: `PATH`, `LANG`, `LC_ALL` and `TERM` if you have them, `CI=true`, and `HOME` and `TMPDIR` set to an empty directory that it removes afterwards (unless `--keep`), plus what `--env` gives. It does not pass your own environment, so your tokens, cloud credentials and `SSH_AUTH_SOCK` do not reach the command by the usual variables. Tools that keep caches in `HOME` start cold; point them elsewhere with `--env`. Code that reads files by absolute path, such as `~/.ssh` through the user database, still can.
-- The checkout is in a directory of its own under the root, with exactly one commit with the built-in fetch, and the command runs in it. Nothing stops the command from leaving it.
-- Your GitHub token goes to GitHub's API alone. The gate sees only a signature of your ssh key, for one connection to one gate.
+- It refuses forks, and any run of another repository than the one you asked for. What it runs is code that someone with write access pushed. You still have to trust that person: a pull request of a colleague is as safe as that colleague's laptop.
+- It runs without asking, so the filter is what stands between a run and your machine. By default it takes only the pull requests that you opened, never the default branch, and only from a coordinator whose `allow` lists your login. It prints the repository, commit, command and run before it starts. `--author`, `--any-author`, `--include-default-branch` and `--event` widen the filter on purpose.
+- It runs the command with a small environment: `PATH`, `LANG`, `LC_ALL` and `TERM` if you have them, `CI=true`, and `HOME` and `TMPDIR` set to an empty directory that it removes afterwards (unless `--keep`), plus what `--env` gives. Your own environment does not pass, so your tokens, cloud credentials and `SSH_AUTH_SOCK` do not reach the command by the usual variables. Tools that keep caches in `HOME` start cold, so point them elsewhere with `--env`. Code that reads files by absolute path, such as `~/.ssh` through the user database, still can.
+- With the built-in fetch, the checkout has exactly one commit, in a directory of its own under the root, and the command runs in it. Nothing stops the command from leaving it.
+- Your GitHub token goes to GitHub's API only. The gate sees a signature of your ssh key, for one connection to one gate.
 
 Run `bored-ci work` in a container or a virtual machine when you need more than that, such as one that has the Docker socket and nothing of your home directory. Do not set `allow` in workflows that run pull requests from forks.
 
-## Limits
+## Limitations
 
-- It helps the queue of workers that name no queue, and only runs with `list`, `run` and `workers`-style workers; a worker that names a queue has no local worker yet.
-- Each worker runs one batch at a time, with one process, and reproduction commands in the summary are those of its command.
+- It helps the queue of workers that name no queue, and only runs with `list`, `run` and `workers`-style workers. A worker that names a queue has no local worker yet.
+- Each worker runs one batch at a time, with one process, and the reproduction commands in the summary are those of its command.
 - Submodules and Git LFS files are not fetched.
 - Tasks that finally fail on it fail the coordinator, since no worker job reports them.
 - The tunnel closes when the run's does, and the local worker then stops with an error that says so.
 - It needs bash, so it runs on Linux and macOS, and on Windows with a bash on the path.
-
-## Demo
-
-The `Demo Local Worker` workflow runs [`demo/local-worker`](../demo/local-worker), twelve Vitest files that take 2, 8 and 20 seconds, 120 seconds in all, on one coordinator and one hosted worker. Its coordinator allows `dblock`, and it runs for pull requests that change `demo/local-worker`, so a laptop that runs `bored-ci work` while it is in progress takes a share of the files, and the run ends sooner. Other pull requests do not start it, and it is also available on demand.
-
-![In one terminal the laptop waits for a run; in another a change is pushed and opened as a pull request; the laptop connects to the run, takes tasks and passes them, and the report lists it next to the hosted worker.](https://github.com/user-attachments/assets/528574ef-69fa-4c4c-8898-e69aa833f649)
-
-The recording has two terminals. In the first, the laptop runs `bored-ci work dblock/bored-ci`, with no option: it prints its version, says that it waits for a run, and the default filter is the pull requests of the logged-in user. The worker's command installs Vitest when its directory has none, so it needs no setup. In the second, a change to a test is committed, pushed to a branch and opened as a pull request, and a run of the workflow starts. The laptop says that a run has started, connects to its queue with a `Connected to the queue of run` line, runs its share of the tasks without asking, and waits for the next run. After the run, `bored-ci status` lists the hosted worker and the laptop with their tasks. The recording hides the waits, as [its README](media/local-worker/README.md) says, and shows the host name `laptop` in place of the machine's own.
-
-The runs of the demo took this long. Each row is one run, so the numbers are samples, not averages. The first five started from a temporary `push` trigger and used `--workers 2`; the next two are the flow of the recording with the plain command and one laptop worker, before `bored-ci work` stopped asking for confirmation, and the last two are the recording at the current output. The recording's pull request is opened against `dblock/quiet-worker` where the tape says `main`, so that the run builds the latest actions.
-
-| Laptop    | Run time | Tasks of the hosted worker | Tasks of the laptop |
-| --------- | -------- | -------------------------- | ------------------- |
-| none      | 2m52s    | 12                         | 0                   |
-| none      | 2m42s    | 12                         | 0                   |
-| 2 workers | 1m45s    | 6                          | 6                   |
-| 2 workers | 1m24s    | 3                          | 9                   |
-| 2 workers | 1m30s    | 4                          | 8                   |
-| 1 worker  | 1m57s    | 7                          | 5                   |
-| 1 worker  | 1m59s    | 6                          | 6                   |
-| 1 worker  | 1m46s    | 5                          | 7                   |
-| 1 worker  | 1m50s    | 6                          | 6                   |
-
-The run time includes about 28 seconds that the jobs spend building the actions before the queue is ready. The laptop joined while the run was in progress and ran 5 to 9 of the 12 files, and the run took 1m24s to 1m59s against 2m42s and 2m52s without it. The numbers come from one machine on one day, and the laptop's share depends on when it joins.

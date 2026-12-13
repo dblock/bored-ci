@@ -20,6 +20,7 @@
 - [#146](https://github.com/dblock/bored-ci/pull/146): Made `bored-ci work` run without asking, and say more with fewer lines: it says what it waits for once, says when it has connected, and no longer prints the run it has helped or `--yes`, which is gone - [@dblock](https://github.com/dblock).
 - [#150](https://github.com/dblock/bored-ci/pull/150): Re-recorded the local worker demo for the new output of bored-ci work - [@dblock](https://github.com/dblock).
 - [#151](https://github.com/dblock/bored-ci/pull/151): Moved the local worker recording out of the README, and linked the local worker documentation, which has it, from the introduction - [@dblock](https://github.com/dblock).
+- [#152](https://github.com/dblock/bored-ci/pull/152): Put the demo and the usage first in the local workers documentation, and cut its prose to short sentences - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
