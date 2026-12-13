@@ -130,7 +130,6 @@ function options(github: FakeGithub, overrides: Partial<LocalWorkerOptions> = {}
     name: 'queue',
     github,
     once: true,
-    yes: true,
     env: { PATH: process.env.PATH, SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK, SECRET_TOKEN: 'hunter2' },
     lease: { leaseSeconds: 2, heartbeatMs: 500 },
     pollMs: 20,
@@ -417,15 +416,30 @@ describe('which runs it helps', () => {
     expect(
       await picks(github([run()], '{"error":"The tunnel did not open."}'), {}, {}, /no usable endpoint/),
     ).toContain('The host failed: The tunnel did not open.');
-    expect(await picks(github([]), {}, {}, /No run of/)).toContain('No run of dblock/bored-ci is in progress.');
+    expect(await picks(github([]), {}, {}, /Waiting for a run of/)).toContain(
+      'Waiting for a run of dblock/bored-ci to start.',
+    );
     const finished = github();
     finished.artifacts.set('queue-done-1', '{}');
     expect(await picks(finished, {}, {}, /finished its queue/)).toContain('Run 1 has finished its queue.');
     const starting = github();
     starting.artifacts.clear();
-    expect(await picks(starting, {}, {}, /no endpoint named queue yet/)).toContain(
-      'Run 1 has no endpoint named queue yet.',
+    expect(await picks(starting, {}, {}, /has started; waiting/)).toContain(
+      'A run of dblock/bored-ci has started; waiting for it to open the queue named queue.',
     );
+    const named = github();
+    named.artifacts.clear();
+    expect(await picks(named, { run: 1 }, {}, /has not started its queue/)).toContain(
+      'Run 1 has not started its queue yet.',
+    );
+  });
+
+  it('says one sentence for any number of runs that have no endpoint yet', async () => {
+    const busy = github([run(), run({ id: 2 }), run({ id: 3 })]);
+    busy.artifacts.clear();
+    const said = await picks(busy, {}, {}, /has started; waiting/);
+    expect(said).toContain('A run of dblock/bored-ci has started; waiting for it to open the queue named queue.');
+    expect(said).not.toContain('Run 2');
   });
 
   it('repeats a status line only when it changes', async () => {
@@ -435,7 +449,7 @@ describe('which runs it helps', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     controller.abort();
     await helping;
-    expect(logs).toEqual(['No run of dblock/bored-ci on the branch topic is in progress.']);
+    expect(logs).toEqual(['Waiting for a run of dblock/bored-ci on the branch topic to start.']);
   });
 
   it('raises the error for a run that the user named when it can never be helped', async () => {
@@ -474,44 +488,13 @@ describe('before it runs anything', { timeout: 60_000 }, () => {
     return { dir, sha, key, queue, fake };
   };
 
-  it('refuses to run when it cannot ask and was not told yes', async () => {
-    const { dir, key, queue, fake } = await setup();
-    const { given } = options(fake, { yes: false, key: key.file, prepare: from(dir), command: 'true' });
-    await expect(runLocalWorker(given)).rejects.toThrow(
-      'The standard input is not a terminal, so there is nobody to ask; pass --yes to run without asking.',
-    );
-    expect((await queue.summary()).workers).toEqual([]);
-  });
-
-  it('asks, and takes nothing when the answer is no', async () => {
-    const { dir, sha, key, queue, fake } = await setup();
-    const questions: string[] = [];
-    const { given, logs } = options(fake, {
-      yes: false,
-      key: key.file,
-      prepare: from(dir),
-      command: 'true',
-      ask: async (question) => (questions.push(question), false),
-    });
-    expect(await runLocalWorker(given)).toBe(0);
-    expect(questions).toEqual(['Run the tasks of run 1 here? [y/N] ']);
-    expect(logs.join('\n')).toContain(`commit: ${sha}`);
-    expect(logs.join('\n')).toContain('repository: dblock/bored-ci');
-    expect(logs.join('\n')).toContain('run: https://github.com/dblock/bored-ci/actions/runs/1');
-    expect(logs).toContain('Declined run 1.');
-    expect((await queue.summary()).workers).toEqual([]);
-    expect((await queue.progress()).completed).toBe(0);
-  });
-
-  it('runs after a yes, and finds the command in the workflow of that commit', async () => {
+  it('finds the command in the workflow of that commit', async () => {
     const { dir, key, queue, fake } = await setup();
     const record = join(temporary(), 'record');
     const { given, logs } = options(fake, {
-      yes: false,
       key: key.file,
       prepare: from(dir),
       environment: { RECORD: record },
-      ask: async () => true,
     });
     expect(await runLocalWorker(given)).toBe(0);
     expect(logs.join('\n')).toContain('command: bash check.sh');
@@ -569,9 +552,17 @@ describe('keeping on', { timeout: 60_000 }, () => {
       once: false,
     });
     const helping = runLocalWorker(given);
-    await until(logs, /Waiting for the next run\./, controller);
+    await vi.waitFor(() => expect(logs.join('\n')).toMatch(/Waiting for the next run\./), { timeout: 10_000 });
+    // The run is still in progress, so the worker polls it again; that says nothing new.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    controller.abort();
     expect(await helping).toBe(0);
+    expect(logs.filter((line) => line === 'Waiting for the next run.')).toHaveLength(1);
+    expect(logs.join('\n')).not.toContain('has been helped');
     expect(logs.filter((line) => line.startsWith('Helping run'))).toHaveLength(1);
+    expect(
+      logs.filter((line) => line.startsWith('Connected to the queue of run 1 of dblock/bored-ci as')),
+    ).toHaveLength(1);
   });
 
   it('fails when the command cannot start at all', async () => {
@@ -772,7 +763,7 @@ describe('several workers', { timeout: 90_000 }, () => {
     expect(text).toMatch(/\[work #2\] Registered as worker/);
     expect(text).toMatch(/\[work #1\] Ran \d+ task\(s\) in \d+ batch\(es\) of run 1\./);
     // One confirmation and one tunnel for all of them, and a fetch for each.
-    expect(text.match(/About to run/g)).toHaveLength(1);
+    expect(text.match(/Running/g)).toHaveLength(1);
     expect(text.match(/Fetching/g)).toHaveLength(3);
   });
 
@@ -942,7 +933,7 @@ describe('the root, the checkout and the commands around the work', { timeout: 9
     expect(text).toContain('  ports: web');
     expect(text).toContain(`  root: ${root}`);
     expect(text).toContain('limit of each of before, setup and teardown: 300 seconds');
-    expect(text).toContain('the directories are removed after the run.');
+    expect(text).not.toContain('the directories are removed');
     expect(existsSync(runDirOf(root))).toBe(false);
   });
 

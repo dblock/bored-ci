@@ -1,4 +1,3 @@
-import { createInterface } from 'node:readline';
 import { availableParallelism, homedir, hostname, platform } from 'node:os';
 import { message } from '../client.js';
 import { findToken, GithubApi, type Github } from '../github.js';
@@ -17,7 +16,6 @@ export interface WorkCommandDeps {
   // The signal that stops the command, which is the user's Ctrl-C unless a test gives another.
   signal(): AbortSignal;
   // Asks a question of the user at a terminal, or nothing when there is none.
-  ask(): ((question: string) => Promise<boolean>) | undefined;
   pollMs: number;
   // The number of cores of this machine, which --workers auto halves, unless a test gives another.
   cores?: () => number;
@@ -113,8 +111,6 @@ Options:
   --any-author         Help the pull requests of any author of the repository.
   --include-default-branch  Also help runs on the default branch, such as push and workflow_dispatch runs.
   --event <name>       Also help runs of this event, such as push. Repeat it for more.
-  --yes                Run without asking. Without it, it asks before the first batch of each run, and refuses when
-                       the standard input is not a terminal.
   --once               Help one run, then exit, instead of waiting for the next.
 `,
     arguments: 1,
@@ -134,7 +130,6 @@ Options:
       'any-author': { type: 'boolean', default: false },
       'include-default-branch': { type: 'boolean', default: false },
       event: { type: 'string', multiple: true },
-      yes: { type: 'boolean', default: false },
       once: { type: 'boolean', default: false },
       root: { type: 'string' },
       keep: { type: 'boolean', default: false },
@@ -185,12 +180,6 @@ Options:
         ],
         defaultBranch: includeDefault,
       };
-      const ask = deps.ask();
-      if (values.yes !== true && ask === undefined) {
-        throw new UsageError(
-          'The standard input is not a terminal, so there is nobody to ask before it runs code; pass --yes to run without asking.',
-        );
-      }
       const github = await deps.github(context);
       const signal = deps.signal();
       const log = (line: string) => context.out(`${line}\n`);
@@ -200,7 +189,6 @@ Options:
           name,
           github,
           once: values.once === true,
-          yes: values.yes === true,
           env: context.env,
           lease,
           pollMs: deps.pollMs,
@@ -226,7 +214,6 @@ Options:
           ...(values.login === undefined ? {} : { login: values.login as string }),
           ...(values.key === undefined ? {} : { key: values.key as string }),
           ...(values.command === undefined ? {} : { command: values.command as string }),
-          ...(ask === undefined ? {} : { ask }),
           ...(deps.join === undefined ? {} : { join: deps.join }),
           ...(deps.prepare === undefined ? {} : { prepare: deps.prepare }),
         });
@@ -236,22 +223,6 @@ Options:
       }
     },
   };
-}
-
-// A question on the terminal, which is answered with y or yes, or nothing when the input is not a terminal.
-export function terminalAsk(
-  input: NodeJS.ReadableStream & { isTTY?: boolean },
-  output: NodeJS.WritableStream,
-): ((question: string) => Promise<boolean>) | undefined {
-  if (!input.isTTY) return undefined;
-  return (question) =>
-    new Promise((resolve) => {
-      const lines = createInterface({ input, output });
-      lines.question(question, (answer) => {
-        lines.close();
-        resolve(/^y(es)?$/i.test(answer.trim()));
-      });
-    });
 }
 
 // Ctrl-C stops taking work; a second one leaves at once.
@@ -271,6 +242,5 @@ export const localWorkerCommand = workCommand({
       ...(context.env.GITHUB_API_URL ? { apiUrl: context.env.GITHUB_API_URL } : {}),
     }),
   signal: () => interrupt(process, (code) => process.exit(code)),
-  ask: () => terminalAsk(process.stdin, process.stdout),
   pollMs: 15_000,
 });
