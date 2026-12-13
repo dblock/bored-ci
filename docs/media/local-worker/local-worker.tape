@@ -26,7 +26,7 @@ Type 'git commit -q -a -m "Described the cart test."' Enter
 Sleep 1s
 Type "git push -q -u origin HEAD" Enter
 Sleep 5s
-Type 'gh pr create --base dblock/local-worker-demo --fill --body "A throwaway pull request of the demo recording. Written by an AI (Claude) acting on behalf of @dblock."' Enter
+Type 'gh pr create --base main --fill --body "A throwaway pull request of the demo recording. Written by an AI (Claude) acting on behalf of @dblock."' Enter
 Sleep 5s
 Type "gh run list -R dblock/bored-ci --workflow demo-local-worker.yml -L 1" Enter
 Sleep 4s
@@ -36,9 +36,7 @@ Tab
 Hide
 Sleep 24s
 Show
-Sleep 3s
-Type "y" Enter
-Sleep 8s
+Sleep 10s
 Hide
 Sleep 30s
 Show
