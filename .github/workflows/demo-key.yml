@@ -1,0 +1,70 @@
+name: Demo Key
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The Demo workflow with a coordinator whose jobs get no OIDC tokens, as the jobs of a pull request from a fork get
+  # none: its workers, one on each system, prove that they belong to the run with the key that it saves in the Actions
+  # cache, which shows that a key saved on Linux restores on the others.
+  coordinator:
+    name: Key Coordinator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          id: demo-key
+          name: Demo-Key
+          auth: oidc:optional
+          list: cd demo && find spec -name '*_spec.rb' | sort
+          batch: 2
+          retries: 1
+          timeout: 900
+
+  worker:
+    name: ${{ matrix.entry.name }}
+    runs-on: ${{ matrix.entry.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { name: Linux Key Worker, os: ubuntu-latest }
+          - { name: Windows Key Worker, os: windows-latest }
+          - { name: macOS Key Worker, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: demo
+      - name: Work
+        uses: ./worker
+        with:
+          coordinator: demo-key
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

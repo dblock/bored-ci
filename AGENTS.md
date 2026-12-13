@@ -21,7 +21,7 @@ bored-ci distributes tests across GitHub Actions jobs from a queue that a coordi
 - Add a test runner as `runners/<id>.yml` and a page in `docs/runners`, with no code unless it has an adapter in `worker/adapters`; keep the recipe that its file renders identical to the YAML in its page, and link the page to the file, which a test checks, and name it in the descriptions of the `run` and `serve` inputs. Change the format of these files together with [Custom Runners](docs/runners/custom.md), since projects write them too.
 - Test failures fail only worker jobs; the coordinator fails only for coordination problems, such as a timeout or tasks that never ran.
 - Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.
-- Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens; describe changes to the handshake in [Security](docs/security.md).
+- Every connection through the tunnel passes the gate in `src/gate.ts` when the coordinator can get OIDC tokens or keep a key in the Actions cache; describe changes to the handshake in [Security](docs/security.md). The key in `src/key.ts` never crosses the tunnel and is never logged.
 - Messages are full sentences ending with a period.
 - Keep the inputs tables in `docs/configuration.md` in step with `coordinator/action.yml` and `worker/action.yml`, and the inputs of the root `action.yml` in step with both, which a test checks.
 - The actions run on the runner's Node 24; do not add a step to the actions that installs Node.

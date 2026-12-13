@@ -39,8 +39,11 @@ export interface Results extends Summary {
 // The coordinator failed before workers could connect, so waiting longer will not help.
 export class CoordinatorFailedError extends Error {}
 
-// How workers prove that they belong to the run: with OIDC tokens through the coordinator's gate, or not at all.
-export type Auth = 'oidc' | 'none';
+// How workers prove that they belong to the run through the coordinator's gate: with OIDC tokens, with the key that
+// the coordinator saves in the Actions cache, or not at all.
+export type Auth = 'oidc' | 'key' | 'none';
+
+const AUTHS: unknown[] = ['oidc', 'key', 'none'] satisfies Auth[];
 
 // Where workers find the queue: the kind of store, by name, its public address, and how to get through to it.
 export interface Published extends Endpoint {
@@ -55,11 +58,11 @@ export function parseEndpoint(text: string): Published {
     typeof value.store !== 'string' ||
     typeof value.host !== 'string' ||
     typeof value.port !== 'number' ||
-    (value.auth !== 'oidc' && value.auth !== 'none')
+    !AUTHS.includes(value.auth)
   ) {
     throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   }
-  return { store: value.store, host: value.host, port: value.port, auth: value.auth };
+  return { store: value.store, host: value.host, port: value.port, auth: value.auth as Auth };
 }
 
 // Uploads an artifact with one JSON file, kept for a day unless given another retention, or null for the
