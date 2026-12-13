@@ -229,7 +229,7 @@ describe('openGate and openPassage with a certificate', () => {
     expect(plain).toContain('private-task-name');
     expect(plain).toContain('bored-ci-gate 1');
 
-    const private_ = await carried(makeCertificate());
+    const private_ = await carried(await makeCertificate());
     expect(private_.length).toBeGreaterThan(0);
     expect(private_).not.toContain('private-task-name');
     expect(private_).not.toContain('bored-ci-gate');
@@ -237,8 +237,8 @@ describe('openGate and openPassage with a certificate', () => {
 
   it('refuse a gate whose certificate is not the one that the passage trusts', async () => {
     const lines: string[] = [];
-    const opened = await gate(lines, 2_000, endpoint, makeCertificate());
-    const through = await passage(local(opened.port), undefined, [], makeCertificate().cert);
+    const opened = await gate(lines, 2_000, endpoint, await makeCertificate());
+    const through = await passage(local(opened.port), undefined, [], (await makeCertificate()).cert);
     await expect(through.check()).rejects.toThrow(
       "Could not open an encrypted connection to the coordinator: the queue's certificate is not the one that the coordinator published, so someone may be in the middle of the connection.",
     );
@@ -247,7 +247,7 @@ describe('openGate and openPassage with a certificate', () => {
 
   it('refuse a client that does not speak TLS, without a greeting', async () => {
     const lines: string[] = [];
-    const opened = await gate(lines, 200, endpoint, makeCertificate());
+    const opened = await gate(lines, 200, endpoint, await makeCertificate());
     expect(await raw(opened.port, 'hello\n')).toBe('');
     await expect((await passage(local(opened.port))).check()).rejects.toThrow(
       'The connection closed during the handshake.',
@@ -261,7 +261,7 @@ describe('openGate and openPassage with a certificate', () => {
 
   it('fail against a gate that does not speak TLS', async () => {
     const opened = await gate();
-    const through = await passage(local(opened.port), undefined, [], makeCertificate().cert);
+    const through = await passage(local(opened.port), undefined, [], (await makeCertificate()).cert);
     const error = await through.check().catch((caught: Error) => caught);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe(

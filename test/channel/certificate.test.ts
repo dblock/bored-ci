@@ -9,8 +9,8 @@ const closers: (() => void)[] = [];
 afterEach(() => closers.splice(0).forEach((close) => close()));
 
 describe('makeCertificate', () => {
-  it('makes a certificate that its own key signed, with a key that matches it', () => {
-    const { cert, key } = makeCertificate();
+  it('makes a certificate that its own key signed, with a key that matches it', async () => {
+    const { cert, key } = await makeCertificate();
     expect(cert).toMatch(/^-----BEGIN CERTIFICATE-----\n([A-Za-z0-9+/=]{1,64}\n)+-----END CERTIFICATE-----\n$/);
     expect(key).toMatch(/^-----BEGIN PRIVATE KEY-----\n/);
 
@@ -24,22 +24,22 @@ describe('makeCertificate', () => {
     expect(parsed.ca).toBe(false);
   });
 
-  it('names itself after the scope that it is given', () => {
-    const parsed = new X509Certificate(makeCertificate(new Date(), 'cache').cert);
+  it('names itself after the scope that it is given', async () => {
+    const parsed = new X509Certificate((await makeCertificate(new Date(), 'cache')).cert);
     expect(parsed.subject).toBe('CN=cache');
     expect(parsed.issuer).toBe('CN=cache');
   });
 
-  it('is valid from an hour before it was made, for two days', () => {
+  it('is valid from an hour before it was made, for two days', async () => {
     const now = new Date('2026-12-13T05:46:13Z');
-    const parsed = new X509Certificate(makeCertificate(now).cert);
+    const parsed = new X509Certificate((await makeCertificate(now)).cert);
     expect(parsed.validFromDate.toISOString()).toBe('2026-12-13T04:46:13.000Z');
     expect(parsed.validToDate.toISOString()).toBe('2026-12-15T05:46:13.000Z');
     expect(new Date(parsed.validFrom).getTime()).toBeLessThan(now.getTime());
   });
 
-  it('makes another certificate, with another key and serial number, each time', () => {
-    const [first, second] = [makeCertificate(), makeCertificate()];
+  it('makes another certificate, with another key and serial number, each time', async () => {
+    const [first, second] = [await makeCertificate(), await makeCertificate()];
     expect(first.cert).not.toBe(second.cert);
     expect(first.key).not.toBe(second.key);
     expect(new X509Certificate(first.cert).serialNumber).not.toBe(new X509Certificate(second.cert).serialNumber);
@@ -47,7 +47,7 @@ describe('makeCertificate', () => {
   });
 
   it('gives a certificate that a TLS client can trust, and no other', async () => {
-    const { cert, key } = makeCertificate();
+    const { cert, key } = await makeCertificate();
     const server = createServer({ cert, key, minVersion: 'TLSv1.3' }, (socket) => socket.end('hello'));
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -61,7 +61,7 @@ describe('makeCertificate', () => {
     await once(trusting, 'close');
     expect(received).toBe('hello');
 
-    const other = connect({ ...options, ca: makeCertificate().cert });
+    const other = connect({ ...options, ca: (await makeCertificate()).cert });
     other.on('error', () => undefined);
     const [error] = (await once(other, 'error')) as [NodeJS.ErrnoException];
     expect(error.code).toBe('DEPTH_ZERO_SELF_SIGNED_CERT');
