@@ -4,8 +4,8 @@ import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
 import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
-import { makeCertificate } from '../certificate.js';
-import { openGate, openPassage, type Answer, type Gate, type Passage } from '../gate.js';
+import { makeCertificate } from '../channel/certificate.js';
+import { openGate, openPassage, type Answer, type Gate, type Passage } from '../channel/gate.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
@@ -19,8 +19,8 @@ import {
   parseStandby,
   parseTimings,
 } from '../inputs.js';
-import { keyAnswer, keyVerifier, saveKey, type KeyCache } from '../key.js';
-import { audience, gated, requestToken, runClaims, verifier } from '../oidc.js';
+import { keyAnswer, keyVerifier, saveKey, type KeyCache } from '../channel/key.js';
+import { audience, gated, requestToken, runClaims, verifier } from '../channel/oidc.js';
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';

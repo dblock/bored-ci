@@ -13,7 +13,7 @@ import {
   publishResults,
   type Results,
 } from '../src/endpoint.js';
-import { makeCertificate } from '../src/certificate.js';
+import { makeCertificate } from '../src/channel/certificate.js';
 import { MemoryArtifacts } from './helpers/artifacts.js';
 
 describe('publishDone and finishedQueues', () => {

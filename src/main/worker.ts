@@ -10,8 +10,8 @@ import {
   pollInterval,
   previousResults,
 } from '../endpoint.js';
-import { openPassage, type Passage } from '../gate.js';
-import { keyAnswer, restoreKey, type KeyCache } from '../key.js';
+import { openPassage, type Passage } from '../channel/gate.js';
+import { keyAnswer, restoreKey, type KeyCache } from '../channel/key.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -23,7 +23,7 @@ import {
   parseReproduction,
   parseRunner,
 } from '../inputs.js';
-import { audience, requestToken } from '../oidc.js';
+import { audience, requestToken } from '../channel/oidc.js';
 import { queueKey, type QueueSettings } from '../queue.js';
 import type { Reproduction } from '../reproduce.js';
 import { processEnv, tagged } from '../processes.js';

@@ -6,7 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { audience, canRequestToken, fromFork, gated, requestToken, runClaims, verifier } from '../src/oidc.js';
+import {
+  audience,
+  canRequestToken,
+  fromFork,
+  gated,
+  requestToken,
+  runClaims,
+  verifier,
+} from '../../src/channel/oidc.js';
 
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const RUN = { repository_id: '100', run_id: '200', run_attempt: '1' };

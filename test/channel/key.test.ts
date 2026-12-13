@@ -3,10 +3,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { openGate, openPassage } from '../src/gate.js';
-import { KEY_PATH, keyAnswer, keyName, keyVerifier, restoreKey, saveKey, sign, type KeyCache } from '../src/key.js';
-import { connectValkey } from '../src/stores/valkey.js';
-import { endpoint, prefix } from './valkey.js';
+import { openGate, openPassage } from '../../src/channel/gate.js';
+import {
+  KEY_PATH,
+  keyAnswer,
+  keyName,
+  keyVerifier,
+  restoreKey,
+  saveKey,
+  sign,
+  type KeyCache,
+} from '../../src/channel/key.js';
+import { connectValkey } from '../../src/stores/valkey.js';
+import { endpoint, prefix } from '../valkey.js';
 
 // Stands in for the Actions cache: keeps what the file held when it was saved, for any workspace to restore.
 class MemoryCache implements KeyCache {

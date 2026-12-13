@@ -8,7 +8,7 @@ import { parse } from 'yaml';
 import { message } from '../src/client.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
-import { makeCertificate } from '../src/certificate.js';
+import { makeCertificate } from '../src/channel/certificate.js';
 import { artifactName, CoordinatorFailedError, parseEndpoint } from '../src/endpoint.js';
 import {
   adaptersDirectory,
