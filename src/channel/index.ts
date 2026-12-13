@@ -1,0 +1,178 @@
+import type { ArtifactClient } from '@actions/artifact';
+import * as actionsCache from '@actions/cache';
+import type { Endpoint } from '../client.js';
+import { publishEndpoint, type Auth } from '../endpoint.js';
+import type { AuthInput } from '../inputs.js';
+import type { TunnelSpec } from '../tunnels/index.js';
+import { makeCertificate } from './certificate.js';
+import { openGate, openPassage, type Answer, type Gate, type Passage } from './gate.js';
+import { keyAnswer, keyVerifier, restoreKey, saveKey, type KeyCache } from './key.js';
+import { audience, gated, requestToken, runClaims, verifier } from './oidc.js';
+
+// A private channel between the jobs of a run. The coordinator hosts it in front of a service on its own runner, such
+// as the queue's store, and workers join it, to reach that service as if it were local. It is the only way that the
+// coordinator and the workers reach each other, and it holds all of what keeps others out:
+//
+// - a tunnel, which gives the coordinator's runner a public address;
+// - a gate in front of the service, which lets in only the jobs of the run, by their OIDC tokens or by a key that the
+//   coordinator saved in the Actions cache;
+// - TLS with a certificate that the coordinator made for the run, which workers trust and no other, so that whoever
+//   runs the tunnel can neither read nor change what passes;
+// - a passage on each worker's runner, which answers the gate for the worker's own processes.
+//
+// Nothing here knows what the service is. The code that uses a channel keeps its own state and protocol.
+
+// Entries with a key restore on every system, since workers run on other systems than the coordinator.
+export const actionsKeyCache: KeyCache = {
+  restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
+  save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
+};
+
+// What workers need to join a channel: where it is, how to prove that they belong to the run, and, when it is
+// encrypted, the only certificate, in PEM, that they trust it to present.
+export interface ChannelEndpoint extends Endpoint {
+  auth: Auth;
+  cert?: string;
+}
+
+export interface HostOptions {
+  // The coordinator's id, which names the key in the cache and the artifact that publishes the endpoint.
+  id: string;
+  auth: AuthInput;
+  encrypt: boolean;
+  tunnel: TunnelSpec;
+  // The local port of the service to put the channel in front of.
+  port: number;
+  keyCache: KeyCache;
+  // Whether this runner has the Actions cache, which holds the key.
+  cacheAvailable: boolean;
+  log: (line: string) => void;
+  warn: (line: string) => void;
+  // Keeps a value out of the job's logs.
+  hide: (secret: string) => void;
+  // Times how long a phase takes, such as opening the tunnel.
+  time?: <T>(phase: string, work: Promise<T>) => Promise<T>;
+  env?: NodeJS.ProcessEnv;
+  workspace?: string;
+  tunnelTimeoutMs?: number;
+  // Where the endpoint is published, unless the run's own artifacts.
+  artifacts?: ArtifactClient;
+}
+
+export interface HostedChannel {
+  // How workers prove that they belong to the run, and whether the channel is encrypted.
+  auth: Auth;
+  encrypted: boolean;
+  // The public address, once the gate and the tunnel are open.
+  opened: Promise<Endpoint>;
+  // Connects as a worker would, to check that the service answers through the tunnel. Returns the local address that
+  // the coordinator's own connections use.
+  reach(): Promise<Endpoint>;
+  // Tells workers where the channel is, and which store is behind it.
+  publish(store: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+// Hosts a channel in front of the service on a local port. It starts opening at once, and it throws at once when the
+// run cannot be gated as auth asks, before the service starts.
+export function hostChannel(options: HostOptions): HostedChannel {
+  const { id, encrypt, tunnel, port, keyCache, log, warn, hide, env = process.env } = options;
+  const { time = (_phase, work) => work, workspace, tunnelTimeoutMs = 60_000 } = options;
+  const auth = gated(options.auth, warn, env, options.cacheAvailable);
+  // The key that workers prove themselves with, saved before they hear of the channel.
+  const key =
+    auth === 'key'
+      ? saveKey(id, keyCache, workspace).then((made) => {
+          hide(made);
+          log('Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.');
+          return made;
+        })
+      : undefined;
+  key?.catch(() => undefined);
+  const answer: Answer | undefined =
+    auth === 'oidc'
+      ? (challenge) => requestToken(audience(challenge))
+      : key && (async (challenge) => keyAnswer(await key)(challenge));
+  // The gate speaks TLS with a certificate made for this run. Without a gate, there is nothing to speak it.
+  const certificate = auth === 'none' || !encrypt ? undefined : makeCertificate();
+  if (auth !== 'none' && !certificate) warn("The queue's traffic is not encrypted, since encrypt is false.");
+
+  let gate: Gate | undefined;
+  let tunneled: Awaited<ReturnType<typeof tunnel.kind.open>> | undefined;
+  let passage: Passage | undefined;
+  const opened = (async (): Promise<Endpoint> => {
+    const gateOptions = { log, ...(certificate ? { certificate } : {}) };
+    const target = { host: '127.0.0.1', port };
+    if (auth === 'oidc') {
+      gate = await openGate(target, verifier(runClaims(await requestToken('bored-ci'))), gateOptions);
+    } else if (key) {
+      gate = await openGate(target, keyVerifier(await key), gateOptions);
+    }
+    return (tunneled = await time('tunnel', tunnel.kind.open(gate?.port ?? port, tunnel.server, tunnelTimeoutMs)));
+  })();
+  // Whoever awaits it sees the failure, and the others are cleaned up by close.
+  opened.catch(() => undefined);
+
+  return {
+    auth,
+    encrypted: certificate !== undefined,
+    opened,
+    async reach() {
+      const address = await opened;
+      if (!answer) return address;
+      passage = await openPassage(address, answer, { log, ...(certificate ? { trust: certificate.cert } : {}) });
+      await passage.check();
+      return passage;
+    },
+    async publish(store) {
+      await publishEndpoint(id, store, await opened, auth, certificate?.cert, options.artifacts);
+    },
+    async close() {
+      await Promise.allSettled([opened]);
+      passage?.close();
+      tunneled?.stop();
+      gate?.close();
+    },
+  };
+}
+
+export interface JoinOptions {
+  // The coordinator's id, which names the key in the cache.
+  id: string;
+  keyCache: KeyCache;
+  log: (line: string) => void;
+  hide: (secret: string) => void;
+  workspace?: string;
+}
+
+export interface JoinedChannel {
+  // The local address that reaches the service, through a passage when the channel has a gate.
+  endpoint: Endpoint;
+  close(): void;
+}
+
+// Joins the channel that the coordinator published. Fails with the gate's reason when it refuses this job, which
+// connecting to the passage would hide behind its retries.
+export async function joinChannel(channel: ChannelEndpoint, options: JoinOptions): Promise<JoinedChannel> {
+  const { id, keyCache, log, hide, workspace } = options;
+  if (channel.auth === 'none') return { endpoint: channel, close: () => undefined };
+  let answer: Answer;
+  if (channel.auth === 'oidc') {
+    answer = (challenge) => requestToken(audience(challenge));
+  } else {
+    const key = await restoreKey(id, keyCache, workspace === undefined ? {} : { workspace });
+    hide(key);
+    answer = keyAnswer(key);
+  }
+  const passage = await openPassage(channel, answer, {
+    log,
+    ...(channel.cert === undefined ? {} : { trust: channel.cert }),
+  });
+  try {
+    await passage.check();
+  } catch (error) {
+    passage.close();
+    throw error;
+  }
+  return { endpoint: passage, close: () => passage.close() };
+}

@@ -3,9 +3,8 @@ import * as core from '@actions/core';
 import { message } from '../client.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { publishDone, publishEndpoint, publishFailure, publishResults } from '../endpoint.js';
-import { makeCertificate } from '../channel/certificate.js';
-import { openGate, openPassage, type Answer, type Gate, type Passage } from '../channel/gate.js';
+import { publishDone, publishFailure, publishResults } from '../endpoint.js';
+import { actionsKeyCache, hostChannel } from '../channel/index.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
@@ -19,8 +18,6 @@ import {
   parseStandby,
   parseTimings,
 } from '../inputs.js';
-import { keyAnswer, keyVerifier, saveKey, type KeyCache } from '../channel/key.js';
-import { audience, gated, requestToken, runClaims, verifier } from '../channel/oidc.js';
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';
@@ -29,18 +26,12 @@ import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
 import type { Timings } from '../timings.js';
-import { parseTunnel, type Tunnel } from '../tunnels/index.js';
+import { parseTunnel } from '../tunnels/index.js';
 
 const cache: Cache = {
   available: () => actionsCache.isFeatureAvailable(),
   restore: (paths, key, prefixes) => actionsCache.restoreCache(paths, key, prefixes),
   save: (paths, key) => actionsCache.saveCache(paths, key),
-};
-
-// Entries with a key restore on every system, since workers run on other systems than the coordinator.
-const keyCache: KeyCache = {
-  restore: (paths, key) => actionsCache.restoreCache(paths, key, [], {}, true),
-  save: (paths, key) => actionsCache.saveCache(paths, key, {}, true),
 };
 
 // Whether workers have been told where the queue is, or else that the coordinator failed.
@@ -148,30 +139,24 @@ async function main(id: string, label: string | undefined): Promise<void> {
   // The store, the tunnel and the list of tasks do not wait for each other: the store listens on a port chosen before
   // it starts, so that the gate and the tunnel can open in front of it while its image downloads and the tasks list.
   let container: Container | undefined;
-  let tunnel: Tunnel | undefined;
-  let gate: Gate | undefined;
-  let passage: Passage | undefined;
   let registry: Registry | undefined;
   const queues: Queue[] = [];
-  // Decided before the store starts, so that a coordinator that requires a gate and cannot have one fails at once.
-  const how = gated(auth, core.warning, process.env, cache.available());
-  // The key that workers prove themselves with, saved before they hear of the queue.
-  const key =
-    how === 'key'
-      ? saveKey(id, keyCache).then((made) => {
-          core.setSecret(made);
-          core.info(
-            'Workers prove that they belong to this run with a key that the coordinator saved in the Actions cache.',
-          );
-          return made;
-        })
-      : undefined;
-  key?.catch(() => undefined);
-  const answer: Answer | undefined =
-    how === 'oidc'
-      ? (challenge) => requestToken(audience(challenge))
-      : key && (async (challenge) => keyAnswer(await key)(challenge));
   const port = await freePort();
+  // The channel decides how workers prove themselves before the store starts, so that a coordinator that requires a
+  // gate and cannot have one fails at once. The gate and the tunnel open in front of the store while it starts.
+  const channel = hostChannel({
+    id,
+    auth,
+    encrypt,
+    tunnel: { kind, server },
+    port,
+    keyCache: actionsKeyCache,
+    cacheAvailable: cache.available(),
+    log: core.info,
+    warn: core.warning,
+    hide: core.setSecret,
+    time: (phase, work) => stopwatch.time(phase, work),
+  });
   const starting = stopwatch
     .time(
       'pull',
@@ -180,22 +165,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
     )
     .then(() => stopwatch.time('store', startContainer(store.image, store.kind.port, port)))
     .then((started) => (container = started));
-  // The gate speaks TLS with a certificate made for this run, which workers trust and no other, so that the tunnel
-  // carries bytes that it cannot read or change. Without a gate, there is nothing to speak it.
-  const certificate = how === 'none' || !encrypt ? undefined : makeCertificate();
-  if (how !== 'none' && !certificate) core.warning("The queue's traffic is not encrypted, since encrypt is false.");
-  const opening = (async () => {
-    const options = { log: core.info, ...(certificate ? { certificate } : {}) };
-    if (how === 'oidc') {
-      gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), options);
-    } else if (key) {
-      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), options);
-    }
-    return (tunnel = await stopwatch.time('tunnel', kind.open(gate?.port ?? port, server, 60_000)));
-  })();
   // Whichever fails first fails the coordinator; the others are cleaned up below.
   starting.catch(() => undefined);
-  opening.catch(() => undefined);
   try {
     if (list !== input) core.info(`Listing ${input.trim()} with: ${list}`);
     // Fixed batches hold as many tasks as they are told to, so only auto and time batches use timings.
@@ -241,22 +212,15 @@ async function main(id: string, label: string | undefined): Promise<void> {
     const unnamed = await fill(undefined, first);
     const joining = (registry = await store.kind.registry(started, id, 60_000));
     if (expected !== undefined) await joining.limit(expected);
-    const opened = await opening;
+    const opened = await channel.opened;
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    if (answer) {
-      passage = await openPassage(opened, answer, {
-        log: core.info,
-        ...(certificate ? { trust: certificate.cert } : {}),
-      });
-      await passage.check();
-    }
-    queues.push(await store.kind.connect(passage ?? opened, id, 60_000));
+    queues.push(await store.kind.connect(await channel.reach(), id, 60_000));
     stopwatch.lap('ready');
     const endpoint = `${opened.host}:${opened.port}`;
     core.info(`The ${store.kind.name} store is reachable through ${kind.name} at ${endpoint}.`);
     core.setOutput('endpoint', endpoint);
     core.setOutput('tasks', listed.length);
-    await publishEndpoint(id, store.kind.name, opened, how, certificate?.cert);
+    await channel.publish(store.kind.name);
     published = true;
     stopwatch.lap('publish');
 
@@ -285,12 +249,10 @@ async function main(id: string, label: string | undefined): Promise<void> {
     core.info(`The coordinator spent its time on: ${renderPhases(phases)}.`);
     await conclude(id, results, phases, missing);
   } finally {
-    await Promise.allSettled([starting, opening]);
+    await Promise.allSettled([starting, channel.opened]);
     queues.forEach((queue) => queue.close());
     registry?.close();
-    passage?.close();
-    tunnel?.stop();
-    gate?.close();
+    await channel.close();
     if (container) await stopContainer(container).catch((error: unknown) => core.warning(message(error)));
   }
 }
