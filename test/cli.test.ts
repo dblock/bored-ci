@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { USAGE } from '../src/cli.js';
 import { init } from '../src/cli/init.js';
-import { capture, directory } from './helpers/cli.js';
+import { capture, captureAll, directory, HEADER } from './helpers/cli.js';
 
 describe('cli', () => {
   it('prints the version', async () => {
@@ -13,13 +13,23 @@ describe('cli', () => {
   });
 
   it('prints usage without arguments or with help', async () => {
-    for (const args of [[], ['--help'], ['-h']]) expect(await capture(args)).toEqual({ code: 0, out: USAGE, err: '' });
+    for (const args of [[], ['--help'], ['-h']])
+      expect(await capture(args)).toEqual({ code: 0, out: `bored-ci 1.2.3\n${USAGE}`, err: '' });
     expect(USAGE).toContain('init     Write a workflow');
   });
 
   it("prints a command's usage", async () => {
     for (const flag of ['--help', '-h'])
-      expect(await capture(['init', flag])).toEqual({ code: 0, out: init.usage, err: '' });
+      expect(await capture(['init', flag])).toEqual({ code: 0, out: `bored-ci 1.2.3\n${init.usage}`, err: '' });
+  });
+
+  it('prints the version first on the standard error, except when a command prints data for another program', async () => {
+    const { code, err } = await captureAll(['init', '--runner', 'rspec', '--output', '-'], await directory());
+    expect(code).toBe(0);
+    expect(err).toBe('');
+    const written = await captureAll(['init', '--runner', 'rspec'], await directory());
+    expect(written.err.startsWith(HEADER)).toBe(true);
+    expect(written.out).toContain('Wrote');
   });
 
   it('fails on unknown commands or extra arguments', async () => {

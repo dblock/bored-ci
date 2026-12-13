@@ -26,6 +26,7 @@ Options:
 ${WORKFLOW_HELP}  --tasks             Print only the tasks, one per line.
 `,
   options: { ...WORKFLOW_OPTIONS, tasks: { type: 'boolean', default: false } },
+  pipes: (values) => values.tasks === true,
   async run(values, context) {
     const { settings, list: command, workers, processes, batching } = await resolveSettings(values, context.cwd);
     const tasks = await listTasks(command, context.cwd);

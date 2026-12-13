@@ -23,5 +23,7 @@ export interface Command {
   options: NonNullable<ParseArgsConfig['options']>;
   // The most arguments the command takes besides its options, none by default.
   arguments?: number;
+  // Whether this call prints data that another program reads from the standard output, which has no header before it.
+  pipes?(values: Values): boolean;
   run(values: Values, context: Context, args: string[]): Promise<number>;
 }

@@ -17,8 +17,11 @@ afterAll(async () => {
   await Promise.all(directories.map((created) => rm(created, { recursive: true, force: true })));
 });
 
-// Runs the bored-ci command in a directory, capturing its exit code and output.
-export async function capture(
+// The header that names the version, which a command prints first on the standard error.
+export const HEADER = 'bored-ci 1.2.3\n';
+
+// Runs the bored-ci command in a directory, capturing its exit code and all of its output, header included.
+export async function captureAll(
   args: string[],
   cwd = process.cwd(),
   env: Record<string, string | undefined> = {},
@@ -38,4 +41,15 @@ export async function capture(
     commands,
   );
   return { code, out, err };
+}
+
+// Runs the bored-ci command like captureAll, without the header, so that tests see what the command says.
+export async function capture(
+  args: string[],
+  cwd = process.cwd(),
+  env: Record<string, string | undefined> = {},
+  commands?: Record<string, Command>,
+) {
+  const { code, out, err } = await captureAll(args, cwd, env, commands);
+  return { code, out, err: err.startsWith(HEADER) ? err.slice(HEADER.length) : err };
 }
