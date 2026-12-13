@@ -2,9 +2,9 @@ import * as core from '@actions/core';
 import { readFileSync } from 'node:fs';
 import { createRemoteJWKSet, decodeJwt, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { message } from '../client.js';
-import type { Auth } from '../endpoint.js';
+import type { Auth } from './endpoint.js';
 import type { Verify } from './gate.js';
-import type { AuthInput } from '../inputs.js';
+import type { AuthInput } from './inputs.js';
 
 // Jobs prove that they belong to a run with OIDC tokens that GitHub signs for them. Each answer to the gate's challenge
 // is a token issued for that challenge alone, so a token seen on its way through the tunnel cannot be used again.

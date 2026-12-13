@@ -100,7 +100,7 @@ describe('hostChannel and joinChannel', () => {
   it('carry a queue from the coordinator to a worker through a gate that the cache key opens, with TLS', async () => {
     const hosted = host();
     expect(hosted.channel).toMatchObject({ auth: 'key', encrypted: true });
-    await hosted.channel.publish('valkey');
+    await hosted.channel.publish({ store: 'valkey' });
     const { joined, published, hidden } = await joinedBy(hosted);
 
     expect(published).toMatchObject({ store: 'valkey', auth: 'key', host: '127.0.0.1' });
@@ -123,7 +123,7 @@ describe('hostChannel and joinChannel', () => {
     const hosted = host({ encrypt: false });
     expect(hosted.channel).toMatchObject({ auth: 'key', encrypted: false });
     expect(hosted.warnings).toEqual(["The queue's traffic is not encrypted, since encrypt is false."]);
-    await hosted.channel.publish('valkey');
+    await hosted.channel.publish({ store: 'valkey' });
     const { joined, published } = await joinedBy(hosted);
     expect(published).toMatchObject({ auth: 'key' });
     expect(published.cert).toBeUndefined();
@@ -134,7 +134,7 @@ describe('hostChannel and joinChannel', () => {
     const hosted = host({ auth: 'none' });
     expect(hosted.channel).toMatchObject({ auth: 'none', encrypted: false });
     expect(hosted.warnings).toEqual([]);
-    await hosted.channel.publish('valkey');
+    await hosted.channel.publish({ store: 'valkey' });
     const { joined, published } = await joinedBy(hosted);
     expect(published).toMatchObject({ auth: 'none', port: endpoint.port });
     expect(published.cert).toBeUndefined();
@@ -189,15 +189,15 @@ describe('hostChannel and joinChannel', () => {
     };
     const hosted = host({ tunnel: { kind: failing, server: 'localhost' } });
     await expect(hosted.channel.opened).rejects.toThrow('The tunnel did not open.');
-    await expect(hosted.channel.publish('valkey')).rejects.toThrow('The tunnel did not open.');
+    await expect(hosted.channel.publish({ store: 'valkey' })).rejects.toThrow('The tunnel did not open.');
     await expect(hosted.channel.close()).resolves.toBeUndefined();
   });
 
   it('refuses a worker that is given another certificate than the coordinator made', async () => {
     const hosted = host();
-    await hosted.channel.publish('valkey');
+    await hosted.channel.publish({ store: 'valkey' });
     const other = host();
-    await other.channel.publish('valkey');
+    await other.channel.publish({ store: 'valkey' });
     const published = await discoverEndpoint('queue', 1_000, 10, () => undefined, hosted.artifacts.client());
     const stranger = await discoverEndpoint('queue', 1_000, 10, () => undefined, other.artifacts.client());
     const elsewhere = workspace();

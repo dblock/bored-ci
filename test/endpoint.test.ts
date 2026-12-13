@@ -2,18 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   EVERY_QUEUE,
   finishedQueues,
-  CoordinatorFailedError,
   discoverEndpoint,
-  pollInterval,
   doneArtifactName,
   publishDone,
   publishEndpoint,
-  publishFailure,
   previousResults,
   publishResults,
   type Results,
 } from '../src/endpoint.js';
 import { makeCertificate } from '../src/channel/certificate.js';
+import { CoordinatorFailedError, pollInterval, publishFailure } from '../src/channel/endpoint.js';
 import { MemoryArtifacts } from './helpers/artifacts.js';
 
 describe('publishDone and finishedQueues', () => {
