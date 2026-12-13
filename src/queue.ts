@@ -43,6 +43,10 @@ export interface WorkerInfo {
   jobs?: number;
   // The number of processes in which the worker runs batches at once, one without it.
   processes?: number;
+  // Whether the worker is a help that the run does not depend on, such as one on a laptop. It counts toward neither
+  // the workers that the coordinator waits for nor the number that it was told to expect, its loss never fails the run,
+  // and it never stands by for tasks that come back.
+  optional?: boolean;
 }
 
 export interface Worker extends WorkerInfo {
@@ -58,10 +62,12 @@ export interface Worker extends WorkerInfo {
 export interface Progress {
   total: number;
   completed: number;
-  // Workers that finished or were lost.
+  // Workers that finished or were lost, not counting optional ones.
   done: number;
-  // Workers that registered, including those that are done.
+  // Workers that registered, including those that are done, not counting optional ones.
   registered: number;
+  // The optional workers that registered, none without it.
+  optional?: number;
   // How many tasks had finally failed when the queue stopped, after bail failures, if it did.
   stopped?: number;
 }

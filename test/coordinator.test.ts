@@ -123,3 +123,77 @@ describe('coordinate', () => {
     });
   });
 });
+
+describe('coordinate with optional workers', () => {
+  const quiet = { timeoutMs: 10_000, signalSeconds: 1, log: () => {} };
+  const ok = { failed: [] };
+
+  it('does not count an optional worker toward the workers that it waits for, and stops without it', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(1), retries: 0 });
+    const lines: string[] = [];
+    const coordinating = coordinate(q, { ...quiet, workers: 1, log: (line) => lines.push(line) });
+    // The optional worker finishing must not use up the slot of the one worker that the run expects.
+    const local = await q.register({ job: 'local', runner: 'laptop', optional: true }, 30);
+    await q.finish(local);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(lines.at(-1)).toBe('Completed 0 of 4 task(s); 0 of 1 worker(s) finished.');
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'ci' }, run: async () => ok });
+    expect(await coordinating).toEqual({ ok: true, message: 'Completed 4 task(s) on 1 worker(s).' });
+  });
+
+  it('does not stop for optional workers alone, which may drain the queue before the others start', async () => {
+    const q = queue();
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
+    await work(q, { ...workOptions, info: { job: 'local', runner: 'laptop', optional: true }, run: async () => ok });
+    expect(await coordinate(q, { ...quiet, timeoutMs: 1_200 })).toEqual({
+      ok: false,
+      message: 'Timed out with 0 of 0 worker(s) finished and 1 of 1 task(s) completed.',
+    });
+    const coordinating = coordinate(q, quiet);
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'ci' }, run: async () => ok });
+    expect(await coordinating).toEqual({ ok: true, message: 'Completed 1 task(s) on 1 worker(s).' });
+  });
+
+  it('does not fail when an optional worker is lost, since its tasks run on another worker', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
+    const lost = await q.register({ job: 'local', runner: 'laptop', optional: true }, 1);
+    await q.take(lost, fixed(2));
+    const lines: string[] = [];
+    const coordinating = coordinate(q, { ...quiet, log: (line) => lines.push(line) });
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'ci' }, run: async () => ok });
+    expect(await coordinating).toEqual({ ok: true, message: 'Completed 2 task(s) on 1 worker(s).' });
+    expect(lines).toContain(`Worker ${lost} stopped sending heartbeats, so its tasks are back on the queue.`);
+  });
+
+  it('fails for the tasks that finally failed on an optional worker, which no worker job reports', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    await work(q, {
+      ...workOptions,
+      info: { job: 'local', runner: 'laptop', optional: true },
+      run: async (batch) => ({ failed: batch.filter((task) => task === 'a') }),
+    });
+    const coordinating = coordinate(q, { ...quiet, workers: 1 });
+    await work(q, { ...workOptions, info: { job: 'worker', runner: 'ci' }, run: async () => ok });
+    expect(await coordinating).toEqual({
+      ok: false,
+      message: '1 task(s) failed on an optional worker, which no worker job reports: a.',
+    });
+  });
+
+  it('does not stop after bail failures while only optional workers have registered', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(1), retries: 0, bail: 1 });
+    await work(q, {
+      ...workOptions,
+      info: { job: 'local', runner: 'laptop', optional: true },
+      run: async (batch) => ({ failed: batch }),
+    });
+    expect(await coordinate(q, { ...quiet, timeoutMs: 1_200 })).toMatchObject({
+      message: 'Timed out with 0 of 0 worker(s) finished and 1 of 2 task(s) completed.',
+    });
+  });
+});

@@ -57,6 +57,8 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
           continue;
         }
         if (await queue.drained()) break;
+        // An optional worker leaves the tasks that come back to the workers that the run depends on.
+        if (info.optional) break;
         // Standing by lasts three polls, so that another worker takes over from one that stopped asking.
         if (!(await queue.standby(id, Math.max(Math.ceil((3 * pollMs) / 1000), 1)))) {
           if (!relieved)

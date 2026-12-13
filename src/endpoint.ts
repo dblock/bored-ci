@@ -30,15 +30,42 @@ export interface Results extends Summary {
   busy?: Record<string, number>;
 }
 
-// Where workers find the queue: the kind of store, by name, and how to reach the channel in front of it.
+// Where workers find the queue: the kind of store, by name, and how to reach the channel in front of it. The coordinator
+// also says which commit its run is of, the repository and the ref, when it runs in GitHub Actions, for a worker that
+// does not check the repository out itself, such as one on a laptop.
 export interface Published extends ChannelEndpoint {
   store: string;
+  sha?: string;
+  repository?: string;
+  ref?: string;
+}
+
+// What the coordinator adds to the endpoint artifact besides the kind of store: the commit, repository and ref of its run
+// that the environment names.
+export function runFields(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const [field, name] of [
+    ['sha', 'GITHUB_SHA'],
+    ['repository', 'GITHUB_REPOSITORY'],
+    ['ref', 'GITHUB_REF'],
+  ] as const) {
+    const value = env[name];
+    if (value) fields[field] = value;
+  }
+  return fields;
 }
 
 export function parseEndpoint(text: string): Published {
   const { extra, ...channel } = parseChannelEndpoint(text);
   if (typeof extra.store !== 'string') throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
-  return { ...channel, store: extra.store };
+  const { sha, repository, ref } = extra;
+  return {
+    ...channel,
+    store: extra.store,
+    ...(sha === undefined ? {} : { sha }),
+    ...(repository === undefined ? {} : { repository }),
+    ...(ref === undefined ? {} : { ref }),
+  };
 }
 
 // Waits for the coordinator to publish where the queue is.

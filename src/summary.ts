@@ -91,7 +91,7 @@ export function renderSummary(
     for (const { worker, failed, time = '' } of workers) {
       const processes = several ? ` ${worker.processes ?? 1} |` : '';
       lines.push(
-        `| ${worker.id} | ${worker.job} | ${worker.runner} |${processes} ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status} |`,
+        `| ${worker.id} | ${worker.job} | ${worker.runner} |${processes} ${worker.tasks.length} | ${failed} | ${time} | ${STATUS[worker.status] ?? worker.status}${worker.optional ? ' (optional)' : ''} |`,
       );
     }
     lines.push('');
@@ -119,7 +119,7 @@ export function renderText(summary: Summary, total: number, timings?: Timings): 
   for (const { worker, failed, time } of workers) {
     const processes = worker.processes === undefined ? '' : ` in ${worker.processes} processes`;
     lines.push(
-      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s)${processes}, ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}.`,
+      `  ${worker.runner} (${worker.job}): ${worker.tasks.length} task(s)${processes}, ${failed} failed${time === undefined ? '' : ` in ${time}`}, ${worker.status}${worker.optional ? ' (optional)' : ''}.`,
     );
   }
   for (const [title, list] of lists) lines.push(`${title}:`, ...list.map((task) => `  ${task}`));

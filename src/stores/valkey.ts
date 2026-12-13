@@ -217,6 +217,11 @@ end
 local size = tonumber(ARGV[2])
 if ARGV[1] ~= 'fixed' then
   local done = redis.call('SCARD', KEYS[5])
+  for _, id in ipairs(redis.call('SMEMBERS', KEYS[12])) do
+    if redis.call('SISMEMBER', KEYS[5], id) == 1 then
+      done = done - 1
+    end
+  end
   local expected = tonumber(redis.call('HGET', KEYS[9], 'workers') or redis.call('HGET', KEYS[9], 'jobs') or '0')
   local running = 0
   for _, processes in ipairs(redis.call('HVALS', KEYS[4])) do
@@ -469,6 +474,7 @@ export class ValkeyQueue implements Queue {
     const multi = this.client.multi();
     if (info.jobs !== undefined) multi.hset(this.key('options'), 'jobs', info.jobs);
     if (processes > 1) multi.hset(this.key('worker', id), 'processes', processes);
+    if (info.optional) multi.hset(this.key('worker', id), 'optional', 1).sadd(this.key('optional'), id);
     const { run, reproduce } = info.reproduction ?? {};
     if (run !== undefined) multi.hset(this.key('worker', id), 'run', run);
     if (reproduce !== undefined) multi.hset(this.key('worker', id), 'reproduce', reproduce);
@@ -488,7 +494,7 @@ export class ValkeyQueue implements Queue {
   async take(id: string, batching: Batching, process = 1): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
-      11,
+      12,
       this.key('retry'),
       this.key('queue'),
       this.key('inflight', id),
@@ -500,6 +506,7 @@ export class ValkeyQueue implements Queue {
       this.key('options'),
       this.key('stopped'),
       this.key('taken'),
+      this.key('optional'),
       batching.kind,
       batchLimit(batching),
       id,
@@ -571,20 +578,28 @@ export class ValkeyQueue implements Queue {
   }
 
   async progress(): Promise<Progress> {
-    // Counting done workers before registered ones means that done never exceeds registered for workers that were
-    // registered at the time, so a coordinator that waits for done to reach registered never stops before one finishes.
-    const [total, completed, done, registered, stopped] = await Promise.all([
-      this.client.get(this.key('total')),
-      this.client.get(this.key('completed')),
-      this.client.scard(this.key('done')),
-      this.client.scard(this.key('workers')),
-      this.client.get(this.key('stopped')),
-    ]);
+    // Reading the sets in one transaction keeps done from exceeding registered, so that a coordinator that waits for done to
+    // reach registered never stops before a worker finishes. Optional workers are left out of both.
+    const replies = await this.client
+      .multi()
+      .get(this.key('total'))
+      .get(this.key('completed'))
+      .scard(this.key('done'))
+      .scard(this.key('workers'))
+      .scard(this.key('optional'))
+      .sinter(this.key('done'), this.key('optional'))
+      .get(this.key('stopped'))
+      .exec();
+    // A transaction that Valkey ran has a reply for each command, which holds a value or an error.
+    const [total, completed, done, registered, optional, optionalDone, stopped] = replies!.map(
+      ([, value]) => value,
+    ) as [string | null, string | null, number, number, number, string[], string | null];
     return {
       total: Number(total ?? 0),
       completed: Number(completed ?? 0),
-      done,
-      registered,
+      done: done - optionalDone.length,
+      registered: registered - optional,
+      ...(optional > 0 && { optional }),
       ...(stopped === null ? {} : { stopped: Number(stopped) }),
     };
   }
@@ -674,6 +689,7 @@ export class ValkeyQueue implements Queue {
           job: hash.job ?? '',
           runner: hash.runner ?? '',
           ...(hash.processes === undefined ? {} : { processes: Number(hash.processes) }),
+          ...(hash.optional === undefined ? {} : { optional: true }),
           ...(Object.keys(reproduction).length > 0 && { reproduction }),
           status: (hash.status ?? 'running') as WorkerStatus,
           started: Number(hash.started ?? 0),

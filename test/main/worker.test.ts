@@ -89,6 +89,24 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect((await ran()).filter((task) => task === 'fail-b')).toHaveLength(2);
   });
 
+  it('sends heartbeats within the lease that its inputs set', async () => {
+    const coordinating = await coordinator({}, ['a']);
+    const working = await worker({ lease: '5', heartbeat: '1' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(working.failures).toEqual([]);
+    expect(working.outputs).toEqual({ tasks: 1 });
+  });
+
+  it('fails when the heartbeat is not shorter than the lease', async () => {
+    const working = await worker({ lease: '10', heartbeat: '10' });
+    await working.finished;
+
+    expect(working.failures).toEqual([
+      'Input heartbeat must be shorter than input lease, which is 10 seconds, not "10".',
+    ]);
+  });
+
   it('fails without a run or a serve command', async () => {
     const working = await worker({ run: '' });
     await working.finished;

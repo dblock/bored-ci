@@ -37,6 +37,56 @@ async function lossy(): Promise<{ port: number; lose: () => void; close: () => v
   };
 }
 
+describe('optional workers', () => {
+  it('count toward neither the registered nor the done workers, and show in the summary', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    const required = await q.register({ job: 'worker', runner: 'ci' }, 30);
+    const optional = await q.register({ job: 'local', runner: 'laptop', optional: true }, 30);
+    expect(await q.progress()).toEqual({ total: 2, completed: 0, done: 0, registered: 1, optional: 1 });
+    await q.finish(optional);
+    expect(await q.progress()).toEqual({ total: 2, completed: 0, done: 0, registered: 1, optional: 1 });
+    await q.finish(required);
+    expect(await q.progress()).toEqual({ total: 2, completed: 0, done: 1, registered: 1, optional: 1 });
+    const { workers } = await q.summary();
+    expect(workers.map(({ runner, optional: flag }) => [runner, flag])).toEqual([
+      ['ci', undefined],
+      ['laptop', true],
+    ]);
+  });
+
+  it('leave the batches of the others as large as if they were not done', async () => {
+    // With 3 workers expected and 40 tasks, an auto batch is a share of 40 / (2 * 3), so 7 tasks.
+    const sized = async (optionalDone: boolean) => {
+      const q = queue();
+      await q.fill(
+        Array.from({ length: 40 }, (_, i) => `t${i}`),
+        {
+          batching: { kind: 'auto', max: 10 },
+          retries: 0,
+          workers: 3,
+        },
+      );
+      const local = await q.register({ job: 'local', runner: 'laptop', optional: true }, 30);
+      if (optionalDone) await q.finish(local);
+      const worker = await q.register({ job: 'worker', runner: 'ci' }, 30);
+      return (await q.take(worker, { kind: 'auto', max: 10 })).length;
+    };
+    expect(await sized(true)).toBe(await sized(false));
+  });
+
+  it('are put back when lost, without counting as a worker that finished', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
+    const local = await q.register({ job: 'local', runner: 'laptop', optional: true }, 1);
+    expect(await q.take(local, fixed(2))).toEqual(['a', 'b']);
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(await q.requeueLost()).toEqual([local]);
+    expect(await q.progress()).toEqual({ total: 2, completed: 0, done: 0, registered: 0, optional: 1 });
+    expect((await q.summary()).workers[0]).toMatchObject({ status: 'lost', optional: true });
+  });
+});
+
 describe('ValkeyQueue', () => {
   it('rejects reading options before the queue is filled', async () => {
     await expect(queue().options()).rejects.toThrow('The queue has not been filled.');

@@ -5,6 +5,26 @@ import { fixed, queue } from './valkey.js';
 
 const options = { heartbeatSeconds: 30, heartbeatIntervalMs: 50, pollMs: 20, log: () => {} };
 
+describe('work as an optional worker', () => {
+  it('leaves the tasks that come back to the others instead of standing by', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(1), retries: 0, standby: 1 });
+    // Another worker holds a task that may come back, so a worker that is not optional would stand by.
+    const holder = await q.register({ job: 'worker', runner: 'ci' }, 30);
+    await q.take(holder, fixed(1));
+    const started = Date.now();
+    const result = await work(q, {
+      ...options,
+      info: { job: 'local', runner: 'laptop', optional: true },
+      run: async () => ({ failed: [] }),
+    });
+    expect(result.tasks).toEqual(['b']);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    // It took no place among the workers that stand by.
+    expect(await q.standby(holder, 1)).toBe(true);
+  });
+});
+
 describe('work', () => {
   it('shares the queue between workers until every task is done', async () => {
     const q = queue();
