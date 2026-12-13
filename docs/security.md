@@ -12,11 +12,11 @@ permissions:
   id-token: write
 ```
 
-When the coordinator cannot request a token, it fails before it starts the queue, unless the run is for a pull request from a fork, which never gets the `id-token: write` permission; there, workers prove that they belong to the run with [a key in the Actions cache](#pull-requests-from-forks). The `auth` input sets how strict it is:
+The `auth` input sets how jobs prove that they belong to the run:
 
-- `oidc`, the default, fails without a token, except in pull requests from forks, where it uses the key.
-- `oidc:required` always fails without a token, in pull requests from forks too.
-- `oidc:optional` never fails for want of a token: it uses the key, and warns outside pull requests from forks, where other runs may restore the key.
+- `auto`, the default, uses OIDC tokens where jobs get them, and [a key in the Actions cache](#pull-requests-from-forks) in pull requests from forks, which never get the `id-token: write` permission. Anywhere else it fails without a token, before it starts the queue, since the permission is missing.
+- `oidc` uses OIDC tokens alone, and fails without one, in pull requests from forks too.
+- `key` uses the key alone, which needs no permission. Outside pull requests from forks, other runs can reach the key; see [The Key Elsewhere](#the-key-elsewhere).
 - `none` turns the gate off.
 
 The coordinator publishes how workers get through the gate with the address, and a worker that cannot request a token when the gate asks for one fails with an error that names the permission.
@@ -34,22 +34,33 @@ This keeps the key from everyone outside the pull request:
 
 So someone outside the run can no longer change the queue of a pull request from a fork, or report tasks as passed that never ran. The author of the pull request still can, as with any workflow: a pull request's jobs run the code and the workflow that it brings, so review what it changes before you trust its checks.
 
-The key needs nothing in the workflow. The coordinator fails when the cache does not take the key, rather than leave the queue open; on a runner that has no Actions cache at all, as on some GitHub Enterprise Server instances, it warns and leaves the queue open.
+The key needs nothing in the workflow. The coordinator fails when the cache does not take the key, rather than leave the queue open; on a runner that has no Actions cache at all, as on some GitHub Enterprise Server instances, `auto` warns and leaves the queue open.
 
-Outside pull requests from forks, the cache keeps the key less well: every pull request can restore what a run of its base branch cached, so the key of a push to `main` is within reach of any pull request's jobs while that run lasts. That is why `oidc` fails there without a token, and why `oidc:optional`, which uses the key there, warns.
-
-To run nothing in pull requests from forks without OIDC tokens, set `auth` to `oidc:required`, which makes the coordinator fail before it starts the queue:
+To run nothing in pull requests from forks without OIDC tokens, set `auth` to `oidc`, which makes the coordinator fail before it starts the queue:
 
 ```yaml
 - uses: dblock/bored-ci/coordinator@v0
   with:
     list: find spec -name '*_spec.rb'
-    auth: oidc:required
+    auth: oidc
 ```
+
+## The Key Elsewhere
+
+Set `auth` to `key` to use the key in every run, when you would rather not give jobs the `id-token: write` permission:
+
+```yaml
+- uses: dblock/bored-ci/coordinator@v0
+  with:
+    list: find spec -name '*_spec.rb'
+    auth: key
+```
+
+Outside pull requests from forks, the cache keeps the key less well: every pull request can restore what a run of its base branch cached, so the key of a push to `main` is within reach of any pull request's jobs while that run lasts. That is why `auto` does not use the key there, and fails without a token instead. The coordinator fails with `auth: key` on a runner that has no Actions cache.
 
 ## Turning It Off
 
-The handshake is on by default. Set the coordinator's `auth` input to `none` to leave the queue open, for example when the queue holds nothing that matters and you would rather not give jobs the `id-token: write` permission; the coordinator then gives no warning:
+The handshake is on by default. Set the coordinator's `auth` input to `none` to leave the queue open, for example when the queue holds nothing that matters; the coordinator then gives no warning:
 
 ```yaml
 - uses: dblock/bored-ci/coordinator@v0
