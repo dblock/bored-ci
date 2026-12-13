@@ -6,9 +6,7 @@
 
 Split a test suite across GitHub Actions jobs from a shared queue, with no service to run outside GitHub Actions.
 
-A coordinator job lists the tests and puts them in a queue. Worker jobs take a few tests at a time and come back for more until none are left, so no worker sits idle while another is still busy, and the jobs finish at about the same time. Your own machine can even join a run in progress as a local worker.
-
-![A laptop waits with bored-ci work, a pull request starts a run, and the laptop takes six of its twelve tasks next to the hosted worker.](https://github.com/user-attachments/assets/528574ef-69fa-4c4c-8898-e69aa833f649)
+A coordinator job lists the tests and puts them in a queue. Worker jobs take a few tests at a time and come back for more until none are left, so no worker sits idle while another is still busy, and the jobs finish at about the same time. Your own machine can even join a run in progress as a [local worker](docs/local-workers.md).
 
 ## Results
 
