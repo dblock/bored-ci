@@ -9,6 +9,7 @@ import { openGate, openPassage, type Answer, type Gate, type Passage } from '../
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseAuth,
+  parseEncrypt,
   parseBatch,
   parseCustomRunner,
   parseInteger,
@@ -80,9 +81,10 @@ function inputs() {
   const store = parseStore(core.getInput('store'));
   const { kind, server } = parseTunnel(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
+  const encrypt = parseEncrypt(core.getInput('encrypt'));
   const prefix = parseTimings(core.getInput('timings'));
   const defaults: QueueOptions = { batching, retries, bail, standby, ...(workers === undefined ? {} : { workers }) };
-  return { expected, timeoutSeconds, store, kind, server, auth, prefix, defaults };
+  return { expected, timeoutSeconds, store, kind, server, auth, encrypt, prefix, defaults };
 }
 
 // Adds a section for each queue to the job summary, saving the timings that it learned, and returns what each ran.
@@ -136,7 +138,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const input = core.getInput('list', { required: true });
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const { command: list, split } = await parseList(input, process.cwd(), custom);
-  const { expected, timeoutSeconds, store, kind, server, auth, prefix, defaults } = inputs();
+  const { expected, timeoutSeconds, store, kind, server, auth, encrypt, prefix, defaults } = inputs();
   if (kind.expiresMinutes !== undefined && timeoutSeconds >= kind.expiresMinutes * 60) {
     core.warning(
       `Free ${kind.name} tunnels close after ${kind.expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
@@ -180,15 +182,14 @@ async function main(id: string, label: string | undefined): Promise<void> {
     .then((started) => (container = started));
   // The gate speaks TLS with a certificate made for this run, which workers trust and no other, so that the tunnel
   // carries bytes that it cannot read or change. Without a gate, there is nothing to speak it.
-  const certificate = how === 'none' ? undefined : makeCertificate();
+  const certificate = how === 'none' || !encrypt ? undefined : makeCertificate();
+  if (how !== 'none' && !certificate) core.warning("The queue's traffic is not encrypted, since encrypt is false.");
   const opening = (async () => {
-    if (certificate && how === 'oidc') {
-      gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), {
-        log: core.info,
-        certificate,
-      });
-    } else if (certificate && key) {
-      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), { log: core.info, certificate });
+    const options = { log: core.info, ...(certificate ? { certificate } : {}) };
+    if (how === 'oidc') {
+      gate = await openGate({ host: '127.0.0.1', port }, verifier(runClaims(await requestToken('bored-ci'))), options);
+    } else if (key) {
+      gate = await openGate({ host: '127.0.0.1', port }, keyVerifier(await key), options);
     }
     return (tunnel = await stopwatch.time('tunnel', kind.open(gate?.port ?? port, server, 60_000)));
   })();
@@ -242,8 +243,11 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (expected !== undefined) await joining.limit(expected);
     const opened = await opening;
     // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-    if (answer && certificate) {
-      passage = await openPassage(opened, answer, { log: core.info, trust: certificate.cert });
+    if (answer) {
+      passage = await openPassage(opened, answer, {
+        log: core.info,
+        ...(certificate ? { trust: certificate.cert } : {}),
+      });
       await passage.check();
     }
     queues.push(await store.kind.connect(passage ?? opened, id, 60_000));

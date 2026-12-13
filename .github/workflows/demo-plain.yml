@@ -1,0 +1,73 @@
+name: Demo Plain
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The Demo workflow with encrypt: false, on Linux alone, which shows that a coordinator that sends the traffic in the
+  # clear still serves a worker, which follows what the endpoint says.
+  coordinator:
+    name: Plain Coordinator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          id: demo-plain
+          name: Demo-Plain
+          encrypt: false
+          list: cd demo && find spec -name '*_spec.rb' | sort
+          batch: 2
+          retries: 1
+          timeout: 900
+
+  worker:
+    name: ${{ matrix.entry.name }}
+    runs-on: ${{ matrix.entry.os }}
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { name: Linux Plain Worker, os: ubuntu-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: demo
+      - name: Work
+        uses: ./worker
+        with:
+          coordinator: demo-plain
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

@@ -154,6 +154,14 @@ export function parseAuth(value: string): AuthInput {
   return trimmed as AuthInput;
 }
 
+// Parses whether the queue's traffic is encrypted. An empty input is true, which is the default.
+export function parseEncrypt(value: string): boolean {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed === '' || trimmed === 'true') return true;
+  if (trimmed === 'false') return false;
+  throw new Error(`Input encrypt must be true or false, not "${value}".`);
+}
+
 // Parses a key prefix, which also names artifacts, so it is limited to characters valid in both: the name input, or
 // another input that names a coordinator or a queue.
 export function parseName(value: string, input = 'name'): string {
