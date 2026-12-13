@@ -7,7 +7,7 @@ bored-ci does not protect a run from itself, and it cannot stop the tunnel from 
 - **A run's own jobs are trusted.** Every job of the run can use the queue, including jobs that run code from a pull request. The author of a pull request can change what its checks do, as in any workflow, so review a pull request before you trust its checks.
 - **The tunnel can cut the connection.** Whoever runs the tunnel server can drop or delay traffic, so a run can fail or take longer. It sees that the run exists and how much traffic it carries, but not what the traffic holds, and it cannot change it.
 - **A runner without the Actions cache has no gate in pull requests from forks.** The coordinator warns there, and the queue is open and not encrypted. See [Pull Requests From Forks](#pull-requests-from-forks).
-- **`auth: none` turns off both the gate and the encryption.**
+- **`auth: none` turns off both the gate and the encryption,** and `encrypt: false` turns off the encryption alone.
 
 The rest of this page says how that works and how to change it.
 
@@ -22,7 +22,7 @@ So the coordinator puts a gate in front of the queue. The gate lets a connection
 
 ## Encryption
 
-The tunnel is a server that someone else runs, so the gate does not trust it. Whenever a gate is on, the coordinator makes a certificate for the run and the gate speaks TLS 1.3 with it:
+The tunnel is a server that someone else runs, so the gate does not trust it. Unless `encrypt` is `false`, whenever a gate is on, the coordinator makes a certificate for the run and the gate speaks TLS 1.3 with it:
 
 - **The certificate is the coordinator's alone.** The coordinator makes a key pair and a certificate that it signs itself, valid for two days. It keeps the private key on its runner, and never logs or publishes it.
 - **Workers know it from the endpoint.** The coordinator publishes the certificate, which is not secret, in the endpoint artifact, and only the jobs of the run can write that artifact.
