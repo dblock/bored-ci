@@ -28,7 +28,7 @@ Tests live in `test` and run with Vitest against a real Valkey server and real D
 - The bore test downloads the real bore release, so it needs to reach GitHub releases.
 - The tests in `test/main` run the action entry points in `src/main` in the test process, with [`test/helpers/actions.ts`](test/helpers/actions.ts). Each test starts a coordinator and its workers against a real store in a container. The helper stands in for each job's inputs, logs and outputs, the run's artifacts and cache, and the tunnel. Each entry point exports `finished`, which settles when it is done, for these tests.
 - `npm run test:adapters` runs the runners in [`runners`](runners) and the adapters in [`worker/adapters`](worker/adapters) with the real test runners, in the fixture projects in `test/fixtures`. It needs no Valkey server, and `npm run test:adapters -- test/adapters/minitest.test.ts` runs one file.
-  - Jest and Vitest come with the development dependencies.
+  - Jest, Vitest and Playwright come with the development dependencies. The Playwright fixture has no browser tests, so it needs no browsers.
   - RSpec and Minitest use the gems in `demo`, so run `bundle install` there first. `BUNDLE_GEMFILE` picks other gems, such as `test/bundles/minitest-5/Gemfile` for Minitest 5.
   - The pytest, Go and Cargo tests need `pytest`, `go` and `cargo` on the `PATH`.
   - Outside CI, the tests of a test runner that is not installed skip.
@@ -55,7 +55,7 @@ The `Benchmark` workflow runs only on demand, from the Actions tab or with `gh w
 
 - `Test`, `Lint` and `Package` run on every pull request and on `main`. `Package` installs the packed npm package in an empty project and runs `bored-ci --version`.
 - The three demos run the specs in [`demo`](demo) end to end through the public tunnels, also on every pull request and on `main`. `Demo` uses OIDC tokens, `Demo Key` uses the key in the Actions cache, and `Demo Plain` turns encryption off.
-- The adapters workflows run each runner and adapter with its real test runner, and the RSpec, Minitest, Jest and Vitest adapters on Windows too.
+- The adapters workflows run each runner and adapter with its real test runner, and the RSpec, Minitest, Jest, Vitest and Playwright adapters on Windows too.
 - Each workflow cancels its superseded pull request runs. Workflow, job and step names use title case, and CI checks workflows with [actionlint](https://github.com/rhysd/actionlint).
 
 ## Pull Requests
