@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (Next)
+## 0.6.0 (2026/12/13)
 
 - [#91](https://github.com/dblock/bored-ci/pull/91): Fixed runs that failed with tasks that never ran after a worker lost its connection while taking a batch - [@dblock](https://github.com/dblock).
 - [#92](https://github.com/dblock/bored-ci/pull/92): Document setting up the process of `serve: rspec` and `serve: minitest` with `RUBYOPT`, and test that it runs before the suite loads - [@dblock](https://github.com/dblock).
@@ -15,7 +15,6 @@
 - [#105](https://github.com/dblock/bored-ci/pull/105): Closed the queue in pull requests from forks. Their jobs get no OIDC tokens, so workers there prove that they belong to the run with a key that the coordinator saves in the Actions cache - [@dblock](https://github.com/dblock).
 - [#106](https://github.com/dblock/bored-ci/pull/106): Renamed the values of `auth` to `auto`, `oidc`, `key` and `none`. `auto` is the new default: it uses OIDC tokens, and the key in pull requests from forks. `oidc:required` is now `oidc`, and `oidc:optional` is now `key` - [@dblock](https://github.com/dblock).
 - [#108](https://github.com/dblock/bored-ci/pull/108): Rewrote [Security](docs/security.md) in plain sentences. It opens with what bored-ci protects and what it does not - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.5.0 (2026/12/06)
 
