@@ -402,6 +402,17 @@ describe('which runs it helps', () => {
     expect(refusal('DBlock/Bored-CI', run(), endpointOf({}))).toBeUndefined();
   });
 
+  it("fails for a run whose workers reach its queue through the run's artifacts", async () => {
+    const said = JSON.stringify({ ...JSON.parse(published), transport: 'artifacts' });
+    const { given } = options(github([run()], said), {
+      filter: { authors: [], events: ['pull_request'], defaultBranch: false },
+      once: false,
+    });
+    await expect(runLocalWorker(given)).rejects.toThrow(
+      "Run 1 reaches its queue through the run's artifacts, which only jobs of the run can upload. Local workers need its coordinator to open a tunnel, such as tunnel: pinggy.",
+    );
+  });
+
   it('says why no run is helped, once, and keeps waiting', async () => {
     const said = (extra: object) => JSON.stringify({ ...JSON.parse(published), ...extra });
     expect(await picks(github([run()], said({ allow: ['octocat'] })), {}, {}, /does not allow/)).toContain(

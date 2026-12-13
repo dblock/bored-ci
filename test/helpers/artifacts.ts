@@ -31,7 +31,16 @@ export class MemoryArtifacts {
     return { artifact: { id: found.id, name, size: 0 } };
   }
 
+  // The ids of artifacts that the list names a moment before they can be downloaded, as GitHub's list sometimes does:
+  // the next download of each finds none.
+  readonly notReady = new Set<number>();
+
+  async listArtifacts() {
+    return { artifacts: [...this.artifacts].map(([name, { id }]) => ({ id, name, size: 0 })) };
+  }
+
   async downloadArtifact(id: number, options?: { path?: string }) {
+    if (this.notReady.delete(id)) throw new ArtifactNotFoundError(`No artifacts found for ID: ${id}`);
     const found = [...this.artifacts.values()].find((artifact) => artifact.id === id)!;
     await mkdir(options!.path!, { recursive: true });
     for (const [file, content] of found.files) await writeFile(join(options!.path!, file), content);

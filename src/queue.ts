@@ -88,11 +88,13 @@ export interface Queue {
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
   heartbeat(id: string, heartbeatSeconds: number): Promise<void>;
   // Takes the next batch for a worker, retried tasks first, one at a time, for one of its processes, counted from 1,
-  // each of which runs a batch at a time.
-  take(id: string, batching: Batching, process?: number): Promise<string[]>;
+  // each of which runs a batch at a time. A process may take its next batch while it runs one, in the other of its two
+  // slots, 0 and 1, and reports each batch with the slot that it took it in.
+  take(id: string, batching: Batching, process?: number, slot?: number): Promise<string[]>;
   // Records the result of a batch that a process of a worker took, in which the given tasks failed and the others
   // passed, ignoring tasks that are no longer the worker's, with how many seconds each task took and the seed that
-  // ordered them when the runner said. The worker's batches keep it, in order.
+  // ordered them when the runner said. The worker's batches keep it, in order. The batch is timed from when it was
+  // taken, or by the milliseconds that the worker says it ran, when it took the batch before it started it.
   complete(
     id: string,
     tasks: string[],
@@ -101,7 +103,12 @@ export interface Queue {
     process?: number,
     seconds?: Record<string, number>,
     seed?: number,
+    slot?: number,
+    elapsedMs?: number,
   ): Promise<void>;
+  // Puts back the batch that a process of a worker took in a slot but did not run, retried tasks on the retry list and
+  // the others at the front of the queue, unless the queue stopped after bail failures.
+  release(id: string, process: number, slot: number): Promise<void>;
   // Marks a worker done and wakes the coordinator, returning the tasks that failed on it.
   finish(id: string): Promise<string[]>;
   failedTasks(id: string): Promise<string[]>;

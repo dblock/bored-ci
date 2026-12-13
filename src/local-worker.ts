@@ -19,6 +19,7 @@ import { message, sleep, type Endpoint } from './client.js';
 import { captureTasks } from './commands.js';
 import { artifactOf } from './artifacts.js';
 import { FILE } from './artifacts.js';
+import { ARTIFACTS } from './artifact-transport.js';
 import { parseEndpoint, SCOPE, STORE_SERVICE, type Published } from './endpoint.js';
 import type { Github, Run } from './github.js';
 import type { Lease } from './inputs.js';
@@ -242,6 +243,12 @@ async function find(
     } catch (error) {
       skip(`Run ${run.id} has no usable endpoint: ${message(error)}`, error instanceof HostFailedError);
       continue;
+    }
+    // Nothing outside the run can upload its artifacts, so this machine could never help it.
+    if (published.transport === ARTIFACTS) {
+      throw new Error(
+        `Run ${run.id} reaches its queue through the run's artifacts, which only jobs of the run can upload. Local workers need its coordinator to open a tunnel, such as tunnel: pinggy.`,
+      );
     }
     if (!published.allow?.includes(login.toLowerCase())) {
       const allowed = published.allow?.join(', ');

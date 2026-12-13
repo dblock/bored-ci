@@ -35,6 +35,8 @@ export interface Results extends Summary {
 // does not check the repository out itself, such as one on a laptop.
 export interface Published extends ChannelEndpoint {
   store: string;
+  // How workers reach the store: through the run's artifacts, when it is artifacts, or else through the channel.
+  transport?: string;
   sha?: string;
   repository?: string;
   ref?: string;
@@ -58,10 +60,11 @@ export function runFields(env: Readonly<Record<string, string | undefined>>): Re
 export function parseEndpoint(text: string): Published {
   const { extra, ...channel } = parseChannelEndpoint(text);
   if (typeof extra.store !== 'string') throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
-  const { sha, repository, ref } = extra;
+  const { sha, repository, ref, transport } = extra;
   return {
     ...channel,
     store: extra.store,
+    ...(transport === undefined ? {} : { transport }),
     ...(sha === undefined ? {} : { sha }),
     ...(repository === undefined ? {} : { repository }),
     ...(ref === undefined ? {} : { ref }),

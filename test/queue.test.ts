@@ -384,6 +384,112 @@ describe('ValkeyQueue', () => {
     expect(await q.batches()).toHaveLength(3);
   });
 
+  it('takes the next batch of a process in its second slot, and times a batch by the milliseconds the worker says', async () => {
+    const name = prefix();
+    const q = queue(name);
+    await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching: fixed(2), retries: 0 });
+    const id = await q.register({ ...info, processes: 2 }, 30);
+    const first = await q.take(id, fixed(2), 2, 0);
+    // The second slot holds a batch of its own while the first runs.
+    const second = await q.take(id, fixed(2), 2, 1);
+    expect([first, second]).toEqual([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    await q.complete(id, first, [], 0, 2, undefined, undefined, 0, 4_000);
+    await q.complete(id, second, ['d'], 0, 2, undefined, 7, 1, 1_500.4);
+    const batches = await q.batches();
+    expect(batches.map(({ tasks, seconds }) => ({ tasks, seconds }))).toEqual([
+      { tasks: ['a', 'b'], seconds: 4 },
+      { tasks: ['c', 'd'], seconds: 1.5 },
+    ]);
+    // Both batches belong to the process that ran them, whatever slot it took them in.
+    const { workers } = await q.summary();
+    expect(workers[0]!.batches).toEqual([
+      { process: 2, tasks: ['a', 'b'], failed: [] },
+      { process: 2, tasks: ['c', 'd'], failed: ['d'], seed: 7 },
+    ]);
+  });
+
+  it('puts back a batch that a process took but did not run, retried tasks on the retry list', async () => {
+    const name = prefix();
+    const q = queue(name);
+    const timings = { overhead: 0, tasks: { a: 1, b: 2, c: 3, d: 4 } };
+    await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 1 }, timings);
+    const id = await q.register(info, 30);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
+    await q.complete(id, ['a', 'b'], ['a'], 1);
+    // The retried task, then the next batch, each in a slot that the process does not run.
+    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['a']);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['c', 'd']);
+    const client = connect(endpoint);
+    try {
+      const left = await client.get(`${name}:estimated`);
+      await q.release(id, 1, 0);
+      await q.release(id, 1, 1);
+      expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
+      expect(await client.lrange(`${name}:retry`, 0, -1)).toEqual(['a']);
+      expect(await client.lrange(`${name}:inflight:${id}`, 0, -1)).toEqual([]);
+      expect(Number(await client.get(`${name}:estimated`))).toBe(Number(left) + 3_000 + 4_000);
+      expect(await client.hgetall(`${name}:started`)).toEqual({});
+      expect(await client.hgetall(`${name}:taken`)).toEqual({});
+      // A slot that holds nothing puts nothing back.
+      await q.release(id, 1, 0);
+      expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
+    } finally {
+      client.disconnect();
+    }
+  });
+
+  it('drops a batch that a process took but did not run once the queue stopped', async () => {
+    const name = prefix();
+    const q = queue(name);
+    await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 0, bail: 1 });
+    const id = await q.register(info, 30);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
+    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['c', 'd']);
+    await q.complete(id, ['a', 'b'], ['a'], 0);
+    await q.release(id, 1, 1);
+    const client = connect(endpoint);
+    try {
+      expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual([]);
+      expect(await client.lrange(`${name}:inflight:${id}`, 0, -1)).toEqual([]);
+    } finally {
+      client.disconnect();
+    }
+    expect(await q.drained()).toBe(true);
+  });
+
+  it('forgets both slots of every process of a lost worker', async () => {
+    const name = prefix();
+    const q = queue(name);
+    await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching: fixed(1), retries: 0 });
+    const lost = await q.register({ ...info, processes: 2 }, 1);
+    for (const [process, slot] of [
+      [1, 0],
+      [1, 1],
+      [2, 0],
+      [2, 1],
+    ] as const) {
+      await q.take(lost, fixed(1), process, slot);
+    }
+    const client = connect(endpoint);
+    try {
+      expect(Object.keys(await client.hgetall(`${name}:started`)).sort()).toEqual([
+        lost,
+        `${lost}:2`,
+        `${lost}:2~1`,
+        `${lost}~1`,
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      expect(await q.requeueLost()).toEqual([lost]);
+      expect(await client.hgetall(`${name}:started`)).toEqual({});
+      expect(await client.hgetall(`${name}:taken`)).toEqual({});
+    } finally {
+      client.disconnect();
+    }
+  });
+
   it('keeps the seconds that the runner measured for the tasks of a batch that count', async () => {
     const q = queue();
     await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 0 });
