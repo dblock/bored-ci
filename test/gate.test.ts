@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Server } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Endpoint } from '../src/client.js';
+import { makeCertificate, type Certificate } from '../src/certificate.js';
 import { openGate, openPassage, type Gate, type Passage } from '../src/gate.js';
 import { connectValkey } from '../src/stores/valkey.js';
 import { endpoint, fixed, prefix } from './valkey.js';
@@ -17,25 +18,63 @@ function track<T extends Gate | Passage>(opened: T): T {
 const local = (port: number): Endpoint => ({ host: '127.0.0.1', port });
 
 // Accepts only the answer derived from its own challenge, as a token issued for that challenge is.
-async function gate(lines: string[] = [], timeoutMs = 2_000, target: Endpoint = endpoint): Promise<Gate> {
+async function gate(
+  lines: string[] = [],
+  timeoutMs = 2_000,
+  target: Endpoint = endpoint,
+  certificate?: Certificate,
+): Promise<Gate> {
   return track(
     await openGate(
       target,
       async (answer, challenge) => {
         if (answer !== `answer-${challenge}`) throw new Error('Wrong answer.');
       },
-      { timeoutMs, log: (line) => lines.push(line) },
+      { timeoutMs, log: (line) => lines.push(line), ...(certificate ? { certificate } : {}) },
     ),
   );
 }
 
-async function passage(remote: Endpoint, answer = (challenge: string) => `answer-${challenge}`, lines: string[] = []) {
+async function passage(
+  remote: Endpoint,
+  answer = (challenge: string) => `answer-${challenge}`,
+  lines: string[] = [],
+  trust?: string,
+) {
   return track(
     await openPassage(remote, async (challenge) => answer(challenge), {
       timeoutMs: 2_000,
       log: (line) => lines.push(line),
+      ...(trust === undefined ? {} : { trust }),
     }),
   );
+}
+
+// Carries the bytes between a client and a server on, as the tunnel does, and keeps what passed in either direction.
+async function tap(target: Endpoint): Promise<{ port: number; seen(): string }> {
+  let seen = '';
+  const server = createServer((client) => {
+    const upstream = connect(target.port, target.host);
+    client.on('data', (chunk: Buffer) => {
+      seen += chunk.toString('latin1');
+      upstream.write(chunk);
+    });
+    upstream.on('data', (chunk: Buffer) => {
+      seen += chunk.toString('latin1');
+      client.write(chunk);
+    });
+    for (const [first, second] of [
+      [client, upstream],
+      [upstream, client],
+    ] as const) {
+      first.on('close', () => second.destroy());
+      first.on('error', () => second.destroy());
+    }
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  closers.push(() => server.close());
+  return { port: (server.address() as AddressInfo).port, seen: () => seen };
 }
 
 // Sends raw bytes to the gate and returns everything it sends back before closing.
@@ -164,5 +203,69 @@ describe('openGate and openPassage', () => {
     await once(socket, 'data');
     opened.close();
     await once(socket, 'close');
+  });
+});
+
+describe('openGate and openPassage with a certificate', () => {
+  // Fills a queue through a passage and a gate with a tap between them, and returns what the tap saw.
+  async function carried(certificate?: Certificate): Promise<string> {
+    const opened = await gate([], 2_000, endpoint, certificate);
+    const wire = await tap(local(opened.port));
+    const through = await passage(local(wire.port), undefined, [], certificate?.cert);
+    await through.check();
+    const queue = await connectValkey(through, prefix(), 5_000);
+    try {
+      await queue.fill(['private-task-name'], { batching: fixed(1), retries: 0 });
+      const id = await queue.register({ job: 'worker', runner: 'runner-1' }, 30);
+      expect(await queue.take(id, fixed(1))).toEqual(['private-task-name']);
+    } finally {
+      queue.close();
+    }
+    return wire.seen();
+  }
+
+  it('carry the store protocol so that the tunnel cannot read it', async () => {
+    const plain = await carried();
+    expect(plain).toContain('private-task-name');
+    expect(plain).toContain('bored-ci-gate 1');
+
+    const private_ = await carried(makeCertificate());
+    expect(private_.length).toBeGreaterThan(0);
+    expect(private_).not.toContain('private-task-name');
+    expect(private_).not.toContain('bored-ci-gate');
+  });
+
+  it('refuse a gate whose certificate is not the one that the passage trusts', async () => {
+    const lines: string[] = [];
+    const opened = await gate(lines, 2_000, endpoint, makeCertificate());
+    const through = await passage(local(opened.port), undefined, [], makeCertificate().cert);
+    await expect(through.check()).rejects.toThrow(
+      "Could not open an encrypted connection to the coordinator: the queue's certificate is not the one that the coordinator published, so someone may be in the middle of the connection.",
+    );
+    await vi.waitFor(() => expect(lines).toEqual([expect.stringMatching(/^Refused a connection: .+\.$/)]));
+  });
+
+  it('refuse a client that does not speak TLS, without a greeting', async () => {
+    const lines: string[] = [];
+    const opened = await gate(lines, 200, endpoint, makeCertificate());
+    expect(await raw(opened.port, 'hello\n')).toBe('');
+    await expect((await passage(local(opened.port))).check()).rejects.toThrow(
+      'The connection closed during the handshake.',
+    );
+    await vi.waitFor(() => expect(lines).toHaveLength(2));
+    expect(lines).toEqual([
+      'Refused a connection: wrong version number.',
+      'Refused a connection: TLS handshake timeout.',
+    ]);
+  });
+
+  it('fail against a gate that does not speak TLS', async () => {
+    const opened = await gate();
+    const through = await passage(local(opened.port), undefined, [], makeCertificate().cert);
+    const error = await through.check().catch((caught: Error) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      'Could not open an encrypted connection to the coordinator: wrong version number.',
+    );
   });
 });
