@@ -1,9 +1,10 @@
 import { createInterface } from 'node:readline';
-import { availableParallelism, hostname, platform } from 'node:os';
+import { availableParallelism, homedir, hostname, platform } from 'node:os';
 import { message } from '../client.js';
 import { findToken, GithubApi, type Github } from '../github.js';
 import { runLocalWorker as run, type LocalWorkerOptions, type Filter } from '../local-worker.js';
 import { parseLease, parseName } from '../inputs.js';
+import { defaultRoot, portNames } from '../work-setup.js';
 import { UsageError, type Command, type Context } from './command.js';
 import { integer, option } from './options.js';
 
@@ -23,6 +24,8 @@ export interface WorkCommandDeps {
   // The run's local worker joins and checks out with these, unless a test gives others.
   join?: LocalWorkerOptions['join'];
   prepare?: LocalWorkerOptions['prepare'];
+  // The home directory, which the default root is under and which is refused as a root, unless a test gives another.
+  homeDir?: string;
 }
 
 const OSES: Record<string, string> = { linux: 'Linux', macos: 'macOS', windows: 'Windows', any: 'any OS' };
@@ -72,6 +75,11 @@ directory, and runs batches there until the queue is empty. The run does not dep
 back to the queue. It runs the code of that commit on this machine, which is not a sandbox, so use a container or a
 virtual machine for code that you do not trust. It never runs the commits of forks.
 
+The commands of --checkout, --before, --setup, --teardown and --dir may contain {dir}, {sha}, {repository}, {index} (the
+worker's number from 1), {root}, {home} and {port.<name>}; --before has only {sha}, {repository} and {root}. A name
+that follows a dollar sign, such as \${HOME}, is left to the shell. They run with the environment of the batches, which is not
+yours, and are not sandboxed.
+
 The GitHub token comes from GITHUB_TOKEN or GH_TOKEN, else from the GitHub CLI, and goes to GitHub's API alone. The ssh key
 that proves your login comes from ssh-agent, or from --key.
 
@@ -85,6 +93,17 @@ Options:
   --env <NAME=value>   A variable for the command, which gets only PATH, HOME, TMPDIR and CI otherwise. Repeat it for more.
   --workers <n|auto>   How many workers to run on this machine, each in a checkout of its own, up to 64 (default 1). auto is
                        half the cores, from 1 to 8. {index} in an --env value is the worker's number.
+  --root <dir>         Where this keeps its directories (default ~/.cache/bored-ci/work, or $XDG_CACHE_HOME/bored-ci/work). It
+                       deletes only directories that it made, and refuses /, your home directory and the current directory.
+  --keep               Keep the directories of a run after it, instead of removing them when the run ends.
+  --checkout <command> How the commit gets into {dir}, in place of the built-in fetch; it must check out the run's commit.
+                       none uses the existing directory of --dir and checks nothing out.
+  --dir <path>         With --checkout none, the existing directory to run in; {index} gives each worker its own.
+  --before <command>   Run once before any worker checks out, such as starting a database.
+  --setup <command>    Run in each worker's directory after its checkout and before its first batch, such as npm ci.
+  --teardown <command> Run for each worker when it ends, fails or is interrupted, before its directory is removed.
+  --port <name>        Reserve a free TCP port for each worker as {port.<name>} and BORED_CI_PORT_<NAME>. Repeat it for more.
+  --timeout <seconds>  The limit of each --before, --setup and --teardown command, which is then stopped (default 300).
   --lease <seconds>    How long the coordinator waits for a sign of life before it puts your batch back (default 30).
   --heartbeat <seconds> How often to sign that this machine is alive; shorter than the lease (default 10).
   --os <os>            The operating system to present: linux, macos, windows or any (default this machine's). It shows in the
@@ -116,6 +135,15 @@ Options:
       event: { type: 'string', multiple: true },
       yes: { type: 'boolean', default: false },
       once: { type: 'boolean', default: false },
+      root: { type: 'string' },
+      keep: { type: 'boolean', default: false },
+      checkout: { type: 'string' },
+      dir: { type: 'string' },
+      before: { type: 'string' },
+      setup: { type: 'string' },
+      teardown: { type: 'string' },
+      port: { type: 'string', multiple: true },
+      timeout: { type: 'string', default: '300' },
     },
     async run(values, context, [repository]) {
       if (repository === undefined || !REPOSITORY.test(repository)) {
@@ -126,6 +154,16 @@ Options:
       const wanted = values.run === undefined ? undefined : integer('run', values.run as string, 1);
       const workers = parseWorkers(values.workers as string, (deps.cores ?? availableParallelism)());
       const environmentOf = environment(values.env);
+      const setupTimeout = integer('timeout', values.timeout as string, 1);
+      if (values.checkout === 'none' && values.dir === undefined) {
+        throw new UsageError('--checkout none needs --dir, the existing directory to run in.');
+      }
+      if (values.dir !== undefined && values.checkout !== 'none') {
+        throw new UsageError('--dir is for --checkout none, which runs in an existing directory.');
+      }
+      const ports = option(() => portNames((values.port ?? []) as string[]));
+      const home = deps.homeDir ?? homedir();
+      const root = (values.root as string | undefined) ?? defaultRoot(context.env, home);
       const os = option(() =>
         parseOs(
           (values.os as string | undefined) ?? (['darwin', 'linux', 'win32'].includes(platform()) ? platform() : 'any'),
@@ -169,6 +207,16 @@ Options:
           signal,
           log,
           environment: environmentOf,
+          root,
+          homeDir: home,
+          keep: values.keep === true,
+          setupTimeout,
+          ports,
+          ...(values.checkout === undefined ? {} : { checkout: values.checkout as string }),
+          ...(values.dir === undefined ? {} : { dir: values.dir as string }),
+          ...(values.before === undefined ? {} : { before: values.before as string }),
+          ...(values.setup === undefined ? {} : { setup: values.setup as string }),
+          ...(values.teardown === undefined ? {} : { teardown: values.teardown as string }),
           runner: hostname(),
           os,
           filter,
