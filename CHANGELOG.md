@@ -15,6 +15,7 @@
 - [#133](https://github.com/dblock/bored-ci/pull/133): Added a Playwright demo, Chromium tests with uneven run times against a small app, which the `Demo Playwright` workflow runs on demand - [@dblock](https://github.com/dblock).
 - [#137](https://github.com/dblock/bored-ci/pull/137): Added --root, --keep, --checkout, --dir, --before, --setup, --teardown, --port and --timeout to bored-ci work, which keep a laptop worker's directories under a root and prepare each worker with commands such as npm ci - [@dblock](https://github.com/dblock).
 - [#138](https://github.com/dblock/bored-ci/pull/138): Added a local worker demo, Vitest files with uneven run times that the `Demo Local Worker` workflow runs for pull requests that change it, and on demand, and that a laptop can join with `bored-ci work`, with a recording of it - [@dblock](https://github.com/dblock).
+- [#140](https://github.com/dblock/bored-ci/pull/140): Updated actions-tunnel to 0.2.0, so that `bored-ci work` signs with an `ssh-rsa` key too, takes the key of `--key` by name or fingerprint from ssh-agent, and finds the agent that the ssh configuration names with `IdentityAgent` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
