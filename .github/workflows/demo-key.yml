@@ -1,16 +1,16 @@
 name: Demo Key
 
+# Runs only on demand, from the Actions tab or with `gh workflow run "<name>" --ref <branch>`, and never on pushes or
+# pull requests.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   # The Demo workflow with auth: key, as in a pull request from a fork, whose jobs get no OIDC tokens: its workers, one

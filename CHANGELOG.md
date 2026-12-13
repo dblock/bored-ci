@@ -11,6 +11,7 @@
 - [#127](https://github.com/dblock/bored-ci/pull/127): Added the `lease` and `heartbeat` inputs of the worker, the `allow` input of the coordinator, optional workers, which the run does not depend on, and the commit, repository and ref of the run in the endpoint artifact, so that a machine outside the run can help it - [@dblock](https://github.com/dblock).
 - [#128](https://github.com/dblock/bored-ci/pull/128): Added `bored-ci work`, which makes a laptop an optional worker of a run in progress, with the pull requests of its user by default, a throwaway checkout of the run's commit, a confirmation and a minimal environment, and never a fork - [@dblock](https://github.com/dblock).
 - [#130](https://github.com/dblock/bored-ci/pull/130): Added --workers to bored-ci work, which contributes several optional workers from one machine - [@dblock](https://github.com/dblock).
+- [#131](https://github.com/dblock/bored-ci/pull/131): Made the demos run only on demand, so that they no longer hold the queue of every pull request - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.6.0 (2026/12/13)
