@@ -110,6 +110,10 @@ merge:
 
 Merging two batches' reports into one list was checked with `playwright merge-reports`.
 
+## Demo
+
+The [`Demo Playwright` workflow](../../.github/workflows/demo-playwright.yml) runs the Chromium tests in [`demo/playwright`](../../demo/playwright) on one coordinator and three workers. Two of its files wait for slow reports, and the others take a second or two, as in many end-to-end suites. It runs only on demand. The project is in a subdirectory, so the workflow writes `cd demo/playwright && ...` for its list and run commands, and the project's `npm run list` prints the same files as `list: files`.
+
 ## Splitting Slow Files
 
 `list: files:60s` queues test files, except the files that took 60 seconds or more in an earlier run, which it queues as their tests, such as `tests/cart.spec.ts:12`. The coordinator runs `playwright test --list --reporter=json` on those files, and names each test by the line that it starts on, so tests on one line, such as those of a loop, are one task. See [Splitting Slow Files](rspec.md#splitting-slow-files) for how timings decide which files to split.
