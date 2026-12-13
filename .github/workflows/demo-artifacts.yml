@@ -1,0 +1,88 @@
+name: Demo Artifacts
+
+# Runs only on demand, from the Actions tab or with `gh workflow run "<name>" --ref <branch>`, and never on pushes or
+# pull requests.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The Demo workflow with tunnel: artifacts, which reaches the workers through the run's artifacts instead of the
+  # public tunnels, and so needs no id-token permission.
+  coordinator:
+    name: Artifacts Coordinator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - name: Coordinate
+        uses: ./coordinator
+        with:
+          id: demo-artifacts
+          name: Demo-Artifacts
+          tunnel: artifacts
+          queues: 3
+          list: cd demo && find spec -name '*_spec.rb' | sort
+          batch: 2
+          retries: 1
+          timeout: 900
+
+  worker:
+    name: ${{ matrix.entry.name }}
+    runs-on: ${{ matrix.entry.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        entry:
+          - { name: Linux Worker 1, os: ubuntu-latest, queue: linux, workers: 2, batch: 1, action: worker }
+          - { name: Linux Worker 2, os: ubuntu-latest, queue: linux, workers: 2, batch: 1, action: worker }
+          - { name: Windows Worker, os: windows-latest, queue: windows, workers: 1, batch: 'auto:4', action: worker }
+          - { name: Root Action Worker, os: ubuntu-latest, queue: root, action: root }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build Actions
+        run: npm ci && npm run build
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+          working-directory: demo
+      - name: Work
+        if: matrix.entry.action == 'worker'
+        uses: ./worker
+        with:
+          coordinator: demo-artifacts
+          queue: ${{ matrix.entry.queue }}
+          workers: ${{ matrix.entry.workers }}
+          batch: ${{ matrix.entry.batch }}
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"
+      - name: Work with the Root Action
+        if: matrix.entry.action == 'root'
+        uses: ./
+        with:
+          coordinator: demo-artifacts
+          queue: ${{ matrix.entry.queue }}
+          workers: ${{ matrix.entry.workers }}
+          batch: ${{ matrix.entry.batch }}
+          serve: cd demo && bundle exec ruby "$BORED_CI_ADAPTERS/rspec.rb"

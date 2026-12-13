@@ -5,6 +5,7 @@
 - [#155](https://github.com/dblock/bored-ci/pull/155): Add a concurrency group to the release workflow - [@dblock](https://github.com/dblock).
 - [#156](https://github.com/dblock/bored-ci/pull/156): Lint the workflows with rubocop-github-actions - [@dblock](https://github.com/dblock).
 - [#159](https://github.com/dblock/bored-ci/pull/159): Tested the worker action where its lines went untested, so `src/main/worker.ts` has full coverage - [@sferik](https://github.com/sferik).
+- [#158](https://github.com/dblock/bored-ci/pull/158): Added `tunnel: artifacts`, which lets workers reach the queue through the run's artifacts instead of a tunnel, with no tunnel, gate or encryption to set up, in pull requests from forks too. Workers take their next batch while they run one and report batches without waiting, and the coordinator spaces its replies out so that it stays within the 500 artifacts that a job may upload, which suits runs of up to about half an hour - [@sferik](https://github.com/sferik).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)

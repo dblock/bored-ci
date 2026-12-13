@@ -156,7 +156,7 @@ It skips every other run without a word, except that the waiting line counts the
 - `--include-default-branch` accepts the default branch, and adds the events `push` and `workflow_dispatch`, which start runs on it.
 - `--event <name>` adds an event. Events other than `pull_request` have no pull request author, so the user who started the run must be an author that the filter allows.
 
-A run must also have the endpoint of the coordinator that `--name` names, and its `allow` must list your login.
+A run must also have the endpoint of the coordinator that `--name` names, and its `allow` must list your login. A run whose coordinator has [`tunnel: artifacts`](tunnels/artifacts.md) can never be helped, since nothing outside the run can upload its artifacts, so the command fails for it and says to use a tunnel such as `tunnel: pinggy`.
 
 Forks are always refused, whatever the options say. That means a run whose commit comes from another repository than the one you asked for, a run that GitHub says is of a fork, and a run whose coordinator publishes another repository. A coordinator that publishes no commit is refused too.
 

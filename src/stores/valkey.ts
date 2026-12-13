@@ -278,18 +278,18 @@ return tasks
 // Records the result of a batch, given its failed tasks and then all of its tasks. A task counts only if it is still
 // in the worker's in-flight list: a lost worker's tasks have already been put back on the queue, so a late result from
 // it is ignored. A failed task goes on the retry list while it has retries left, and is complete when it passes or runs
-// out of retries. The tasks that count, and the milliseconds since the worker's process took them, go on the list of
-// timed batches, with the seconds that the runner measured for each of them, when it did. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
+// out of retries. The tasks that count, and the milliseconds since the worker's process took them, or that the worker
+// says the batch ran when it took it before it started it, go on the list of timed batches, with the seconds that the runner measured for each of them, when it did. Once bail tasks have finally failed, the queue stops: it empties the queue and the retry list and records how
 // many tasks failed, so that workers take no more.
 const COMPLETE = `${NOW}
 local retries = tonumber(ARGV[1])
 local count = tonumber(ARGV[3])
 local failed = {}
-for i = 6, 5 + count do
+for i = 7, 6 + count do
   failed[ARGV[i]] = true
 end
 local counted = {}
-for i = 6 + count, #ARGV do
+for i = 7 + count, #ARGV do
   local t = ARGV[i]
   if redis.call('LREM', KEYS[1], 1, t) == 1 then
     table.insert(counted, t)
@@ -318,7 +318,7 @@ for i = 6 + count, #ARGV do
 end
 local started = redis.call('HGET', KEYS[7], ARGV[4])
 if started and #counted > 0 then
-  local ms = now() - tonumber(started)
+  local ms = ARGV[6] ~= '' and tonumber(ARGV[6]) or now() - tonumber(started)
   local batch = {ms = ms, tasks = counted, worker = ARGV[2]}
   if ARGV[5] ~= '' then
     local measured = cjson.decode(ARGV[5])
@@ -371,11 +371,10 @@ while true do
   end
   count = count + 1
 end
-redis.call('HDEL', KEYS[8], ARGV[1])
-redis.call('HDEL', KEYS[10], ARGV[1])
-for process = 2, tonumber(redis.call('HGET', KEYS[9], ARGV[1]) or '1') do
-  redis.call('HDEL', KEYS[8], ARGV[1] .. ':' .. process)
-  redis.call('HDEL', KEYS[10], ARGV[1] .. ':' .. process)
+for process = 1, tonumber(redis.call('HGET', KEYS[9], ARGV[1]) or '1') do
+  local batch = process == 1 and ARGV[1] or ARGV[1] .. ':' .. process
+  redis.call('HDEL', KEYS[8], batch, batch .. '~1')
+  redis.call('HDEL', KEYS[10], batch, batch .. '~1')
 end
 redis.call('HDEL', KEYS[9], ARGV[1])
 redis.call('HSET', KEYS[3], 'status', 'lost')
@@ -384,10 +383,45 @@ redis.call('RPUSH', KEYS[5], ARGV[1])
 return count
 `;
 
+// Puts back the batch that a process of a worker took in a slot but did not run, such as one that it took early before
+// the worker finished or the queue stopped: each task that is still in the worker's in-flight list goes back on the
+// retry list when it is being retried, and otherwise at the front of the queue, in order, with its estimate added back
+// to the time left, unless the queue stopped after bail failures, which emptied the queue. It forgets the batch, so a
+// repeated request takes a new one.
+const RELEASE = `
+local last = redis.call('HGET', KEYS[6], ARGV[1])
+redis.call('HDEL', KEYS[5], ARGV[1])
+redis.call('HDEL', KEYS[6], ARGV[1])
+if not last then
+  return 0
+end
+local tasks = cjson.decode(last).tasks
+local stopped = redis.call('EXISTS', KEYS[7]) == 1
+local count = 0
+for i = #tasks, 1, -1 do
+  local t = tasks[i]
+  if redis.call('LREM', KEYS[1], 1, t) == 1 and not stopped then
+    if redis.call('HGET', KEYS[9], t) == 'retrying' then
+      redis.call('LPUSH', KEYS[8], t)
+    else
+      redis.call('LPUSH', KEYS[2], t)
+      local estimate = redis.call('HGET', KEYS[3], t)
+      if estimate then
+        redis.call('INCRBY', KEYS[4], estimate)
+      end
+    end
+    count = count + 1
+  end
+end
+return count
+`;
+
 // The field in the started and taken hashes for a process of a worker: the worker's id for its first process, and the
-// id and the process number for the others.
-function batchOf(id: string, process: number): string {
-  return process === 1 ? id : `${id}:${process}`;
+// id and the process number for the others, with ~1 for the second slot of a process, which holds the batch that it
+// takes while it runs another.
+function batchOf(id: string, process: number, slot = 0): string {
+  const batch = process === 1 ? id : `${id}:${process}`;
+  return slot === 0 ? batch : `${batch}~1`;
 }
 
 // The queue in Valkey, all under one key prefix, kept atomic with Lua scripts.
@@ -492,7 +526,7 @@ export class ValkeyQueue implements Queue {
     await this.client.set(this.key('heartbeat', id), 1, 'EX', heartbeatSeconds);
   }
 
-  async take(id: string, batching: Batching, process = 1): Promise<string[]> {
+  async take(id: string, batching: Batching, process = 1, slot = 0): Promise<string[]> {
     return (await this.client.eval(
       TAKE,
       12,
@@ -511,7 +545,7 @@ export class ValkeyQueue implements Queue {
       batching.kind,
       batchLimit(batching),
       id,
-      batchOf(id, process),
+      batchOf(id, process, slot),
       // A new token for each request. The client repeats the request with the same token after a lost reply.
       randomUUID(),
       // Estimates are in milliseconds.
@@ -527,6 +561,8 @@ export class ValkeyQueue implements Queue {
     process = 1,
     seconds?: Record<string, number>,
     seed?: number,
+    slot = 0,
+    elapsedMs?: number,
   ): Promise<void> {
     if (tasks.length === 0) return;
     // The batch, as the process ran it, whether or not its tasks are still the worker's.
@@ -550,10 +586,28 @@ export class ValkeyQueue implements Queue {
       retries,
       id,
       failed.length,
-      batchOf(id, process),
+      batchOf(id, process, slot),
       seconds ? JSON.stringify(seconds) : '',
+      elapsedMs === undefined ? '' : Math.round(elapsedMs),
       ...failed,
       ...tasks,
+    );
+  }
+
+  async release(id: string, process: number, slot: number): Promise<void> {
+    await this.client.eval(
+      RELEASE,
+      9,
+      this.key('inflight', id),
+      this.key('queue'),
+      this.key('estimates'),
+      this.key('estimated'),
+      this.key('started'),
+      this.key('taken'),
+      this.key('stopped'),
+      this.key('retry'),
+      this.key('results'),
+      batchOf(id, process, slot),
     );
   }
 

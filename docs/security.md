@@ -9,7 +9,7 @@ bored-ci does not protect a run from itself, and it cannot stop the tunnel from 
 - **A runner without the Actions cache has no gate in pull requests from forks.** The coordinator warns there, and the queue is open and not encrypted. See [Pull Requests From Forks](#pull-requests-from-forks).
 - **`auth: none` turns off both the gate and the encryption,** and `encrypt: false` turns off the encryption alone, which `auth: key` does not allow.
 
-The rest of this page says how that works and how to change it.
+The rest of this page says how that works and how to change it. With [`tunnel: artifacts`](tunnels/artifacts.md), there is no tunnel, and none of it applies: only jobs of the run can upload its artifacts, which carry the queue's calls, so there is nothing to gate or encrypt, though on a public repository anyone can read them.
 
 ## Why the Queue Needs a Gate
 

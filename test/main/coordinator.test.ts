@@ -167,6 +167,98 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(coordinating.failures).toEqual([expect.stringContaining('Input allow must list GitHub logins')]);
   });
 
+  it("reaches its workers through the run's artifacts, with no tunnel, when its tunnel is artifacts", async () => {
+    const tasks = ['a', 'b', 'c', 'd', 'fail-e'];
+    // No free tunnel opens to close before the timeout, and the gate's inputs keep their defaults.
+    const coordinating = await coordinator({ tunnel: 'artifacts', auth: 'auto', timeout: '3600', batch: '2' }, tasks);
+    const working = await worker({ processes: '2' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual([]);
+    // Its replies last a little longer than half an hour of workers that ask all the time.
+    expect(coordinating.warnings).toEqual([
+      "Through the run's artifacts, the coordinator has replies for about 36 minutes of workers that ask all the time, less than its timeout of 60 minutes, so a longer run slows down and then fails. Use a tunnel, such as tunnel: pinggy, for it.",
+    ]);
+    expect(coordinating.outputs).toEqual({ endpoint: 'artifacts', tasks: 5 });
+    expect(coordinating.lines).toContain("The valkey store is reachable through the run's artifacts.");
+    expect(coordinating.lines).toContain('Completed 5 task(s) on 1 worker(s).');
+    expect(working.lines).toContain("Reaching the coordinator's valkey store through the run's artifacts.");
+    expect(working.failures).toEqual(['1 task(s) failed: fail-e.']);
+    expect((await ran()).sort()).toEqual(tasks);
+    const endpoint = published('bored-ci-endpoint-1');
+    expect(endpoint).toMatchObject({
+      host: 'artifacts',
+      port: 0,
+      auth: 'none',
+      store: 'valkey',
+      transport: 'artifacts',
+    });
+    expect(endpoint.cert).toBeUndefined();
+    expect(coordinating.secrets).toEqual([]);
+    expect(published('bored-ci-results-1')).toMatchObject({ results: { a: 'passed', 'fail-e': 'failed' } });
+  });
+
+  it("fills a queue that its workers name through the run's artifacts", async () => {
+    // With the gate's inputs at their defaults, which the artifacts ignore without a warning.
+    const coordinating = await coordinator({ tunnel: 'artifacts', auth: 'auto', queues: '1' });
+    const working = await worker({ queue: 'linux' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual([]);
+    expect(coordinating.warnings).toEqual([]);
+    expect(working.failures).toEqual([]);
+    expect(working.outputs).toEqual({ tasks: 3 });
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'] });
+  });
+
+  it("warns that the inputs of the gate do nothing through the run's artifacts", async () => {
+    const coordinating = await coordinator({ tunnel: 'artifacts', auth: 'none', encrypt: 'false' });
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual([]);
+    expect(coordinating.warnings).toEqual([
+      'Tunnel artifacts opens no gate, so it ignores the auth and encrypt inputs.',
+    ]);
+  });
+
+  it("fails at once, and so do its workers, when it runs out of replies through the run's artifacts", async () => {
+    // A job that may upload only 28 artifacts leaves the coordinator 3 replies, the last of which says so.
+    vi.doMock('../../src/artifact-transport.js', async (original) => ({
+      ...(await original<typeof import('../../src/artifact-transport.js')>()),
+      ARTIFACTS_PER_JOB: 28,
+    }));
+    try {
+      const coordinating = await coordinator({ tunnel: 'artifacts', timeout: '60' });
+      const working = await worker();
+      await Promise.all([coordinating.finished, working.finished]);
+
+      const why =
+        "The coordinator uploaded 3 replies through the run's artifacts, as many as it may, so workers can no longer hear from it. Use a tunnel, such as tunnel: pinggy, for runs this long.";
+      expect(coordinating.failures).toEqual([why]);
+      expect(working.failures).toEqual([why]);
+      // It does not wait for its timeout, and what it left running ends without failing anything after it.
+      expect(coordinating.lines.join('\n')).not.toContain('Timed out');
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+    } finally {
+      vi.doUnmock('../../src/artifact-transport.js');
+    }
+  });
+
+  it("fails for a tunnel that it does not know, and for allowed logins through the run's artifacts", async () => {
+    const unknown = await coordinator({ tunnel: 'pigeons' }, []);
+    await unknown.finished;
+    expect(unknown.failures).toEqual([
+      'Input tunnel must be a kind or kind://server, not "pigeons"; the kinds are pinggy, bore. It may also be artifacts, which opens no tunnel.',
+    ]);
+
+    const allowed = await coordinator({ tunnel: 'artifacts', allow: 'dblock' }, []);
+    await allowed.finished;
+    expect(allowed.failures).toEqual([
+      "Input allow needs a tunnel, such as tunnel: pinggy, since nobody outside the run can upload the run's artifacts.",
+    ]);
+  });
+
   it('warns that a free tunnel closes before the timeout', async () => {
     const coordinating = await coordinator({ tunnel: 'pinggy', timeout: '3600' }, []);
     await coordinating.finished;

@@ -1,6 +1,8 @@
+import * as artifact from '@actions/artifact';
 import * as core from '@actions/core';
 import { actionsKeyCache, HostFailedError, joinChannel, pollInterval, type JoinedChannel } from 'actions-tunnel';
-import { message, sleep, type Endpoint } from '../client.js';
+import { ARTIFACTS, ArtifactLink, ArtifactQueue, ArtifactRegistry } from '../artifact-transport.js';
+import { message, sleep } from '../client.js';
 import { runTasks } from '../commands.js';
 import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import {
@@ -16,13 +18,16 @@ import {
   parseRunner,
   type Lease,
 } from '../inputs.js';
-import { queueKey, type QueueSettings } from '../queue.js';
+import { queueKey, type Queue, type QueueSettings, type Registry } from '../queue.js';
 import type { Reproduction } from '../reproduce.js';
 import { processEnv, tagged } from '../processes.js';
 import { disagreement, parseSettings } from '../settings.js';
 import { Server, type Ran } from '../serve.js';
-import { findStore, type StoreKind } from '../stores/index.js';
+import { findStore } from '../stores/index.js';
 import { replay, work } from '../worker.js';
+
+// How often a worker that stands by asks for tasks through the run's artifacts.
+const ARTIFACTS_POLL_MS = 15_000;
 
 async function main(): Promise<void> {
   // The coordinator's id is the coordinator input, or else the name input, as it is the coordinator's.
@@ -147,23 +152,34 @@ async function runQueue(job: Job): Promise<void> {
   };
   if (await done()) return nothingLeft();
   const store = findStore(endpoint.store);
-  core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
   let channel: JoinedChannel | undefined;
-  let queue;
+  let link: ArtifactLink | undefined;
+  let queue: Queue;
   try {
-    channel = await joinChannel(endpoint, {
-      id,
-      keyCache: actionsKeyCache,
-      log: core.info,
-      hide: core.setSecret,
-      scope: SCOPE,
-      services: [STORE_SERVICE],
-    });
-    const address = channel.services[STORE_SERVICE]!;
-    if (group !== undefined) await join(store, address, id, group, settings);
-    queue = await store.connect(address, queueKey(id, group, '/'), 60_000);
+    if (endpoint.transport === ARTIFACTS) {
+      core.info(`Reaching the coordinator's ${store.name} store through the run's artifacts.`);
+      // While it waits for an answer, the worker checks whether the coordinator finished without it, which fails with
+      // the reason when the coordinator finished without this worker's queue.
+      link = new ArtifactLink({ id, artifacts: new artifact.DefaultArtifactClient(), gone: done, warn: core.warning });
+      if (group !== undefined) await join(new ArtifactRegistry(link), group, settings);
+      queue = new ArtifactQueue(link, queueKey(id, group, '/'));
+    } else {
+      core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
+      channel = await joinChannel(endpoint, {
+        id,
+        keyCache: actionsKeyCache,
+        log: core.info,
+        hide: core.setSecret,
+        scope: SCOPE,
+        services: [STORE_SERVICE],
+      });
+      const address = channel.services[STORE_SERVICE]!;
+      if (group !== undefined) await join(await store.registry(address, id, 60_000), group, settings);
+      queue = await store.connect(address, queueKey(id, group, '/'), 60_000);
+    }
   } catch (error) {
     channel?.close();
+    link?.close();
     // The coordinator may have finished while this worker was connecting.
     if (await done()) return nothingLeft();
     throw error;
@@ -185,7 +201,8 @@ async function runQueue(job: Job): Promise<void> {
       },
       heartbeatSeconds: lease.leaseSeconds,
       heartbeatIntervalMs: lease.heartbeatMs,
-      pollMs: 2_000,
+      // Each poll through the run's artifacts costs uploads and round trips of seconds, so it comes less often.
+      pollMs: link ? ARTIFACTS_POLL_MS : 2_000,
       log: core.info,
     });
     report(result.tasks, result.failed, `Worker ${result.id} ran ${result.tasks.length} task(s).`);
@@ -195,7 +212,8 @@ async function runQueue(job: Job): Promise<void> {
     throw error;
   } finally {
     queue.close();
-    channel.close();
+    channel?.close();
+    link?.close();
   }
 }
 
@@ -206,16 +224,9 @@ function missed(group: string | undefined): string {
     : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.`;
 }
 
-// Asks the coordinator for the queue that this worker names, with the settings it gives for it, and waits until it
-// has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
-async function join(
-  store: StoreKind,
-  endpoint: Endpoint,
-  id: string,
-  group: string,
-  settings: QueueSettings,
-): Promise<void> {
-  const registry = await store.registry(endpoint, id, 60_000);
+// Asks the coordinator's registry for the queue that this worker names, with the settings it gives for it, and waits
+// until it has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
+async function join(registry: Registry, group: string, settings: QueueSettings): Promise<void> {
   try {
     const answer = await registry.join(group, settings);
     if (!answer.joined) {
