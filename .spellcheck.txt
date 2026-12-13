@@ -3,6 +3,7 @@ ci
 dblock
 esbuild
 inflight
+LFS
 Lifecycle
 Pinggy
 Pinggy's

@@ -32,7 +32,7 @@ Three inputs change who counts:
 
 ## Optional Workers
 
-An optional worker helps a run without being part of it. A laptop that takes batches while the run lasts is one. It registers with the optional flag, which changes what the coordinator counts:
+An optional worker helps a run without being part of it. [`bored-ci work`](local-workers.md) is one: it takes batches on a laptop while the run lasts. It registers with the optional flag, which changes what the coordinator counts:
 
 - It counts toward neither the workers that the coordinator waits for nor the number in `workers`. The coordinator stops once the workers that the run depends on are done, and tells optional workers that it is done through the same marker that late workers read.
 - Losing it never fails the run. Its tasks go back to the queue when its lease ends, like those of any lost worker, and the summary shows it as lost.

@@ -514,6 +514,13 @@ describe('renderSummary', () => {
     expect(renderText(summary, 1)).toContain('laptop (local): 1 task(s), 0 failed, passed (optional).');
   });
 
+  it('shows the operating system that a worker says it runs on', () => {
+    const workers = [{ id: '1', job: 'work', runner: 'laptop', status: 'passed', started: 0, tasks: [], os: 'macOS' }];
+    const summary = { workers, results: {} } as unknown as Parameters<typeof renderSummary>[0];
+    expect(renderSummary(summary, 0)).toContain('| 1 | work (macOS) | laptop |');
+    expect(renderText(summary, 0)).toContain('laptop (work (macOS)): 0 task(s)');
+  });
+
   it('shows a worker status that it does not know as it is', () => {
     const workers = [{ id: '1', job: 'worker', runner: 'r1', status: 'stopped', started: 0, tasks: ['a'] }];
     const summary = { workers, results: { a: 'passed' } } as unknown as Parameters<typeof renderSummary>[0];

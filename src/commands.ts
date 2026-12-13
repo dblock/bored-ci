@@ -38,19 +38,43 @@ export interface RunOutput {
   passed: boolean;
   // What the command printed to standard output and standard error, interleaved.
   output: string;
+  // Whether the signal stopped it, which stops its whole process group.
+  aborted?: boolean;
 }
 
-// Runs the run command as runTasks does, in a directory and environment, capturing what it prints.
+// Runs the run command as runTasks does, in a directory and environment, capturing what it prints. When the signal
+// aborts, it stops the command and everything that the command started, and says so.
 export async function captureTasks(
   command: string,
   tasks: string[],
-  options: { cwd?: string; env?: NodeJS.ProcessEnv },
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal },
 ): Promise<RunOutput> {
-  const child = spawnRun(command, tasks, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+  const { signal, ...rest } = options;
+  // Its own process group keeps a Ctrl-C in the terminal from reaching it, so that the caller decides what stops.
+  const child = spawnRun(command, tasks, {
+    ...rest,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: signal !== undefined,
+  });
+  let aborted = false;
+  const stop = () => {
+    aborted = true;
+    try {
+      process.kill(-child.pid!, 'SIGTERM');
+    } catch {
+      // It has already ended.
+    }
+  };
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop, { once: true });
   let output = '';
   for (const stream of [child.stdout, child.stderr])
     stream!.setEncoding('utf8').on('data', (chunk: string) => (output += chunk));
-  return { passed: (await exit(child)) === 0, output };
+  try {
+    return { passed: (await exit(child)) === 0, output, ...(aborted ? { aborted } : {}) };
+  } finally {
+    signal?.removeEventListener('abort', stop);
+  }
 }
 
 function spawnRun(command: string, tasks: string[], options: SpawnOptions) {

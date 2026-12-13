@@ -80,6 +80,14 @@ It takes the options of [List](#list), except `--tasks`, and these:
 | `--store`   | the coordinator's `store`, else `valkey` | The [store](configuration.md#coordinator), such as `valkey:8.1` or `valkey=<image>`. |
 | `--verbose` |                                          | Print the output of every batch, not only of those that fail.                        |
 
+## Work
+
+`bored-ci work <owner/repo>` makes your machine an optional worker of a run that is in progress, which takes batches and runs them at the run's commit in a throwaway checkout. It picks the pull requests that you opened and started, not on the default branch, and widens with `--author`, `--any-author`, `--include-default-branch` and `--event`; it never runs a fork. It asks before it runs anything, or needs `--yes`. It presents your operating system, which `--os` changes, in the summary only. It runs the code on your machine and is not a sandbox. [Local Workers](local-workers.md) has the setup, every option and the security model.
+
+```console
+$ npx bored-ci work owner/repo --once
+```
+
 ## Status
 
 `bored-ci status` prints the results of a workflow run from its id or URL: which workers ran how many tasks for how long, which tasks failed or were flaky, and the commands that [reproduce](failures.md#reproducing-failures) each batch in which tasks failed. It reads the `<name>-results-<run attempt>` artifact, or `<name>-<queue>-results-<run attempt>` with `--queue`, that the coordinator uploads when the workers are done, so it needs a token that can read the run's artifacts, from `GH_TOKEN` or `GITHUB_TOKEN`, else from `gh auth token`.
