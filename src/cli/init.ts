@@ -84,6 +84,7 @@ Options:
     output: { type: 'string', default: WORKFLOW },
     force: { type: 'boolean', default: false },
   },
+  pipes: (values) => values.output === '-',
   async run(values, context) {
     const workers = integer('workers', values.workers as string, 1);
     const batching = batch(values.batch as string);
