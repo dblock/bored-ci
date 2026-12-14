@@ -59,7 +59,7 @@ The `Benchmark` workflow runs only on demand, from the Actions tab or with `gh w
 - The adapters workflows run each runner and adapter with its real test runner, and the RSpec, Minitest, Jest, Vitest and Playwright adapters on Windows too.
 - `Demo Playwright` runs [`demo/playwright`](demo/playwright), Chromium tests against a small app that Playwright starts, on one coordinator and three workers. It runs only on demand, from the Actions tab or with `gh workflow run demo-playwright.yml --ref <branch>`, and never cancels a run in progress.
 - `Demo Local Worker` runs [`demo/local-worker`](demo/local-worker), twelve Vitest files that take 2 to 20 seconds, on one coordinator and one hosted worker, long enough for a laptop that runs `bored-ci work` to join. It runs on demand, from the Actions tab or with `gh workflow run demo-local-worker.yml --ref <branch>`, and for pull requests that change `demo/local-worker`, and never cancels a run in progress. [Local Workers](docs/local-workers.md#demo) shows it, and [`docs/media/local-worker`](docs/media/local-worker) has the script that records it.
-- Each workflow cancels its superseded pull request runs. Workflow, job and step names use title case, and CI checks workflows with [actionlint](https://github.com/rhysd/actionlint).
+- Each workflow cancels its superseded pull request runs. Workflow, job and step names use title case, and CI checks workflows with [actionlint](https://github.com/rhysd/actionlint) and [rubocop-github-actions](https://github.com/dblock/rubocop-github-actions), which checks permissions, concurrency, structure, and title-case names. Run `bundle install` and `bundle exec rubocop .github/workflows` to check them locally.
 
 ## Pull Requests
 
