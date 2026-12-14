@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import type { Registry } from '../../src/queue.js';
 import { actions, coordinator, eachRun, published, ran, worker } from '../helpers/actions.js';
 
 eachRun();
@@ -91,11 +93,15 @@ describe('the worker action', { timeout: 60_000 }, () => {
 
   it('sends heartbeats within the lease that its inputs set', async () => {
     const coordinating = await coordinator({}, ['a']);
+    // Outside GitHub Actions, the worker has no job or runner to say.
+    vi.stubEnv('GITHUB_JOB', undefined);
+    vi.stubEnv('RUNNER_NAME', undefined);
     const working = await worker({ lease: '5', heartbeat: '1' });
     await Promise.all([coordinating.finished, working.finished]);
 
     expect(working.failures).toEqual([]);
     expect(working.outputs).toEqual({ tasks: 1 });
+    expect(published('bored-ci-results-1')).toMatchObject({ workers: [{ job: '', runner: '' }] });
   });
 
   it('fails when the heartbeat is not shorter than the lease', async () => {
@@ -107,6 +113,109 @@ describe('the worker action', { timeout: 60_000 }, () => {
     ]);
   });
 
+  it('fails when its serve command exits before it is ready, while the coordinator runs', async () => {
+    await writeFile(join(actions.dir, 'broken.cjs'), 'process.exit(4);\n');
+    const coordinating = await coordinator({}, ['a', 'b']);
+    const broken = await worker({ run: '', serve: `node ${join(actions.dir, 'broken.cjs')}` });
+    await broken.finished;
+    // Another worker runs the tasks, so that the coordinator finishes.
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(broken.failures).toEqual(['The serve command exited with 4 before it was ready.']);
+    expect(broken.outputs).toEqual({});
+    expect(coordinating.failures).toEqual([]);
+    expect((await ran()).sort()).toEqual(['a', 'b']);
+  });
+
+  it('has nothing to run when its serve command exits before it is ready, after the coordinator finished', async () => {
+    // A runner that exits without saying that it is ready once the test lets it, or after a minute, so that it never
+    // outlives the test.
+    const release = join(actions.dir, 'release');
+    await writeFile(
+      join(actions.dir, 'late.cjs'),
+      `setInterval(() => require('node:fs').existsSync(${JSON.stringify(release)}) && process.exit(1), 50);\nsetTimeout(() => process.exit(1), 60_000);\n`,
+    );
+    const coordinating = await coordinator({}, ['a', 'b']);
+    const late = await worker({ run: '', serve: `node ${join(actions.dir, 'late.cjs')}` });
+    // The late worker reached the queue and waits for its runner while another worker runs every task.
+    await vi.waitFor(() => expect(late.lines.some((line) => line.startsWith('Connecting to'))).toBe(true), {
+      timeout: 30_000,
+      interval: 50,
+    });
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+    await writeFile(release, '');
+    await late.finished;
+
+    expect(late.lines).toContain('The coordinator already finished every task, so this worker has nothing to run.');
+    expect(late.failures).toEqual([]);
+    expect(late.outputs).toEqual({ tasks: 0 });
+  });
+
+  it('fails when the coordinator does not fill the queue that it names in time', async () => {
+    const coordinating = await coordinator({ queues: '1' });
+    // The worker's registry never hears that the queue is filled, as with a coordinator that hangs.
+    let asked = 0;
+    const working = await withRegistry(
+      (registry) => (registry.isReady = async () => (asked += 1) < 0),
+      () => worker({ queue: 'linux' }),
+    );
+    try {
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(0), { timeout: 30_000, interval: 50 });
+      // Only the clock moves on, past the two minutes that the worker waits.
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 121_000 });
+      await working.finished;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(working.failures).toEqual(['The coordinator did not fill the linux queue within 120 seconds.']);
+    // The coordinator stops too, before the next test starts.
+    await coordinating.finished;
+  });
+
+  it('fails when the coordinator finished its queues just before this worker asked for one', async () => {
+    const coordinating = await coordinator({ queues: '1' });
+    const working = await withRegistry(
+      (registry) => (registry.join = async () => ({ joined: false, reason: 'finished', queues: [] })),
+      () => worker({ queue: 'linux' }),
+    );
+    await working.finished;
+
+    expect(working.failures).toEqual([
+      "The coordinator finished without the linux queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.",
+    ]);
+    // Another worker runs the queue, so that the coordinator finishes.
+    const other = await worker({ queue: 'linux' });
+    await Promise.all([coordinating.finished, other.finished]);
+    expect(other.failures).toEqual([]);
+  });
+
+  it('has nothing to run when the coordinator finished while it was connecting', async () => {
+    const coordinating = await coordinator();
+    // The worker loses the coordinator's store while it connects, once another worker has run every task.
+    let lose!: () => void;
+    const lost = new Promise<void>((resolve) => (lose = resolve));
+    const late = await withStore(
+      () => ({
+        connectValkey: async () => {
+          await lost;
+          throw new Error('The connection is closed.');
+        },
+      }),
+      () => worker(),
+    );
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+    lose();
+    await late.finished;
+
+    expect(late.failures).toEqual([]);
+    expect(late.outputs).toEqual({ tasks: 0 });
+    expect(late.lines.at(-1)).toBe('The coordinator already finished every task, so this worker has nothing to run.');
+  });
+
   it('fails without a run or a serve command', async () => {
     const working = await worker({ run: '' });
     await working.finished;
@@ -114,3 +223,32 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect(working.failures).toEqual(['Set exactly one of the run and serve inputs, not both or neither.']);
   });
 });
+
+type Store = typeof import('../../src/stores/valkey.js');
+
+// Starts a job whose store, as the worker reaches it, is changed as given, as when the coordinator misbehaves.
+async function withStore<T>(change: (actual: Store) => Partial<Store>, start: () => Promise<T>): Promise<T> {
+  vi.doMock('../../src/stores/valkey.js', async (original) => {
+    const actual = await original<Store>();
+    return { ...actual, ...change(actual) };
+  });
+  try {
+    return await start();
+  } finally {
+    vi.doUnmock('../../src/stores/valkey.js');
+  }
+}
+
+// Starts a job whose registry, as the worker reaches it, is changed as given.
+function withRegistry<T>(change: (registry: Registry) => void, start: () => Promise<T>): Promise<T> {
+  return withStore(
+    (actual) => ({
+      connectValkeyRegistry: async (...args) => {
+        const registry = await actual.connectValkeyRegistry(...args);
+        change(registry);
+        return registry;
+      },
+    }),
+    start,
+  );
+}
