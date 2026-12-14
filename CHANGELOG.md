@@ -4,6 +4,7 @@
 
 - [#155](https://github.com/dblock/bored-ci/pull/155): Add a concurrency group to the release workflow - [@dblock](https://github.com/dblock).
 - [#156](https://github.com/dblock/bored-ci/pull/156): Lint the workflows with rubocop-github-actions - [@dblock](https://github.com/dblock).
+- [#159](https://github.com/dblock/bored-ci/pull/159): Tested the worker action where its lines went untested, so `src/main/worker.ts` has full coverage - [@sferik](https://github.com/sferik).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)
