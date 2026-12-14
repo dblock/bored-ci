@@ -2,6 +2,7 @@
 
 ## 0.7.1 (Next)
 
+- [#155](https://github.com/dblock/bored-ci/pull/155): Add a concurrency group to the release workflow - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)
