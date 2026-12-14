@@ -3,6 +3,7 @@ ci
 CLI
 dblock
 esbuild
+github
 inflight
 LFS
 Lifecycle
@@ -11,6 +12,7 @@ Pinggy's
 Posebook
 Posebook's
 pytest
+rubocop
 rubygems
 rustdoc
 tinybench

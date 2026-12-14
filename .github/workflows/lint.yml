@@ -28,6 +28,12 @@ jobs:
         run: npm run lint
       - name: Build Actions
         run: npm run build
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Lint Workflow Policies
+        run: bundle exec rubocop .github/workflows
       - name: Lint Workflows
         run: |
           bash <(curl --silent --show-error --fail https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
