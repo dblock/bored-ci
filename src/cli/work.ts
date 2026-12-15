@@ -1,5 +1,5 @@
 import { availableParallelism, homedir, hostname, platform } from 'node:os';
-import { message } from '../client.js';
+import { message } from '../util.js';
 import { findToken, GithubApi, type Github } from '../github.js';
 import { runLocalWorker as run, type LocalWorkerOptions, type Filter } from '../local-worker.js';
 import { parseLease, parseName } from '../inputs.js';
@@ -15,7 +15,7 @@ export interface WorkCommandDeps {
   github(context: Context): Promise<Github>;
   // The signal that stops the command, which is the user's Ctrl-C unless a test gives another.
   signal(): AbortSignal;
-  // Asks a question of the user at a terminal, or nothing when there is none.
+  // How long it waits between looks for a run, in milliseconds.
   pollMs: number;
   // The number of cores of this machine, which --workers auto halves, unless a test gives another.
   cores?: () => number;

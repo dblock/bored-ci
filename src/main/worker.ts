@@ -2,7 +2,7 @@ import * as artifact from '@actions/artifact';
 import * as core from '@actions/core';
 import { actionsKeyCache, HostFailedError, joinChannel, pollInterval, type JoinedChannel } from 'actions-tunnel';
 import { ARTIFACTS, ArtifactLink, ArtifactQueue, ArtifactRegistry } from '../artifact-transport.js';
-import { message, sleep } from '../client.js';
+import { message, runAttempt, sleep } from '../util.js';
 import { runTasks } from '../commands.js';
 import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import {
@@ -128,7 +128,7 @@ async function runQueue(job: Job): Promise<void> {
   };
   // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
   // does run, the worker replays the tasks that failed in that coordinator's attempt.
-  const attempt = Number(process.env.GITHUB_RUN_ATTEMPT ?? '1');
+  const attempt = Number(runAttempt());
   const previous =
     attempt > 1 ? await previousResults(id, attempt, core.info, undefined, queueKey(id, group, '-')) : undefined;
   let endpoint;

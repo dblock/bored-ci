@@ -1,4 +1,4 @@
-import type { Endpoint } from '../client.js';
+import type { Endpoint } from '../util.js';
 import type { Queue, Registry } from '../queue.js';
 import { connectValkey, connectValkeyRegistry } from './valkey.js';
 

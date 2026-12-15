@@ -4,7 +4,7 @@ import { artifactOf, downloadFile, upload } from './artifacts.js';
 import type { Phase } from './phases.js';
 import type { Summary } from './queue.js';
 import type { Timings } from './timings.js';
-import { message } from './client.js';
+import { message } from './util.js';
 
 // The one service that the channel puts in front of the coordinator's runner: the store that holds the queue.
 export const STORE_SERVICE = 'store';

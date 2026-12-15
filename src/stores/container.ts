@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
 import { promisify } from 'node:util';
-import type { Endpoint } from '../client.js';
+import type { Endpoint } from '../util.js';
 
 const exec = promisify(execFile);
 
@@ -24,18 +23,6 @@ export function parsePort(output: string): number {
   const match = /:(\d+)\s*$/m.exec(output.split('\n')[0] ?? '');
   if (!match) throw new Error(`Could not read the published port from "${output}".`);
   return Number(match[1]);
-}
-
-// Finds a local port that nothing listens on, for a container whose address must be known before it starts.
-export function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as { port: number };
-      server.close(() => resolve(port));
-    });
-  });
 }
 
 // Pulls an image, which starting a container otherwise does when the machine does not have it.

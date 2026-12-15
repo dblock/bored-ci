@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { message } from '../src/client.js';
+import { message } from '../src/util.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { HostFailedError } from 'actions-tunnel';

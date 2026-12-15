@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { join, parse, resolve } from 'node:path';
-import { message } from './client.js';
+import { freePort, message, shellQuote } from './util.js';
 import { captureStep } from './commands.js';
 
 // What `bored-ci work` keeps on the machine and the commands that it runs around the work: where its directories live, the
@@ -58,9 +57,6 @@ export async function removeMade(dir: string): Promise<boolean> {
 // The values that the placeholders of the commands stand for.
 export type Values = Record<string, string>;
 
-// The names that a placeholder may have, besides port.<name>.
-export const PLACEHOLDERS = ['dir', 'sha', 'repository', 'index', 'root', 'home'];
-
 // Replaces each {name} in a template with its value, once, so that a value is never read for placeholders again. A name
 // that has no value is an error. A name that follows a dollar sign is the shell's, such as ${HOME}, and stays. With quote,
 // the values are made safe to put in a command.
@@ -76,10 +72,6 @@ export function substitute(template: string, values: Values, flag: string, quote
     }
     return quote ? shellQuote(value) : value;
   });
-}
-
-function shellQuote(value: string): string {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 // The names of the ports, checked: words that make a variable, each once.
@@ -98,19 +90,6 @@ export function portNames(names: string[]): string[] {
 
 export function portVariable(name: string): string {
   return `BORED_CI_PORT_${name.toUpperCase().replaceAll('-', '_')}`;
-}
-
-// A free TCP port of this machine: the one that the system gives a socket that asks for port 0, released at once. Between
-// that and the use of the port by a service, another process may take it; nothing here can prevent that.
-async function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const server = createServer();
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as { port: number };
-      server.close((error) => (error ? fail(error) : done(port)));
-    });
-  });
 }
 
 // Ports for a worker, one for each name, that differ from those of the others, which are in taken.

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { message } from './client.js';
+import { message, runAttempt } from './util.js';
 import type { Queue } from './queue.js';
 import { estimates, known, learn, wholes, parseTimings, slowestFirst, type Timings } from './timings.js';
 
@@ -24,11 +24,7 @@ export function timingsPrefix(name: string): string {
 
 // Cache entries cannot change, so each run attempt saves its timings under a key of its own, and restoring by the
 // prefix finds the newest.
-export function timingsKey(
-  name: string,
-  run = process.env.GITHUB_RUN_ID ?? '0',
-  attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1',
-): string {
+export function timingsKey(name: string, run = process.env.GITHUB_RUN_ID ?? '0', attempt = runAttempt()): string {
   return `${timingsPrefix(name)}${run}-${attempt}`;
 }
 

@@ -15,7 +15,7 @@ import {
   substitute,
   type Values,
 } from './work-setup.js';
-import { message, sleep, type Endpoint } from './client.js';
+import { message, sleep, type Endpoint } from './util.js';
 import { captureTasks } from './commands.js';
 import { artifactOf } from './artifacts.js';
 import { FILE } from './artifacts.js';

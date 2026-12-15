@@ -1,4 +1,4 @@
-import { sleep } from './client.js';
+import { sleep } from './util.js';
 import { coordinate, type Outcome } from './coordinator.js';
 import type { Queue, Registry } from './queue.js';
 

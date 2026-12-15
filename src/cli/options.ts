@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { UsageError } from './command.js';
-import { message } from '../client.js';
+import { message } from '../util.js';
 import { parseBatch, parseInteger } from '../inputs.js';
 import type { Batching } from '../queue.js';
 

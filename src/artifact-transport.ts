@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ArtifactNotFoundError, type ArtifactClient } from '@actions/artifact';
-import { message, sleep } from './client.js';
+import { message, runAttempt, sleep } from './util.js';
 import type {
   Batching,
   Joined,
@@ -221,7 +221,7 @@ export class ArtifactServer {
   private readonly stopped = new Set<string>();
 
   constructor(private readonly options: ServerOptions) {
-    this.names = names(options.id, options.attempt ?? process.env.GITHUB_RUN_ATTEMPT ?? '1');
+    this.names = names(options.id, options.attempt ?? runAttempt());
     // Whoever does not wait for it need not hear of it.
     this.exhausted.catch(() => undefined);
   }
@@ -440,7 +440,7 @@ export class ArtifactLink {
   private readonly stoppedQueues = new Set<string>();
 
   constructor(private readonly options: LinkOptions) {
-    this.names = names(options.id, options.attempt ?? process.env.GITHUB_RUN_ATTEMPT ?? '1');
+    this.names = names(options.id, options.attempt ?? runAttempt());
   }
 
   // Sends a call, and returns its answer, or, for one that needs no answer, nothing, at once. A heartbeat replaces one

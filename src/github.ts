@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { message } from './client.js';
+import { message } from './util.js';
 
 // The little of GitHub's REST API that a person outside a run needs to find the runs of a repository and the endpoint
 // that one of them published. The token is for GitHub's API alone: it goes only to the API's address, never to a

@@ -222,9 +222,6 @@ export async function detectRunners(cwd: string): Promise<Detected[]> {
   return detected;
 }
 
-// The command that the list input runs: the input itself, unless it names a strategy, such as files for the test files
-// or tests for the single tests, of the custom runner, else of the runner that the project in a directory uses, or of
-// the runner named before a colon, as in minitest:tests. A word that is no strategy of any runner is a command.
 // The list input: a list command, or its strategy, such as files, or rspec:files, and then, such as files:60s, the
 // estimated seconds from which a file is split into its single tests.
 export interface List {

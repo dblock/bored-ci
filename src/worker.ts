@@ -1,5 +1,5 @@
 import type { Queue, Summary, WorkerInfo } from './queue.js';
-import { message, sleep } from './client.js';
+import { message, sleep } from './util.js';
 import { reproduce, type BatchRun } from './reproduce.js';
 import type { Ran } from './serve.js';
 

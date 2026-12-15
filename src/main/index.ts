@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { message } from '../client.js';
+import { message } from '../util.js';
 import { parseRole } from '../inputs.js';
 
 // The action at the root of the repository, which GitHub Marketplace lists: it is the coordinator when the list input

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } from '@actions/artifact';
-import { message } from '../client.js';
+import { message } from '../util.js';
 import { downloadFile } from '../artifacts.js';
 import { RESULTS_FILE, resultsArtifactName, type Results } from '../endpoint.js';
 import { parseName } from '../inputs.js';
