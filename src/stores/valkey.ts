@@ -136,8 +136,10 @@ export class ValkeyRegistry implements Registry {
     this.client.disconnect();
   }
 
+  // Under two slashes, where no queue's keys are, since the name of a queue starts with a letter or digit: a queue
+  // named registry has keys of its own, and filling it deletes none of these.
   private key(part: string): string {
-    return `${this.id}/registry:${part}`;
+    return `${this.id}//registry:${part}`;
   }
 
   async limit(queues: number): Promise<void> {
