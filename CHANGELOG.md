@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 (Next)
+## 0.8.0 (2026/12/15)
 
 - [#155](https://github.com/dblock/bored-ci/pull/155): Add a concurrency group to the release workflow - [@dblock](https://github.com/dblock).
 - [#156](https://github.com/dblock/bored-ci/pull/156): Lint the workflows with rubocop-github-actions - [@dblock](https://github.com/dblock).
@@ -13,7 +13,6 @@
 - [#166](https://github.com/dblock/bored-ci/pull/166): The queue's interface names the methods that workers call, and the artifacts transport takes its list of allowed calls from it - [@dblock](https://github.com/dblock).
 - [#167](https://github.com/dblock/bored-ci/pull/167): Fixed a queue named `registry`, which deleted the coordinator's list of queues when it was filled - [@dblock](https://github.com/dblock).
 - [#168](https://github.com/dblock/bored-ci/pull/168): Grouped the documentation links in the README, which now list the tunnels and the store, and turned the long paragraphs of `AGENTS.md` into lists - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.7.0 (2026/12/13)
 
