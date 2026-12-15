@@ -8,6 +8,7 @@
 - [#158](https://github.com/dblock/bored-ci/pull/158): Added `tunnel: artifacts`, which lets workers reach the queue through the run's artifacts instead of a tunnel, with no tunnel, gate or encryption to set up, in pull requests from forks too. Workers take their next batch while they run one and report batches without waiting, and the coordinator spaces its replies out so that it stays within the 500 artifacts that a job may upload, which suits runs of up to about half an hour - [@sferik](https://github.com/sferik).
 - [#160](https://github.com/dblock/bored-ci/pull/160): Fixed a test of the artifacts transport that failed on a slow runner - [@dblock](https://github.com/dblock).
 - [#163](https://github.com/dblock/bored-ci/pull/163): Fixed documentation that was out of date, mostly where it predates `tunnel: artifacts` and `ssh-rsa` keys - [@dblock](https://github.com/dblock).
+- [#164](https://github.com/dblock/bored-ci/pull/164): Removed duplicated helpers and an unused constant, with no change in behavior - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)

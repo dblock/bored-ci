@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Valkey } from 'iovalkey';
-import type { Endpoint } from '../client.js';
-import { message, sleep } from '../client.js';
+import type { Endpoint } from '../util.js';
+import { message, sleep } from '../util.js';
 import { estimates, type BatchTime, type Timings } from '../timings.js';
 import {
   batchLimit,

@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { message } from './client.js';
+import { message } from './util.js';
 import { UsageError, type Command, type Context } from './cli/command.js';
 import { localWorkerCommand } from './cli/work.js';
 import { init } from './cli/init.js';
@@ -36,8 +36,8 @@ function header(context: Context): string {
   return `bored-ci ${context.version}`;
 }
 
-// Runs the bored-ci command with its arguments, returning the exit code.
-// Runs the command named by the first argument, from the given commands, such as stand-ins in tests.
+// Runs the bored-ci command with its arguments, returning the exit code: the command named by the first argument, from
+// the given commands, such as stand-ins in tests.
 export async function cli(args: readonly string[], context: Context, commands = COMMANDS): Promise<number> {
   const [name, ...rest] = args;
   if (name === undefined || (isHelp(name) && rest.length === 0)) {

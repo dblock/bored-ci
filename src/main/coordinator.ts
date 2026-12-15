@@ -12,7 +12,7 @@ import {
   publishFailure,
 } from 'actions-tunnel';
 import { ARTIFACTS, ARTIFACTS_PER_JOB, ArtifactServer, replyCapacityMs } from '../artifact-transport.js';
-import { message } from '../client.js';
+import { freePort, message } from '../util.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
 import { publishDone, publishResults, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
@@ -30,7 +30,7 @@ import {
 import { queueKey, type Queue, type QueueOptions, type Registry } from '../queue.js';
 import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';
-import { freePort, pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
+import { pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
 import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';

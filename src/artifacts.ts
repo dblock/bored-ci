@@ -2,12 +2,13 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ArtifactClient, FindOptions } from '@actions/artifact';
+import { runAttempt } from './util.js';
 
 export const FILE = 'endpoint.json';
 
 // Names the artifacts of one kind, each unique to a run attempt, so that re-running all jobs starts afresh.
 export function artifactOf(kind: string) {
-  return (name: string, attempt = process.env.GITHUB_RUN_ATTEMPT ?? '1'): string => `${name}-${kind}-${attempt}`;
+  return (name: string, attempt = runAttempt()): string => `${name}-${kind}-${attempt}`;
 }
 
 // Uploads an artifact with one JSON file, kept for a day unless given another retention, or null for the

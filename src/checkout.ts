@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { message } from './client.js';
+import { message } from './util.js';
 
 const exec = promisify(execFile);
 

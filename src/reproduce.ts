@@ -1,3 +1,5 @@
+import { shellQuote } from './util.js';
+
 // How a developer runs a failed batch again: alone, and after everything that its process ran before it, in order, since
 // a test may fail only after another that ran before it in the same process, or only in the order of a seed.
 
@@ -17,16 +19,9 @@ export interface BatchRun {
   seed?: number;
 }
 
-// Characters that need no quotes in bash or zsh, in which the brackets of an RSpec example id would be a pattern.
-const PLAIN = /^[\w./:@%+=,-]+$/;
-
-function quote(task: string): string {
-  return PLAIN.test(task) ? task : `'${task.replaceAll("'", `'\\''`)}'`;
-}
-
 // The command that runs tasks again with a seed, if the worker has one.
 export function command(how: Reproduction, tasks: string[], seed?: number): string | undefined {
-  const list = tasks.map(quote).join(' ');
+  const list = tasks.map(shellQuote).join(' ');
   if (seed !== undefined && how.reproduce !== undefined) {
     return how.reproduce.replaceAll('{tasks}', list).replaceAll('{seed}', String(seed));
   }
@@ -34,7 +29,7 @@ export function command(how: Reproduction, tasks: string[], seed?: number): stri
   if (!how.run.includes('BORED_CI_TASKS')) return `${how.run} ${list}`;
   // A run command that reads the tasks from BORED_CI_TASKS gets them there too, as the worker passes them.
   const script = `export BORED_CI_TASKS="$(printf "%s\\n" "$@")"; ${how.run} "$@"`;
-  return `bash -eo pipefail -c ${quote(script)} bored-ci ${list}`;
+  return `bash -eo pipefail -c ${shellQuote(script)} bored-ci ${list}`;
 }
 
 // The lines that run the batch at an index of a worker's batches again, alone and after everything that its process ran

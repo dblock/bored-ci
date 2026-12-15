@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { freePort, pullImage, startContainer, stopContainer } from '../src/stores/container.js';
+import { pullImage, startContainer, stopContainer } from '../src/stores/container.js';
+import { freePort } from '../src/util.js';
 import { STORES } from '../src/stores/index.js';
 import { fixed } from './valkey.js';
 
