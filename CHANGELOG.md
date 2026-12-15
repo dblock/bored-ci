@@ -10,6 +10,7 @@
 - [#163](https://github.com/dblock/bored-ci/pull/163): Fixed documentation that was out of date, mostly where it predates `tunnel: artifacts` and `ssh-rsa` keys - [@dblock](https://github.com/dblock).
 - [#164](https://github.com/dblock/bored-ci/pull/164): Removed duplicated helpers and an unused constant, with no change in behavior - [@dblock](https://github.com/dblock).
 - [#165](https://github.com/dblock/bored-ci/pull/165): The queue's `complete` takes how a batch ran as one object, not five positional arguments - [@dblock](https://github.com/dblock).
+- [#166](https://github.com/dblock/bored-ci/pull/166): The queue's interface names the methods that workers call, and the artifacts transport takes its list of allowed calls from it - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)
