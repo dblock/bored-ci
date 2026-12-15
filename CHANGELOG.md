@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.1 (Next)
+## 0.8.0 (Next)
 
 - [#155](https://github.com/dblock/bored-ci/pull/155): Add a concurrency group to the release workflow - [@dblock](https://github.com/dblock).
 - [#156](https://github.com/dblock/bored-ci/pull/156): Lint the workflows with rubocop-github-actions - [@dblock](https://github.com/dblock).
