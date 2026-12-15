@@ -396,8 +396,8 @@ describe('ValkeyQueue', () => {
       ['a', 'b'],
       ['c', 'd'],
     ]);
-    await q.complete(id, first, [], 0, 2, undefined, undefined, 0, 4_000);
-    await q.complete(id, second, ['d'], 0, 2, undefined, 7, 1, 1_500.4);
+    await q.complete(id, first, [], 0, { process: 2, slot: 0, elapsedMs: 4_000 });
+    await q.complete(id, second, ['d'], 0, { process: 2, seed: 7, slot: 1, elapsedMs: 1_500.4 });
     const batches = await q.batches();
     expect(batches.map(({ tasks, seconds }) => ({ tasks, seconds }))).toEqual([
       { tasks: ['a', 'b'], seconds: 4 },
@@ -494,8 +494,8 @@ describe('ValkeyQueue', () => {
     const q = queue();
     await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 0 });
     const id = await q.register(info, 30);
-    await q.complete(id, await q.take(id, fixed(2)), ['b'], 0, 1, { a: 1.25, b: 0.5, other: 9 });
-    await q.complete(id, await q.take(id, fixed(2)), [], 0, 1, { other: 9 });
+    await q.complete(id, await q.take(id, fixed(2)), ['b'], 0, { seconds: { a: 1.25, b: 0.5, other: 9 } });
+    await q.complete(id, await q.take(id, fixed(2)), [], 0, { seconds: { other: 9 } });
     const batches = await q.batches();
     expect(batches.map(({ tasks, measured }) => ({ tasks, measured }))).toEqual([
       { tasks: ['a', 'b'], measured: { a: 1.25, b: 0.5 } },
@@ -589,10 +589,10 @@ describe('ValkeyQueue', () => {
     expect(await q.take(id, fixed(1), 1)).toEqual(['a']);
     expect(await q.take(id, fixed(1), 2)).toEqual(['b']);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    await q.complete(id, ['b'], ['b'], 0, 2);
+    await q.complete(id, ['b'], ['b'], 0, { process: 2 });
     expect(await q.take(id, fixed(1), 2)).toEqual(['c']);
-    await q.complete(id, ['a'], [], 0, 1);
-    await q.complete(id, ['c'], [], 0, 2);
+    await q.complete(id, ['a'], [], 0, { process: 1 });
+    await q.complete(id, ['c'], [], 0, { process: 2 });
     const batches = await q.batches();
     expect(batches.map(({ tasks, worker }) => [tasks, worker])).toEqual([
       [['b'], id],
@@ -621,7 +621,7 @@ describe('ValkeyQueue', () => {
       [2, [], undefined],
     ] as const) {
       const batch = await q.take(id, fixed(1), process);
-      await q.complete(id, batch, failed.length > 0 ? batch : [], 0, process, undefined, seed);
+      await q.complete(id, batch, failed.length > 0 ? batch : [], 0, { process, seed });
     }
     const [worker, other] = (await q.summary()).workers;
     expect(worker).toMatchObject({
@@ -678,7 +678,7 @@ describe('ValkeyQueue', () => {
     await new Promise((resolve) => setTimeout(resolve, 1_100));
     expect(await q.requeueLost()).toEqual([lost]);
     // A late report from one of its processes counts no tasks and times no batch.
-    await q.complete(lost, ['task-2', 'task-3'], [], 0, 3);
+    await q.complete(lost, ['task-2', 'task-3'], [], 0, { process: 3 });
     expect(await q.batches()).toEqual([]);
     const next = await q.register(info, 30);
     // All 16 tasks are back, in order, for one process.

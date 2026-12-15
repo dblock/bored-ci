@@ -79,6 +79,21 @@ export interface Summary {
   results: Record<string, TaskResult>;
 }
 
+// How a batch ran, for the queue to record with its result.
+export interface Completion {
+  // The process of the worker that ran it, 1 unless the worker says.
+  process?: number;
+  // How many seconds each task took, when the runner said.
+  seconds?: Record<string, number>;
+  // The seed that ordered the tasks, when the runner said.
+  seed?: number;
+  // The slot that the process took the batch in, 0 unless the worker says.
+  slot?: number;
+  // How many milliseconds the batch ran, for a worker that took it before it started it. The batch is otherwise timed
+  // from when it was taken.
+  elapsedMs?: number;
+}
+
 export interface Queue {
   // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there
   // are timings.
@@ -91,21 +106,9 @@ export interface Queue {
   // each of which runs a batch at a time. A process may take its next batch while it runs one, in the other of its two
   // slots, 0 and 1, and reports each batch with the slot that it took it in.
   take(id: string, batching: Batching, process?: number, slot?: number): Promise<string[]>;
-  // Records the result of a batch that a process of a worker took, in which the given tasks failed and the others
-  // passed, ignoring tasks that are no longer the worker's, with how many seconds each task took and the seed that
-  // ordered them when the runner said. The worker's batches keep it, in order. The batch is timed from when it was
-  // taken, or by the milliseconds that the worker says it ran, when it took the batch before it started it.
-  complete(
-    id: string,
-    tasks: string[],
-    failed: string[],
-    retries: number,
-    process?: number,
-    seconds?: Record<string, number>,
-    seed?: number,
-    slot?: number,
-    elapsedMs?: number,
-  ): Promise<void>;
+  // Records the result of a batch that a worker took, in which the given tasks failed and the others passed, ignoring
+  // tasks that are no longer the worker's. The worker's batches keep it, in order.
+  complete(id: string, tasks: string[], failed: string[], retries: number, ran?: Completion): Promise<void>;
   // Puts back the batch that a process of a worker took in a slot but did not run, retried tasks on the retry list and
   // the others at the front of the queue, unless the queue stopped after bail failures.
   release(id: string, process: number, slot: number): Promise<void>;

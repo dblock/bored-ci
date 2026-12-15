@@ -6,6 +6,7 @@ import { ArtifactNotFoundError, type ArtifactClient } from '@actions/artifact';
 import { message, runAttempt, sleep } from './util.js';
 import type {
   Batching,
+  Completion,
   Joined,
   Progress,
   Queue,
@@ -674,18 +675,10 @@ export class ArtifactQueue implements Queue {
     return tasks;
   }
 
-  complete(
-    id: string,
-    tasks: string[],
-    failed: string[],
-    retries: number,
-    process = 1,
-    seconds?: Record<string, number>,
-    seed?: number,
-  ): Promise<void> {
-    const running = this.running.get(process);
-    const elapsed = running ? Date.now() - running.started : undefined;
-    return this.tell('complete', [id, tasks, failed, retries, process, seconds, seed, running?.slot ?? 0, elapsed]);
+  complete(id: string, tasks: string[], failed: string[], retries: number, ran: Completion = {}): Promise<void> {
+    const running = this.running.get(ran.process ?? 1);
+    const elapsedMs = running ? Date.now() - running.started : undefined;
+    return this.tell('complete', [id, tasks, failed, retries, { ...ran, slot: running?.slot ?? 0, elapsedMs }]);
   }
 
   // Puts back a batch that a process took early but did not run.

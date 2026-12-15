@@ -6,6 +6,7 @@ import { estimates, type BatchTime, type Timings } from '../timings.js';
 import {
   batchLimit,
   type Batching,
+  type Completion,
   type Progress,
   type Joined,
   type Queue,
@@ -553,18 +554,9 @@ export class ValkeyQueue implements Queue {
     )) as string[];
   }
 
-  async complete(
-    id: string,
-    tasks: string[],
-    failed: string[],
-    retries: number,
-    process = 1,
-    seconds?: Record<string, number>,
-    seed?: number,
-    slot = 0,
-    elapsedMs?: number,
-  ): Promise<void> {
+  async complete(id: string, tasks: string[], failed: string[], retries: number, ran: Completion = {}): Promise<void> {
     if (tasks.length === 0) return;
+    const { process = 1, seconds, seed, slot = 0, elapsedMs } = ran;
     // The batch, as the process ran it, whether or not its tasks are still the worker's.
     const batch: BatchRun = { process, tasks, failed, ...(seed !== undefined && { seed }) };
     await this.client.rpush(this.key('worker', id, 'batches'), JSON.stringify(batch));
