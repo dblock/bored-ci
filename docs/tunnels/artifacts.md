@@ -15,7 +15,7 @@ Workers need no input of their own: they read it from the endpoint artifact. The
 
 Use it when you would rather not depend on a tunnel service, or when the run's tests take seconds or more per batch. Each call that waits for an answer takes a few seconds, against a fraction of a second through a tunnel, and workers hide most of it, so the cost is in the last batches, when they shrink to one task each. With `batch: 1`, every batch is one task, so a worker never takes one early and waits a round trip for each: use `auto` batches with this transport.
 
-Use [Pinggy](pinggy.md) or [bore](bore.md) instead for many tasks that each take less than a second, for runs that last longer than about half an hour (see [Limits](#limits)), or for [local workers](../local-workers.md), since a laptop cannot upload the run's artifacts: `bored-ci work` fails for a run that uses them and says why.
+Use [Pinggy](pinggy.md) or [bore](bore.md) instead for many tasks that each take less than a second, for runs that last longer than about half an hour (see [Limitations](#limitations)), or for [local workers](../local-workers.md), since a laptop cannot upload the run's artifacts: `bored-ci work` fails for a run that uses them and says why.
 
 ## How It Works
 
@@ -25,7 +25,7 @@ The coordinator starts the store and fills the queue as it does with a tunnel. T
 - **Replies.** The coordinator runs each worker's calls in order against the store, with the same scripts as with a tunnel, and uploads the answers of every worker that waits in one artifact, `<name>-calls-<run attempt>-r-<n>-<workers>`, named for the workers it answers, or `all` when they are too many to name. Each worker downloads only the replies that name it.
 - **Who may call.** Only jobs of the run can upload its artifacts, so no gate is needed. The coordinator runs only the calls that workers make, on its own queues.
 
-## Limits
+## Limitations
 
 GitHub lets a job upload at most 500 artifacts, so both ends spend them sparingly.
 

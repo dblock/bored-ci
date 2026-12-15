@@ -1,5 +1,5 @@
 name: bored-ci Coordinator
-description: Hosts a Valkey task queue for bored-ci workers in the same workflow run, exposed through a TCP tunnel.
+description: Hosts a Valkey task queue for bored-ci workers in the same workflow run, which they reach through a TCP tunnel or the run's artifacts.
 author: dblock
 branding:
   icon: share-2
@@ -49,7 +49,7 @@ inputs:
     description: Whether the queue's traffic is encrypted with TLS, with a certificate that the coordinator makes for the run, so that whoever runs the tunnel cannot read or change it. true, the default, encrypts whenever auth leaves a gate on. false leaves the traffic plain, which auth key does not allow. Workers follow what the coordinator publishes.
     default: 'true'
   allow:
-    description: GitHub logins, separated by commas or new lines, whose ssh keys may also use the queue from outside the run, such as for bored-ci work on a laptop. Each proves itself with a signature from an ssh-ed25519 key that GitHub lists for it, which takes TLS, so it needs encrypt true and an auth other than none. Empty by default, which lets in the jobs of the run alone.
+    description: GitHub logins, separated by commas or new lines, whose ssh keys may also use the queue from outside the run, such as for bored-ci work on a laptop. Each proves itself with a signature from an ssh-ed25519 or ssh-rsa key that GitHub lists for it, which takes TLS, so it needs encrypt true and an auth other than none. Empty by default, which lets in the jobs of the run alone.
   tunnel:
     description: How to expose the queue to workers, pinggy (an ssh tunnel through Pinggy's free TCP tunnels, which close after 60 minutes) or bore, optionally with a server, such as bore://bore.example.com, or artifacts, through the run's artifacts with no tunnel, which only jobs of the run can upload, so it needs no auth or encrypt, but takes a few seconds for each call that waits for an answer, suits runs of up to about half an hour, and lets no one in from outside the run. Workers follow what the coordinator publishes.
     default: pinggy

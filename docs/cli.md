@@ -1,8 +1,8 @@
-# Command
+# Command Line
 
 The [`bored-ci`](https://www.npmjs.com/package/bored-ci) npm package installs a `bored-ci` command that helps set up and check a project's workflow. Run it with `npx bored-ci <command>`, or add it to a project with `npm install --save-dev bored-ci`. `bored-ci <command> --help` lists each command's options.
 
-Each command prints `bored-ci` and its version, such as `bored-ci 0.6.1`, as the first line of its console output, on the standard error. It leaves the line out when it prints data for another program, as `bored-ci list --tasks` and `bored-ci init --output -` do. The help of a command starts with the same line.
+Each command prints `bored-ci` and its version, such as `bored-ci 0.8.0`, as the first line of its console output, on the standard error. It leaves the line out when it prints data for another program, as `bored-ci list --tasks` and `bored-ci init --output -` do. The help of a command starts with the same line.
 
 ## Init
 

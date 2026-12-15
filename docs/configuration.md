@@ -26,7 +26,7 @@ The inputs and outputs of the two actions. [Workers and Processes](workers.md) i
 | `auth`    | `auto`     | How jobs prove that they belong to the run. `auto` uses OIDC tokens, which need the `id-token: write` permission, and a key in the Actions cache in pull requests from forks. `oidc` and `key` use one of the two alone. `none` leaves the queue open. See [Security](security.md).                                                                                                                        |
 | `encrypt` | `true`     | Whether the queue's traffic is encrypted with TLS, with a certificate that the coordinator makes for the run. `false` leaves it plain, which `auth: key` does not allow. See [Encryption](security.md#encryption).                                                                                                                                                                                         |
 
-It sets the `endpoint` output to the public address of the queue and `tasks` to the number of tasks.
+It sets the `endpoint` output to the public address of the queue, or to `artifacts` with `tunnel: artifacts`, and `tasks` to the number of tasks.
 
 ## Worker
 
@@ -54,8 +54,6 @@ It sets the `endpoint` output to the public address of the queue and `tasks` to 
 
 It sets the `tasks` output to the number of tasks it ran.
 
-`list` and `run` also take a bash command, for any test runner: `list` prints one task per line, and `run` gets a batch of tasks as arguments.
-
 ## One Action
 
 `dblock/bored-ci@v0` is both actions in one: with `list` it is the coordinator, and with `run` or `serve` it is a worker. It takes the inputs of both.
@@ -68,4 +66,4 @@ It sets the `tasks` output to the number of tasks it ran.
 
 ## How It Works
 
-The coordinator runs the queue in a [Valkey](stores/valkey.md) container and opens a public TCP tunnel to it, with [Pinggy](tunnels/pinggy.md) by default or [bore](tunnels/bore.md). It then uploads a small workflow artifact with the tunnel's address. Workers start at the same time as the coordinator, wait for that artifact, and connect. See [Design](../DESIGN.md) for the details.
+The coordinator runs the queue in a [Valkey](stores/valkey.md) container and opens a public TCP tunnel to it, with [Pinggy](tunnels/pinggy.md) by default or [bore](tunnels/bore.md). It then uploads a small workflow artifact with the tunnel's address. Workers start at the same time as the coordinator, wait for that artifact, and connect. With [`tunnel: artifacts`](tunnels/artifacts.md) there is no tunnel, and workers reach the queue through the run's artifacts. See [Design](../DESIGN.md) for the details.

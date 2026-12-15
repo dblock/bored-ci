@@ -1,6 +1,6 @@
 # Several Queues
 
-A workflow that runs the same tests in several groups of workers, such as one for each operating system, needs only one coordinator. Each [worker](configuration.md#worker) names its group in `queue`, and the coordinator fills a queue with every task for each group that asks, in one store behind one tunnel, having listed the tasks once.
+A workflow that runs the same tests in several groups of workers, such as one for each operating system, needs only one coordinator. Each [worker](configuration.md#worker) names its group in `queue`, and the coordinator fills a queue with every task for each group that asks, in one store, having listed the tasks once.
 
 ```yaml
 jobs:
