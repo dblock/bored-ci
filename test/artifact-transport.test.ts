@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ArtifactLink,
   ArtifactQueue,
@@ -493,19 +493,21 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
   });
 
   it('warns when the worker has uploaded most of the artifacts that it may', async () => {
-    const { id, link } = transport();
+    const { id, artifacts, link } = transport();
     const warnings: string[] = [];
     const shared = link({ gatherMs: 0, uploads: 5, warn: (line) => void warnings.push(line) });
-    for (let i = 0; i < 5; i += 1) {
+    // A heartbeat replaces one that was not sent yet, so each waits for the upload of the one before it.
+    const sent = (count: number) =>
+      vi.waitFor(() => expect(uploads(artifacts, id).calls).toHaveLength(count), { timeout: 10_000, interval: 5 });
+    for (let i = 1; i <= 5; i += 1) {
       await new ArtifactQueue(shared, id).heartbeat('1', 30);
-      await sleep(20);
+      await sent(i);
     }
     expect(warnings).toEqual([
       'This worker uploaded 4 of the 5 artifacts that a job may upload, so it fails if it runs much longer. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease for longer runs.',
     ]);
     // The sixth would be one too many, so it fails the worker's next call.
     await new ArtifactQueue(shared, id).heartbeat('1', 30);
-    await sleep(20);
     await expect(new ArtifactQueue(shared, id).progress()).rejects.toThrow(
       'This worker uploaded all 5 artifacts that a job may upload, so it cannot reach the coordinator any more. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease, or a tunnel, such as tunnel: pinggy, for runs this long.',
     );
