@@ -12,6 +12,7 @@
 - [#165](https://github.com/dblock/bored-ci/pull/165): The queue's `complete` takes how a batch ran as one object, not five positional arguments - [@dblock](https://github.com/dblock).
 - [#166](https://github.com/dblock/bored-ci/pull/166): The queue's interface names the methods that workers call, and the artifacts transport takes its list of allowed calls from it - [@dblock](https://github.com/dblock).
 - [#167](https://github.com/dblock/bored-ci/pull/167): Fixed a queue named `registry`, which deleted the coordinator's list of queues when it was filled - [@dblock](https://github.com/dblock).
+- [#168](https://github.com/dblock/bored-ci/pull/168): Grouped the documentation links in the README, which now list the tunnels and the store, and turned the long paragraphs of `AGENTS.md` into lists - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.7.0 (2026/12/13)

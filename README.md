@@ -72,16 +72,28 @@ A worker job fails when a test that it ran failed, and the coordinator's job sum
 
 ## Documentation
 
+Set up:
+
 - Test runners: [RSpec](docs/runners/rspec.md), [Minitest](docs/runners/minitest.md), [Jest](docs/runners/jest.md), [Vitest](docs/runners/vitest.md), [Playwright](docs/runners/playwright.md), [pytest](docs/runners/pytest.md), [Go](docs/runners/go.md), [Cargo](docs/runners/cargo.md), or [any other](docs/runners/custom.md).
-- [Configuration](docs/configuration.md): the inputs and outputs of the actions.
+- [Command Line](docs/cli.md): `bored-ci init`, and running the queue locally.
+
+Tune:
+
 - [Workers and Processes](docs/workers.md): how many jobs to run, and how many processes in each.
 - [Several Queues](docs/queues.md): the same tests in several groups of workers, such as one for each operating system.
 - [Failures](docs/failures.md): retries, flaky tests, lost workers and re-running jobs.
+
+Operate:
+
 - [Security](docs/security.md): who can use the queue, and what bored-ci does not protect.
-- [Channel](docs/channel.md): how the coordinator and the workers reach each other, which the actions-tunnel library provides.
-- [Artifacts](docs/tunnels/artifacts.md): how they reach each other through the run's artifacts instead, with no tunnel.
-- [Command Line](docs/cli.md): `bored-ci init`, and running the queue locally.
+- Tunnels, through which workers reach the queue: [Pinggy](docs/tunnels/pinggy.md), the default, [bore](docs/tunnels/bore.md), or the run's [artifacts](docs/tunnels/artifacts.md), with no tunnel.
 - [Local Workers](docs/local-workers.md): `bored-ci work`, which makes your laptop an optional worker of a run in progress.
+
+Reference:
+
+- [Configuration](docs/configuration.md): the inputs and outputs of the actions.
+- [Valkey](docs/stores/valkey.md): the store that holds the queue, and its image.
+- [Channel](docs/channel.md): what bored-ci uses of the actions-tunnel library.
 
 ## Contributing
 
