@@ -48,7 +48,7 @@ export async function work(queue: Queue, options: WorkOptions): Promise<WorkResu
         const batch = await queue.take(id, batching, process);
         if (batch.length > 0) {
           const { failed, seconds, seed } = await run(batch, process);
-          await queue.complete(id, batch, failed, retries, process, seconds, seed);
+          await queue.complete(id, batch, failed, retries, { process, seconds, seed });
           batch.forEach((task) => ran.add(task));
           history.push({ process, tasks: batch, failed, ...(seed !== undefined && { seed }) });
           if (failed.length > 0) {

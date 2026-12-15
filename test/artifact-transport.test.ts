@@ -574,7 +574,7 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
     expect(await q.take(worker, fixed(2))).toEqual(['a', 'b']);
     // Process 2 took nothing, so its report is the first slot's, untimed by the worker.
-    await q.complete(worker, ['a'], [], 0, 2);
+    await q.complete(worker, ['a'], [], 0, { process: 2 });
     // The batch taken early fails when the transport does.
     shared.close();
     await expect(q.take(worker, fixed(2))).rejects.toThrow('The transport is closed.');
