@@ -36,6 +36,17 @@ describe('ValkeyRegistry', () => {
     expect(await r.joined()).toEqual(['linux', 'windows']);
   });
 
+  it('keeps its keys apart from those of a queue named registry', async () => {
+    const id = prefix();
+    const r = registry(id);
+    await r.limit(1);
+    expect(await r.join('registry')).toEqual({ joined: true, settings: {} });
+    const q = queue(queueKey(id, 'registry', '/'));
+    await q.fill(['a'], { batching: fixed(1), retries: 0 });
+    expect(await r.joined()).toEqual(['registry']);
+    expect((await q.progress()).total).toBe(1);
+  });
+
   it('keeps the settings of the first worker of a queue, and tells them to its other workers', async () => {
     const r = registry(prefix());
     expect(await r.settings('linux')).toEqual({});
