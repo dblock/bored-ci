@@ -1,4 +1,4 @@
-import type { Queue, Summary, WorkerInfo } from './queue.js';
+import type { Summary, WorkerInfo, WorkerQueue } from './queue.js';
 import { message, sleep } from './util.js';
 import { reproduce, type BatchRun } from './reproduce.js';
 import type { Ran } from './serve.js';
@@ -26,7 +26,7 @@ export interface WorkResult {
 // put back from a lost worker, so one worker, or as many as the queue's standby option says, stands by for them until
 // every task has a final result, as does a worker with a task that is being retried, and the others stop. A worker
 // with several processes takes a batch for each, and is done when none of them has more to run.
-export async function work(queue: Queue, options: WorkOptions): Promise<WorkResult> {
+export async function work(queue: WorkerQueue, options: WorkOptions): Promise<WorkResult> {
   const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, stop, log } = options;
   const { batching, retries } = await queue.options();
   const id = await queue.register(info, heartbeatSeconds);

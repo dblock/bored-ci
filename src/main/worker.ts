@@ -18,7 +18,7 @@ import {
   parseRunner,
   type Lease,
 } from '../inputs.js';
-import { queueKey, type Queue, type QueueSettings, type Registry } from '../queue.js';
+import { queueKey, type QueueSettings, type WorkerQueue, type WorkerRegistry } from '../queue.js';
 import type { Reproduction } from '../reproduce.js';
 import { processEnv, tagged } from '../processes.js';
 import { disagreement, parseSettings } from '../settings.js';
@@ -154,7 +154,7 @@ async function runQueue(job: Job): Promise<void> {
   const store = findStore(endpoint.store);
   let channel: JoinedChannel | undefined;
   let link: ArtifactLink | undefined;
-  let queue: Queue;
+  let queue: WorkerQueue;
   try {
     if (endpoint.transport === ARTIFACTS) {
       core.info(`Reaching the coordinator's ${store.name} store through the run's artifacts.`);
@@ -226,7 +226,7 @@ function missed(group: string | undefined): string {
 
 // Asks the coordinator's registry for the queue that this worker names, with the settings it gives for it, and waits
 // until it has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
-async function join(registry: Registry, group: string, settings: QueueSettings): Promise<void> {
+async function join(registry: WorkerRegistry, group: string, settings: QueueSettings): Promise<void> {
   try {
     const answer = await registry.join(group, settings);
     if (!answer.joined) {

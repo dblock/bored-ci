@@ -94,10 +94,9 @@ export interface Completion {
   elapsedMs?: number;
 }
 
-export interface Queue {
-  // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there
-  // are timings.
-  fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void>;
+// What a worker asks of a queue. A worker reaches it in a store or through the artifacts transport, which lets workers
+// call these methods and no others.
+export interface WorkerQueue {
   options(): Promise<QueueOptions>;
   // Registers a worker and starts its heartbeat, returning its id.
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
@@ -122,6 +121,14 @@ export interface Queue {
   // stand by, for the given number of seconds unless they ask again, and so does every worker with a task that is being
   // retried.
   standby(id: string, seconds: number): Promise<boolean>;
+  close(): void;
+}
+
+// A queue, with what only its coordinator does. Each kind of store in src/stores implements it.
+export interface Queue extends WorkerQueue {
+  // Replaces any previous queue with the given tasks, which auto and time batches size with their estimates when there
+  // are timings.
+  fill(tasks: string[], options: QueueOptions, timings?: Timings): Promise<void>;
   // Waits up to the given number of seconds for a worker to finish, returning its id, if any.
   waitForSignal(seconds: number): Promise<string | undefined>;
   // Puts the tasks of workers whose heartbeat has expired back on the queue, returning the ids of those workers.
@@ -129,7 +136,6 @@ export interface Queue {
   // The batches that workers reported, with how long each took, leaving out those of lost workers.
   batches(): Promise<BatchTime[]>;
   summary(): Promise<Summary>;
-  close(): void;
 }
 
 // The queue that a worker's queue input names, of the coordinator with an id, in a store and in the names of artifacts
@@ -150,21 +156,25 @@ export type QueueSettings = Partial<Record<(typeof SETTINGS)[number], string>>;
 export type Joined =
   { joined: true; settings: QueueSettings } | { joined: false; reason: 'full' | 'finished'; queues: string[] };
 
-// The queues that workers ask a coordinator for by name, which it fills as it hears of them. Each kind of store in
-// src/stores implements it.
-export interface Registry {
-  // Limits how many queues may join.
-  limit(queues: number): Promise<void>;
+// What a worker asks of the registry of a coordinator, in a store or through the artifacts transport.
+export interface WorkerRegistry {
   // Asks for a queue, which the coordinator then fills with the settings of the first worker to ask.
   join(queue: string, settings?: QueueSettings): Promise<Joined>;
   // The settings of the first worker of a queue that joined.
   settings(queue: string): Promise<QueueSettings>;
+  isReady(queue: string): Promise<boolean>;
+  close(): void;
+}
+
+// The queues that workers ask a coordinator for by name, which it fills as it hears of them. Each kind of store in
+// src/stores implements it.
+export interface Registry extends WorkerRegistry {
+  // Limits how many queues may join.
+  limit(queues: number): Promise<void>;
   // The queues that workers have asked for.
   joined(): Promise<string[]>;
   // Tells workers that a queue is filled.
   ready(queue: string): Promise<void>;
-  isReady(queue: string): Promise<boolean>;
   // Stops more queues from joining, unless more have joined than the given number, returning whether it did.
   finish(queues: number): Promise<boolean>;
-  close(): void;
 }

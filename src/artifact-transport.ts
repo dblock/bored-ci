@@ -13,10 +13,10 @@ import type {
   QueueOptions,
   QueueSettings,
   Registry,
-  Summary,
   WorkerInfo,
+  WorkerQueue,
+  WorkerRegistry,
 } from './queue.js';
-import type { BatchTime } from './timings.js';
 
 // The artifacts transport: workers reach the coordinator's store through the run's artifacts instead of a tunnel.
 // Only jobs of the run can upload artifacts to it, in pull requests from forks too, so nothing outside the run can send
@@ -121,21 +121,28 @@ interface Answer {
   error?: string;
 }
 
-// The methods that workers may call, which are those that the worker uses. The coordinator calls the others itself.
-export const QUEUE_METHODS = new Set([
-  'options',
-  'register',
-  'heartbeat',
-  'take',
-  'complete',
-  'finish',
-  'failedTasks',
-  'progress',
-  'drained',
-  'standby',
-  'release',
-]);
-export const REGISTRY_METHODS = new Set(['join', 'settings', 'isReady']);
+// The methods that workers may call: those of WorkerQueue and WorkerRegistry, each of which must be named here to
+// compile. The coordinator calls the others itself.
+const QUEUE_CALLS: Record<Exclude<keyof WorkerQueue, 'close'>, true> = {
+  options: true,
+  register: true,
+  heartbeat: true,
+  take: true,
+  complete: true,
+  release: true,
+  finish: true,
+  failedTasks: true,
+  progress: true,
+  drained: true,
+  standby: true,
+};
+const REGISTRY_CALLS: Record<Exclude<keyof WorkerRegistry, 'close'>, true> = {
+  join: true,
+  settings: true,
+  isReady: true,
+};
+export const QUEUE_METHODS: ReadonlySet<string> = new Set(Object.keys(QUEUE_CALLS));
+export const REGISTRY_METHODS: ReadonlySet<string> = new Set(Object.keys(REGISTRY_CALLS));
 
 async function upload(artifacts: ArtifactClient, name: string, content: unknown): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'bored-ci-calls-'));
@@ -614,7 +621,7 @@ interface Running {
 // keeps for each process, and its report says how long the batch ran, so that it is timed from when it started, not
 // from when it was taken. A batch taken early that the process does not run, because the queue stopped after bail
 // failures or the worker finished first, goes back to the store.
-export class ArtifactQueue implements Queue {
+export class ArtifactQueue implements WorkerQueue {
   private readonly running = new Map<number, Running>();
   private readonly early = new Map<number, Promise<{ slot: number; tasks: string[] }>>();
 
@@ -713,31 +720,11 @@ export class ArtifactQueue implements Queue {
     return this.ask('standby', [id, seconds]);
   }
 
-  fill(): Promise<void> {
-    return coordinatorOnly('fill');
-  }
-
-  waitForSignal(): Promise<string | undefined> {
-    return coordinatorOnly('waitForSignal');
-  }
-
-  requeueLost(): Promise<string[]> {
-    return coordinatorOnly('requeueLost');
-  }
-
-  batches(): Promise<BatchTime[]> {
-    return coordinatorOnly('batches');
-  }
-
-  summary(): Promise<Summary> {
-    return coordinatorOnly('summary');
-  }
-
   close(): void {}
 }
 
 // The registry as a worker reaches it through the transport.
-export class ArtifactRegistry implements Registry {
+export class ArtifactRegistry implements WorkerRegistry {
   constructor(private readonly link: ArtifactLink) {}
 
   private ask<T>(method: string, args: unknown[]): Promise<T> {
@@ -756,25 +743,5 @@ export class ArtifactRegistry implements Registry {
     return this.ask('isReady', [queue]);
   }
 
-  limit(): Promise<void> {
-    return coordinatorOnly('limit');
-  }
-
-  joined(): Promise<string[]> {
-    return coordinatorOnly('joined');
-  }
-
-  ready(): Promise<void> {
-    return coordinatorOnly('ready');
-  }
-
-  finish(): Promise<boolean> {
-    return coordinatorOnly('finish');
-  }
-
   close(): void {}
-}
-
-function coordinatorOnly(method: string): Promise<never> {
-  return Promise.reject(new Error(`Only the coordinator calls ${method}.`));
 }

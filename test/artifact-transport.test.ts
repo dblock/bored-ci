@@ -619,37 +619,19 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
   });
 
   it('lets workers call every method that the worker sends, and no other', () => {
-    // The methods of a class that send a call, which are all but those of the coordinator and the class's own.
+    // The methods of a class that send a call, which are all but the class's own.
     const sent = (prototype: object) =>
       Object.getOwnPropertyNames(prototype)
         .filter((name) => !['constructor', 'ask', 'tell', 'close'].includes(name))
-        .filter((name) => !String((prototype as Record<string, unknown>)[name]).includes('coordinatorOnly'))
         .sort();
     expect(sent(ArtifactQueue.prototype)).toEqual([...QUEUE_METHODS].sort());
     expect(sent(ArtifactRegistry.prototype)).toEqual([...REGISTRY_METHODS].sort());
   });
 
-  it('leaves the methods that only the coordinator calls to the coordinator', async () => {
+  it('fails the calls of a transport that closed', async () => {
     const shared = transport().link();
     const q = new ArtifactQueue(shared, 'q');
-    for (const call of [
-      () => q.fill(),
-      () => q.waitForSignal(),
-      () => q.requeueLost(),
-      () => q.batches(),
-      () => q.summary(),
-    ]) {
-      await expect(call()).rejects.toThrow(/^Only the coordinator calls \w+\.$/);
-    }
-    const registry: Registry = new ArtifactRegistry(shared);
-    for (const call of [
-      () => registry.limit(1),
-      () => registry.joined(),
-      () => registry.ready('q'),
-      () => registry.finish(1),
-    ]) {
-      await expect(call()).rejects.toThrow(/^Only the coordinator calls \w+\.$/);
-    }
+    const registry = new ArtifactRegistry(shared);
     q.close();
     registry.close();
     shared.close();
