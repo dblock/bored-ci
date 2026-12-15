@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the latest release of bored-ci receives security fixes. Reference the latest release tag of `coordinator` and `worker` in your workflows to get them.
+Only the latest release of bored-ci receives security fixes. Use the latest release of `coordinator` and `worker` in your workflows to get them, through the `v0` tag or the commit of its version tag.
 
 ## Reporting a Vulnerability
 

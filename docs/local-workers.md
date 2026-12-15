@@ -130,14 +130,14 @@ Placeholders work in `--checkout`, `--before`, `--setup`, `--teardown` and `--di
 
 `--before` has only `{sha}`, `{repository}` and `{root}`, since it belongs to no worker. Every command prints its output with the worker's prefix, and all of them are listed before the first batch.
 
-A laptop that helps the [Playwright demo](https://github.com/dblock/bored-ci/tree/main/demo/playwright) with two workers:
+A laptop that helps a repository whose workflow is like the [Playwright demo](https://github.com/dblock/bored-ci/tree/main/demo/playwright), with two workers:
 
 ```console
-$ npx bored-ci work dblock/example --workers 2 \
+$ npx bored-ci work owner/repo --workers 2 \
     --setup 'cd demo/playwright && npm ci && npx playwright install chromium'
 ```
 
-The batch command is the `run` input of the demo's worker, `cd demo/playwright && npx playwright test`, so the example needs no `--command`. `--setup` runs at the root of the checkout, so it changes into `demo/playwright` itself. The browsers go to the worker's empty home and download again for every run. Point `PLAYWRIGHT_BROWSERS_PATH` somewhere stable with `--env` to keep them.
+The batch command is the `run` input of that workflow's worker, `cd demo/playwright && npx playwright test`, so the example needs no `--command`. `--setup` runs at the root of the checkout, so it changes into `demo/playwright` itself. The browsers go to the worker's empty home and download again for every run. Point `PLAYWRIGHT_BROWSERS_PATH` somewhere stable with `--env` to keep them.
 
 None of these options sandbox anything. `--before`, `--checkout`, `--setup`, `--teardown` and the batches run as you, with your files and network. The marker only protects directories from this command's own deletes. `--port` holds a port only briefly, and `--timeout` does not limit the batches.
 
@@ -218,7 +218,7 @@ Run `bored-ci work` in a container or a virtual machine when you need more than 
 
 ## Limitations
 
-- It helps the queue of workers that name no queue, and only runs with `list`, `run` and `workers`-style workers. A worker that names a queue has no local worker yet.
+- It helps only the queue of workers that name no `queue`. A queue that workers name has no local worker yet.
 - Each worker runs one batch at a time, with one process, and the reproduction commands in the summary are those of its command.
 - Submodules and Git LFS files are not fetched.
 - Tasks that finally fail on it fail the coordinator, since no worker job reports them.

@@ -1,6 +1,6 @@
 # Security
 
-Only the jobs of a run can use its queue, and the tunnel that carries it sees only encrypted bytes. Nobody outside the run can read the queue, change it, or report results to it. This holds for pushes, for pull requests, and for pull requests from forks, with the default settings.
+With the default settings, only the jobs of a run can use its queue, and the tunnel that carries it sees only encrypted bytes. Nobody outside the run can read the queue, change it, or report results to it. This holds for pushes, for pull requests, and for pull requests from forks.
 
 bored-ci does not protect a run from itself, and it cannot stop the tunnel from cutting a run off:
 
@@ -8,8 +8,10 @@ bored-ci does not protect a run from itself, and it cannot stop the tunnel from 
 - **The tunnel can cut the connection.** Whoever runs the tunnel server can drop or delay traffic, so a run can fail or take longer. It sees that the run exists and how much traffic it carries, but not what the traffic holds, and it cannot change it.
 - **A runner without the Actions cache has no gate in pull requests from forks.** The coordinator warns there, and the queue is open and not encrypted. See [Pull Requests From Forks](#pull-requests-from-forks).
 - **`auth: none` turns off both the gate and the encryption,** and `encrypt: false` turns off the encryption alone, which `auth: key` does not allow.
+- **The logins in `allow` can use the queue from outside the run.** It is empty by default. See [People Outside the Run](#people-outside-the-run).
+- **`tunnel: artifacts` has no tunnel, gate or encryption.** Only jobs of the run can upload its artifacts, which carry the queue's calls, but on a public repository anyone with a GitHub account can read them. See [Artifacts](tunnels/artifacts.md#what-others-can-see).
 
-The rest of this page says how that works and how to change it. With [`tunnel: artifacts`](tunnels/artifacts.md), there is no tunnel, and none of it applies: only jobs of the run can upload its artifacts, which carry the queue's calls, so there is nothing to gate or encrypt, though on a public repository anyone can read them.
+The rest of this page says how the gate and the encryption work and how to change them. None of it applies to [`tunnel: artifacts`](tunnels/artifacts.md).
 
 ## Why the Queue Needs a Gate
 
@@ -45,7 +47,7 @@ Without the permission, the coordinator fails before it starts the queue, and sa
 
 ## People Outside the Run
 
-The coordinator's `allow` input lists GitHub logins that may also use the queue from outside the run, such as [`bored-ci work`](local-workers.md) on a laptop. Such a laptop has no OIDC token and no key in the Actions cache, so it proves itself with a signature instead. The gate sends a challenge, and the laptop signs it with `ssh-keygen` and an `ssh-ed25519` key that GitHub lists for the login, over the service and the gate's certificate. The gate fetches the keys that GitHub lists for the login and checks the signature. The private key never leaves the laptop, and the signature works for one connection to one gate. The actions-tunnel library does this, and its [security documentation](https://github.com/dblock/actions-tunnel/blob/main/docs/security.md) has the details.
+The coordinator's `allow` input lists GitHub logins that may also use the queue from outside the run, such as [`bored-ci work`](local-workers.md) on a laptop. Such a laptop has no OIDC token and no key in the Actions cache, so it proves itself with a signature instead. The gate sends a challenge, and the laptop signs it with `ssh-keygen` and an `ssh-ed25519` or `ssh-rsa` key that GitHub lists for the login, over the service and the gate's certificate. The gate fetches the keys that GitHub lists for the login and checks the signature. The private key never leaves the laptop, and the signature works for one connection to one gate. The actions-tunnel library does this, and its [security documentation](https://github.com/dblock/actions-tunnel/blob/main/docs/security.md) has the details.
 
 How `allow` combines with `auth`:
 
