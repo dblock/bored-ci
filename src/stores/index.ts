@@ -1,7 +1,8 @@
 import type { Endpoint } from '../util.js';
-import type { Queue, Registry } from '../queue.js';
+import type { Queue, Registry, WorkerQueue, WorkerRegistry } from '../queue.js';
 import { MemoryQueue, MemoryRegistry } from './memory.js';
 import { connectValkey, connectValkeyRegistry } from './valkey.js';
+import { connectWire, connectWireRegistry, serveWire, type WireServer } from './wire.js';
 
 // A kind of store: the image and tag the coordinator runs, the port that image listens on, and how to connect to a
 // queue in it, and to the registry of a coordinator's queues, waiting until it answers. A kind without an image runs
@@ -13,13 +14,19 @@ export interface StoreKind {
   port?: number;
   connect(endpoint: Endpoint, name: string, timeoutMs: number): Promise<Queue>;
   registry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<Registry>;
+  // How a worker reaches a queue and the registry at the address that the channel gives it.
+  worker(endpoint: Endpoint, name: string, timeoutMs: number): Promise<WorkerQueue>;
+  workerRegistry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<WorkerRegistry>;
+  // Serves a store that runs no container on a local port, for the gate and the tunnel to lead to.
+  serve?(port: number): Promise<WireServer>;
 }
 
 // The address of a store that has none, since it is in the coordinator's process.
 export const IN_PROCESS: Endpoint = { host: 'memory', port: 0 };
 
 // The store in the memory of the coordinator's process, with queues and registries of its own, which every connection
-// with the same name shares. Only that process reaches them, so workers do through the run's artifacts.
+// with the same name shares. Only that process reaches them, so workers do through the run's artifacts, or through a
+// tunnel to the port where the coordinator serves them, with the calls of src/stores/wire.ts.
 export function memoryStore(): StoreKind {
   const queues = new Map<string, MemoryQueue>();
   const registries = new Map<string, MemoryRegistry>();
@@ -28,10 +35,16 @@ export function memoryStore(): StoreKind {
     all.set(name, found);
     return found;
   };
+  const connect = async (_: Endpoint, name: string) => shared(queues, name, () => new MemoryQueue());
+  const registry = async (_: Endpoint, id: string) => shared(registries, id, () => new MemoryRegistry());
   return {
     name: 'memory',
-    connect: async (_, name) => shared(queues, name, () => new MemoryQueue()),
-    registry: async (_, id) => shared(registries, id, () => new MemoryRegistry()),
+    connect,
+    registry,
+    worker: connectWire,
+    workerRegistry: connectWireRegistry,
+    serve: (port) =>
+      serveWire(port, { queue: (name) => connect(IN_PROCESS, name), registry: (id) => registry(IN_PROCESS, id) }),
   };
 }
 
@@ -43,6 +56,8 @@ export const STORES: Record<string, StoreKind> = {
     port: 6379,
     connect: connectValkey,
     registry: connectValkeyRegistry,
+    worker: connectValkey,
+    workerRegistry: connectValkeyRegistry,
   },
   memory: memoryStore(),
 };

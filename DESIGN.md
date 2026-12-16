@@ -20,7 +20,7 @@ The coordinator and workers use the queue only through the `Queue` interface in 
 
 ## Queue
 
-Each store keeps the queue in its own way behind the `Queue` interface; [Valkey](docs/stores/valkey.md#keys) lists the keys it uses and how its Lua scripts keep each step atomic. The steps below name those keys.
+Each store keeps the queue in its own way behind the `Queue` interface; [Valkey](docs/stores/valkey.md#keys) lists the keys it uses and how its Lua scripts keep each step atomic. The steps below name those keys. The [memory](docs/stores/memory.md) store keeps it in the coordinator's process. No tunnel leads to a process, so the coordinator serves that store on the port that the gate leads to: each call of a worker is a line of JSON with an id, and so is its answer. A call that comes again with the same id, after a tunnel reconnected, gets the answer that it got before.
 
 ## Lifecycle
 

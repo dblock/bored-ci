@@ -17,7 +17,7 @@ The actions:
 The source:
 
 - `src/queue.ts` is the `Queue` interface, and `WorkerQueue` is the part of it that workers call.
-- `src/stores` holds the stores that implement it and the container that runs them. The memory store runs none: it keeps the queue in the coordinator's process, so only the artifacts transport reaches it.
+- `src/stores` holds the stores that implement it and the container that runs them. The memory store runs none: it keeps the queue in the coordinator's process, and `src/stores/wire.ts` serves it to workers through a tunnel, a line of JSON for each call and each answer.
 - `src/artifact-transport.ts` is `tunnel: artifacts`: it carries the calls of workers to the coordinator's store, and its answers back, in the run's artifacts. Every other tunnel and the channel come from the `actions-tunnel` dependency.
 - `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time. Change both together, as tests compare them.
 - `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
@@ -49,6 +49,7 @@ The queue:
 
 - Keep queue state changes atomic in Lua scripts in `src/stores/valkey.ts`, and update the key table in [Valkey](docs/stores/valkey.md#keys) when keys change.
 - Add a store as a module in `src/stores` that implements `Queue` from `src/queue.ts`, and register it in `src/stores/index.ts`.
+- Through the wire of the memory store, as through the artifacts, workers may call the methods of `WorkerQueue` and `WorkerRegistry` and no others, and a call that comes again with the same id runs once.
 - Every store passes the same tests in `test/queue.test.ts` and `test/queues.test.ts`. Change `src/stores/memory.ts` together with the Lua scripts, so that the stores keep behaving alike.
 - Test failures fail only worker jobs. The coordinator fails only for coordination problems, such as a timeout or tasks that never ran.
 - An optional worker, such as the local worker, counts toward neither the workers that the coordinator waits for nor `workers`, and never stands by. Keep it out of every count of workers in `progress`, the Lua scripts and the coordinator. Keep its failures reported by the coordinator, since no job reports them.

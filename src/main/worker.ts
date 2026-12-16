@@ -183,8 +183,8 @@ async function runQueue(job: Job): Promise<void> {
         services: [STORE_SERVICE],
       });
       const address = channel.services[STORE_SERVICE]!;
-      if (group !== undefined) await join(await store.registry(address, id, 60_000), group, settings);
-      queue = await store.connect(address, queueKey(id, group, '/'), 60_000);
+      if (group !== undefined) await join(await store.workerRegistry(address, id, 60_000), group, settings);
+      queue = await store.worker(address, queueKey(id, group, '/'), 60_000);
     }
   } catch (error) {
     channel?.close();

@@ -185,13 +185,24 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(published('bored-ci-results-1')).toMatchObject({ results: { a: 'passed', 'fail-e': 'failed' } });
   });
 
-  it('fails when its store is memory and it opens a tunnel, which reaches no process', async () => {
-    const coordinating = await coordinator({ store: 'memory' }, []);
-    await coordinating.finished;
+  it('serves the queue of its process through the tunnel when its store is memory, with no container', async () => {
+    const tasks = ['a', 'b', 'c', 'd', 'fail-e'];
+    const coordinating = await coordinator({ store: 'memory', auth: 'key', queues: '1', batch: '2' }, tasks);
+    const working = await worker({ queue: 'linux', processes: '2' });
+    await Promise.all([coordinating.finished, working.finished]);
 
-    expect(coordinating.failures).toEqual([
-      "Input store: memory keeps the queue in the coordinator's process, which workers reach only through the run's artifacts. Use it with tunnel: artifacts, or use store: valkey.",
-    ]);
+    expect(coordinating.failures).toEqual([]);
+    expect(coordinating.lines).toContain('The memory store keeps the queue in this process.');
+    expect(coordinating.lines).toContain('[linux] Completed 5 task(s) on 1 worker(s).');
+    expect(coordinating.lines.some((line) => line.startsWith('Started '))).toBe(false);
+    expect(coordinating.outputs).toEqual({ endpoint: expect.stringMatching(/^127\.0\.0\.1:\d+$/), tasks: 5 });
+    expect(working.lines.some((line) => line.startsWith("Connecting to the coordinator's memory store at "))).toBe(
+      true,
+    );
+    expect(working.failures).toEqual(['1 task(s) failed: fail-e.']);
+    expect((await ran()).sort()).toEqual(tasks);
+    expect(published('bored-ci-endpoint-1')).toMatchObject({ store: 'memory', auth: 'key' });
+    expect(published('bored-ci-endpoint-1').transport).toBeUndefined();
   });
 
   it("reaches its workers through the run's artifacts, with no tunnel, when its tunnel is artifacts", async () => {
