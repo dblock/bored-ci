@@ -4,7 +4,15 @@ import { actionsKeyCache, HostFailedError, joinChannel, pollInterval, type Joine
 import { ARTIFACTS, ArtifactLink, ArtifactQueue, ArtifactRegistry } from '../artifact-transport.js';
 import { message, runAttempt, sleep } from '../util.js';
 import { runTasks } from '../commands.js';
-import { discoverEndpoint, EVERY_QUEUE, finishedQueues, previousResults, SCOPE, STORE_SERVICE } from '../endpoint.js';
+import {
+  checkProtocol,
+  discoverEndpoint,
+  EVERY_QUEUE,
+  finishedQueues,
+  previousResults,
+  SCOPE,
+  STORE_SERVICE,
+} from '../endpoint.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -143,6 +151,7 @@ async function runQueue(job: Job): Promise<void> {
     const result = await replay(previous.results, runBatch);
     return report(result.tasks, result.failed, `This worker replayed ${result.tasks.length} task(s).`);
   }
+  checkProtocol(endpoint);
   // Whether the coordinator finished this worker's queue, which leaves nothing to run, or finished without it.
   const done = async (): Promise<boolean> => {
     const finished = await finishedQueues(id);

@@ -25,7 +25,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     // Neither job logs the private key of the certificate that workers present.
     expect(coordinating.secrets.length).toBeGreaterThan(0);
     expect(working.secrets).toEqual(coordinating.secrets);
-    expect(published('bored-ci-endpoint-1')).toMatchObject({ auth: 'key', store: 'valkey' });
+    expect(published('bored-ci-endpoint-1')).toMatchObject({ auth: 'key', store: 'valkey', protocol: '1' });
     expect(published('bored-ci-endpoint-1').cert).toMatch(/^-----BEGIN CERTIFICATE-----/);
     expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [''] });
     expect(published('bored-ci-results-1')).toMatchObject({

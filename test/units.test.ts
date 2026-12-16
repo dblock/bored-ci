@@ -9,7 +9,7 @@ import { message } from '../src/util.js';
 import { SETTINGS } from '../src/queue.js';
 import { listTasks, runTasks } from '../src/commands.js';
 import { HostFailedError } from 'actions-tunnel';
-import { parseEndpoint, runFields } from '../src/endpoint.js';
+import { checkProtocol, parseEndpoint, PROTOCOL, runFields } from '../src/endpoint.js';
 import {
   adaptersDirectory,
   parseBatch,
@@ -412,13 +412,29 @@ describe('parsePort', () => {
 
 describe('endpoint', () => {
   const services = ['store'];
-  const endpoint = (auth: string) => ({ store: 'valkey', host: 'bore.pub', port: 41234, auth, services });
+  const endpoint = (auth: string) => ({ store: 'valkey', protocol: 1, host: 'bore.pub', port: 41234, auth, services });
 
   it('parses an endpoint with how workers get through to it', () => {
     for (const auth of ['oidc', 'key', 'none']) {
       const text = `{"store":"valkey","host":"bore.pub","port":41234,"auth":"${auth}","services":["store"]}`;
       expect(parseEndpoint(text)).toEqual(endpoint(auth));
     }
+  });
+
+  it('parses the protocol that the coordinator speaks, which is 1 when it names none', () => {
+    const text = (protocol?: string) => JSON.stringify({ ...endpoint('oidc'), protocol });
+    expect(parseEndpoint(text()).protocol).toBe(1);
+    expect(parseEndpoint(text('2')).protocol).toBe(2);
+    for (const protocol of ['', 'x', '0', '1.5']) {
+      expect(() => parseEndpoint(text(protocol))).toThrow('The endpoint artifact holds no endpoint');
+    }
+  });
+
+  it('fails a worker whose coordinator speaks another protocol', () => {
+    expect(() => checkProtocol({ protocol: PROTOCOL })).not.toThrow();
+    expect(() => checkProtocol({ protocol: PROTOCOL + 1 })).toThrow(
+      `The coordinator speaks protocol ${PROTOCOL + 1} of bored-ci, and this worker speaks protocol ${PROTOCOL}. Use the same version of bored-ci for the coordinator and its workers.`,
+    );
   });
 
   it('parses the certificate that the gate speaks TLS with', () => {

@@ -15,7 +15,7 @@ import { ARTIFACTS, ARTIFACTS_PER_JOB, ArtifactServer, replyCapacityMs } from '.
 import { freePort, message } from '../util.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { publishDone, publishResults, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
+import { PROTOCOL, publishDone, publishResults, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseBatch,
@@ -259,7 +259,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     const unnamed = await fill(undefined, first);
     const joining = (registry = await store.kind.registry(started, id, 60_000));
     if (expected !== undefined) await joining.limit(expected);
-    const extra = { ...runFields(process.env), store: store.kind.name };
+    const extra = { ...runFields(process.env), store: store.kind.name, protocol: String(PROTOCOL) };
     if (channel) {
       const opened = await channel.opened;
       // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.

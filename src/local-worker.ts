@@ -20,7 +20,7 @@ import { captureTasks } from './commands.js';
 import { artifactOf } from './artifacts.js';
 import { FILE } from './artifacts.js';
 import { ARTIFACTS } from './artifact-transport.js';
-import { parseEndpoint, SCOPE, STORE_SERVICE, type Published } from './endpoint.js';
+import { checkProtocol, parseEndpoint, SCOPE, STORE_SERVICE, type Published } from './endpoint.js';
 import type { Github, Run } from './github.js';
 import type { Lease } from './inputs.js';
 import { queueKey, type Queue } from './queue.js';
@@ -244,6 +244,8 @@ async function find(
       skip(`Run ${run.id} has no usable endpoint: ${message(error)}`, error instanceof HostFailedError);
       continue;
     }
+    // A coordinator of another version would answer this machine's calls wrongly.
+    checkProtocol(published);
     // Nothing outside the run can upload its artifacts, so this machine could never help it.
     if (published.transport === ARTIFACTS) {
       throw new Error(

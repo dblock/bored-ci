@@ -55,7 +55,14 @@ describe('publishEndpoint and discoverEndpoint', () => {
 
     const lines: string[] = [];
     const endpoint = await discoverEndpoint('queue', 1_000, 10, (line) => lines.push(line), artifacts.client());
-    expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth: 'oidc', services: ['store'] });
+    expect(endpoint).toEqual({
+      store: 'valkey',
+      protocol: 1,
+      host: 'bore.pub',
+      port: 41234,
+      auth: 'oidc',
+      services: ['store'],
+    });
     expect(lines).toEqual(['Waiting for the host to publish queue-endpoint-1.']);
   });
 
@@ -64,7 +71,14 @@ describe('publishEndpoint and discoverEndpoint', () => {
       const artifacts = new MemoryArtifacts();
       await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, auth, undefined, artifacts.client());
       const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
-      expect(endpoint).toEqual({ store: 'valkey', host: 'bore.pub', port: 41234, auth, services: ['store'] });
+      expect(endpoint).toEqual({
+        store: 'valkey',
+        protocol: 1,
+        host: 'bore.pub',
+        port: 41234,
+        auth,
+        services: ['store'],
+      });
     }
   });
 
@@ -75,6 +89,7 @@ describe('publishEndpoint and discoverEndpoint', () => {
     const endpoint = await discoverEndpoint('queue', 1_000, 10, () => undefined, artifacts.client());
     expect(endpoint).toEqual({
       store: 'valkey',
+      protocol: 1,
       host: 'bore.pub',
       port: 41234,
       auth: 'oidc',
@@ -95,6 +110,7 @@ describe('publishEndpoint and discoverEndpoint', () => {
     await publishEndpoint('queue', 'valkey', { host: 'bore.pub', port: 41234 }, 'oidc', undefined, artifacts.client());
     await expect(discovered).resolves.toEqual({
       store: 'valkey',
+      protocol: 1,
       host: 'bore.pub',
       port: 41234,
       auth: 'oidc',
