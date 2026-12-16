@@ -1,7 +1,15 @@
 import { createConnection, createServer, type AddressInfo, type Socket } from 'node:net';
 import { describe, expect, it } from 'vitest';
+import type { Queue } from '../src/queue.js';
+import { MemoryQueue } from '../src/stores/memory.js';
 import { connect, ValkeyQueue } from '../src/stores/valkey.js';
-import { endpoint, fixed, prefix, queue } from './valkey.js';
+import { endpoint, fixed, prefix, queue as valkeyQueue } from './valkey.js';
+
+// Every store runs the same tests, except those that read the keys of Valkey.
+const STORES: [string, (name?: string) => Queue][] = [
+  ['ValkeyQueue', (name) => valkeyQueue(name)],
+  ['MemoryQueue', () => new MemoryQueue()],
+];
 
 const info = { job: 'worker', runner: 'runner-1' };
 
@@ -37,7 +45,7 @@ async function lossy(): Promise<{ port: number; lose: () => void; close: () => v
   };
 }
 
-describe('optional workers', () => {
+describe.each(STORES)('optional workers of %s', (_, queue) => {
   it('count toward neither the registered nor the done workers, and show in the summary', async () => {
     const q = queue();
     await q.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
@@ -87,7 +95,9 @@ describe('optional workers', () => {
   });
 });
 
-describe('ValkeyQueue', () => {
+describe.each(STORES)('%s', (kind, queue) => {
+  const valkey = kind === 'ValkeyQueue';
+
   it('rejects reading options before the queue is filled', async () => {
     await expect(queue().options()).rejects.toThrow('The queue has not been filled.');
   });
@@ -411,37 +421,40 @@ describe('ValkeyQueue', () => {
     ]);
   });
 
-  it('puts back a batch that a process took but did not run, retried tasks on the retry list', async () => {
-    const name = prefix();
-    const q = queue(name);
-    const timings = { overhead: 0, tasks: { a: 1, b: 2, c: 3, d: 4 } };
-    await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 1 }, timings);
-    const id = await q.register(info, 30);
-    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
-    await q.complete(id, ['a', 'b'], ['a'], 1);
-    // The retried task, then the next batch, each in a slot that the process does not run.
-    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['a']);
-    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['c', 'd']);
-    const client = connect(endpoint);
-    try {
-      const left = await client.get(`${name}:estimated`);
-      await q.release(id, 1, 0);
-      await q.release(id, 1, 1);
-      expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
-      expect(await client.lrange(`${name}:retry`, 0, -1)).toEqual(['a']);
-      expect(await client.lrange(`${name}:inflight:${id}`, 0, -1)).toEqual([]);
-      expect(Number(await client.get(`${name}:estimated`))).toBe(Number(left) + 3_000 + 4_000);
-      expect(await client.hgetall(`${name}:started`)).toEqual({});
-      expect(await client.hgetall(`${name}:taken`)).toEqual({});
-      // A slot that holds nothing puts nothing back.
-      await q.release(id, 1, 0);
-      expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
-    } finally {
-      client.disconnect();
-    }
-  });
+  it.runIf(valkey)(
+    'puts back a batch that a process took but did not run, retried tasks on the retry list',
+    async () => {
+      const name = prefix();
+      const q = queue(name);
+      const timings = { overhead: 0, tasks: { a: 1, b: 2, c: 3, d: 4 } };
+      await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 1 }, timings);
+      const id = await q.register(info, 30);
+      expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
+      await q.complete(id, ['a', 'b'], ['a'], 1);
+      // The retried task, then the next batch, each in a slot that the process does not run.
+      expect(await q.take(id, fixed(2), 1, 1)).toEqual(['a']);
+      expect(await q.take(id, fixed(2), 1, 0)).toEqual(['c', 'd']);
+      const client = connect(endpoint);
+      try {
+        const left = await client.get(`${name}:estimated`);
+        await q.release(id, 1, 0);
+        await q.release(id, 1, 1);
+        expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
+        expect(await client.lrange(`${name}:retry`, 0, -1)).toEqual(['a']);
+        expect(await client.lrange(`${name}:inflight:${id}`, 0, -1)).toEqual([]);
+        expect(Number(await client.get(`${name}:estimated`))).toBe(Number(left) + 3_000 + 4_000);
+        expect(await client.hgetall(`${name}:started`)).toEqual({});
+        expect(await client.hgetall(`${name}:taken`)).toEqual({});
+        // A slot that holds nothing puts nothing back.
+        await q.release(id, 1, 0);
+        expect(await client.lrange(`${name}:queue`, 0, -1)).toEqual(['c', 'd']);
+      } finally {
+        client.disconnect();
+      }
+    },
+  );
 
-  it('drops a batch that a process took but did not run once the queue stopped', async () => {
+  it.runIf(valkey)('drops a batch that a process took but did not run once the queue stopped', async () => {
     const name = prefix();
     const q = queue(name);
     await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 0, bail: 1 });
@@ -460,7 +473,41 @@ describe('ValkeyQueue', () => {
     expect(await q.drained()).toBe(true);
   });
 
-  it('forgets both slots of every process of a lost worker', async () => {
+  it('takes again what a process put back, retried tasks first, and nothing from a slot that holds nothing', async () => {
+    const q = queue();
+    const timings = { overhead: 0, tasks: { a: 1, b: 2, c: 3, d: 4 } };
+    await q.fill(['a', 'b', 'c', 'd'], { batching: fixed(2), retries: 1 }, timings);
+    const id = await q.register(info, 30);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
+    await q.complete(id, ['a', 'b'], ['a'], 1);
+    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['a']);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['c', 'd']);
+    await q.release(id, 1, 0);
+    await q.release(id, 1, 1);
+    await q.release(id, 1, 0);
+    // A late result for what it put back counts for nothing.
+    await q.complete(id, ['c', 'd'], [], 1);
+    expect((await q.progress()).completed).toBe(1);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a']);
+    // The estimates of the tasks that came back are in the time left, so a time batch takes them one at a time.
+    expect(await q.take(id, { kind: 'time', max: 2 }, 1, 1)).toEqual(['c']);
+    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['d']);
+  });
+
+  it('puts nothing back once the queue stopped', async () => {
+    const q = queue();
+    await q.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 0, bail: 1 });
+    const id = await q.register(info, 30);
+    expect(await q.take(id, fixed(2), 1, 0)).toEqual(['a', 'b']);
+    expect(await q.take(id, fixed(2), 1, 1)).toEqual(['c', 'd']);
+    await q.complete(id, ['a', 'b'], ['a'], 0);
+    await q.release(id, 1, 1);
+    expect(await q.take(id, fixed(2))).toEqual([]);
+    expect(await q.drained()).toBe(true);
+    expect(await q.progress()).toMatchObject({ total: 5, completed: 2, stopped: 1 });
+  });
+
+  it.runIf(valkey)('forgets both slots of every process of a lost worker', async () => {
     const name = prefix();
     const q = queue(name);
     await q.fill(['a', 'b', 'c', 'd', 'e', 'f'], { batching: fixed(1), retries: 0 });
@@ -685,7 +732,7 @@ describe('ValkeyQueue', () => {
     expect(await q.take(next, batching)).toEqual(Array.from({ length: 8 }, (_, index) => `task-${index}`));
   });
 
-  it('returns the same batch when the reply is lost and the client repeats the request', async () => {
+  it.runIf(valkey)('returns the same batch when the reply is lost and the client repeats the request', async () => {
     const proxy = await lossy();
     const q = new ValkeyQueue(connect({ host: '127.0.0.1', port: proxy.port }), prefix());
     try {
@@ -709,7 +756,7 @@ describe('ValkeyQueue', () => {
     }
   });
 
-  it('forgets the batches of a lost worker', async () => {
+  it.runIf(valkey)('forgets the batches of a lost worker', async () => {
     const name = prefix();
     const q = queue(name);
     const client = connect(endpoint);

@@ -49,6 +49,7 @@ The queue:
 
 - Keep queue state changes atomic in Lua scripts in `src/stores/valkey.ts`, and update the key table in [Valkey](docs/stores/valkey.md#keys) when keys change.
 - Add a store as a module in `src/stores` that implements `Queue` from `src/queue.ts`, and register it in `src/stores/index.ts`.
+- Every store passes the same tests in `test/queue.test.ts` and `test/queues.test.ts`. Change `src/stores/memory.ts` together with the Lua scripts, so that the stores keep behaving alike.
 - Test failures fail only worker jobs. The coordinator fails only for coordination problems, such as a timeout or tasks that never ran.
 - An optional worker, such as the local worker, counts toward neither the workers that the coordinator waits for nor `workers`, and never stands by. Keep it out of every count of workers in `progress`, the Lua scripts and the coordinator. Keep its failures reported by the coordinator, since no job reports them.
 
