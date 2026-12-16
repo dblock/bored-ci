@@ -411,6 +411,22 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     expect(server.caughtUp()).toBe(false);
   });
 
+  it('keeps the lease of a worker for longer than it asks for, since its heartbeats take an upload and a poll', async () => {
+    const { id, server, link, store } = transport({ leasePadMs: 2_000 });
+    const coordinator = await store();
+    await coordinator.fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 1);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    // Through a tunnel, its lease of a second would have run out.
+    await sleep(1_500);
+    expect(await coordinator.requeueLost()).toEqual([]);
+    await sleep(2_000);
+    expect(await coordinator.requeueLost()).toEqual([worker]);
+    await server.stop();
+  });
+
   it('is behind while its polls take long, and says so', async () => {
     const memory = new MemoryArtifacts();
     const client = memory.client();

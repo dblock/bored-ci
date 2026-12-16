@@ -65,6 +65,10 @@ const DELETE_RETRY_MS = 2_000;
 // The lease of a worker, in seconds, until the coordinator hears of one, and how long a poll takes before the
 // coordinator says so.
 const DEFAULT_LEASE_SECONDS = 30;
+
+// How much longer the lease of a worker lasts through the run's artifacts than the worker asks for: in runs with 22
+// workers, heartbeats of live workers on slow runners arrived up to 10 seconds after a lease of 30 seconds ran out.
+const LEASE_PAD_MS = 20_000;
 const SLOW_POLL_MS = 5_000;
 
 // The share of its artifacts that a worker uploads before it warns that it runs out.
@@ -236,6 +240,8 @@ export interface ServerOptions {
   // shortest lease of the workers says, and how long a poll may take before the coordinator says that it did.
   caughtUpMs?: number;
   slowPollMs?: number;
+  // How much longer the lease of a worker lasts than the worker asks for.
+  leasePadMs?: number;
   warn: (line: string) => void;
   log?: (line: string) => void;
 }
@@ -464,8 +470,11 @@ export class ArtifactServer {
     // A worker that stands by renews its mark after three round trips and a poll, which take far longer here than
     // through a tunnel, and longer as replies grow apart, so the mark lasts for that too, as long as the wait between
     // replies could double.
+    // A heartbeat takes an upload and a poll to arrive here, where one through a tunnel takes a moment, and a slow
+    // runner sends it late besides, so the lease lasts for that too.
     if ((method === 'register' || method === 'heartbeat') && typeof given[1] === 'number') {
       this.lease = Math.min(this.lease ?? Infinity, given[1]);
+      given[1] += Math.ceil((this.options.leasePadMs ?? LEASE_PAD_MS) / 1000);
     }
     if (method === 'standby' && typeof given[1] === 'number') {
       const roundTripMs = 2 * (this.interval() ?? 0) + ROUND_TRIP_MS;
