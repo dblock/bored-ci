@@ -460,6 +460,35 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     await server.stop();
   });
 
+  it('downloads the first heartbeat of a worker, and runs those that follow by their names', async () => {
+    const memory = new MemoryArtifacts();
+    const client = memory.client();
+    // The heartbeats that the coordinator downloads.
+    const downloaded: string[] = [];
+    const counted = Object.create(client) as typeof client;
+    counted.downloadArtifact = async (artifactId, ...rest) => {
+      const { artifacts } = await client.listArtifacts();
+      const name = artifacts.find((artifact) => artifact.id === artifactId)?.name ?? '';
+      if (name.includes('-calls-1-h-')) downloaded.push(name);
+      return client.downloadArtifact(artifactId, ...rest);
+    };
+    const { id, server, store } = transport({ artifacts: counted, leasePadMs: 0 });
+    const coordinator = await store();
+    await coordinator.fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(new ArtifactLink({ id, artifacts: client, pollMs: 10, gatherMs: 5, beats: true }), id);
+    const worker = await q.register(info, 1);
+    for (let beat = 0; beat < 5; beat += 1) {
+      await q.heartbeat(worker, 1);
+      await sleep(400);
+    }
+    // The lease of a second ran out but for the heartbeats, which each renewed it.
+    expect(await coordinator.requeueLost()).toEqual([]);
+    expect(memory.uploaded.filter((name) => name.includes('-calls-1-h-'))).toHaveLength(5);
+    expect(downloaded).toHaveLength(1);
+    await server.stop();
+  });
+
   it('sends heartbeats with the other calls to a coordinator that does not say it runs them apart', async () => {
     const { id, artifacts, server, link, store } = transport({ leasePadMs: 0 });
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
