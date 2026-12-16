@@ -3,6 +3,7 @@
 ## 0.8.1 (Next)
 
 - [#169](https://github.com/dblock/bored-ci/pull/169): With `tunnel: artifacts`, the coordinator warns when the run has half of the 1,000 artifacts that GitHub lists for a run, and fails with the reason when it has them all, instead of taking its workers for lost - [@dblock](https://github.com/dblock).
+- [#170](https://github.com/dblock/bored-ci/pull/170): With `tunnel: artifacts`, the coordinator deletes the calls of workers once it ran them, so a run with many workers stays within the 1,000 artifacts that GitHub lists - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.8.0 (2026/12/15)

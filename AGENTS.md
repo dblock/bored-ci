@@ -65,7 +65,7 @@ The artifacts transport:
 
 - No two jobs ever upload an artifact under one name, since GitHub does not stop them. Each worker uploads its calls under names of its own, and only the coordinator uploads replies.
 - Workers may call the methods of `WorkerQueue` and `WorkerRegistry` in `src/queue.ts` and no others. Put a method there only when a worker needs it.
-- Keep every job within the 500 artifacts that it may upload, and fail with the reason when the run has the 1,000 that GitHub lists, as [Artifacts](docs/tunnels/artifacts.md#limitations) describes.
+- Keep every job within the 500 artifacts that it may upload, delete the calls that ran so that the run stays within the 1,000 that GitHub lists, and fail with the reason when it has them, as [Artifacts](docs/tunnels/artifacts.md#limitations) describes.
 
 The local worker, `bored-ci work`, runs the code of a commit on a person's machine:
 

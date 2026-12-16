@@ -7,14 +7,37 @@ export class MemoryArtifacts {
   readonly artifacts = new Map<string, { id: number; files: Map<string, string> }>();
   readonly retention: (number | undefined)[] = [];
   failures = 0;
+  // In an object, so that a client made from this one with Object.create counts with it.
+  private readonly ids = { last: 0 };
 
   async uploadArtifact(name: string, files: string[], _root: string, options?: { retentionDays?: number }) {
     const contents = new Map<string, string>();
     for (const file of files) contents.set(basename(file), await readFile(file, 'utf8'));
-    const id = this.artifacts.size + 1;
+    // Ids are never used again, as GitHub's are not, even once an artifact is deleted.
+    const id = (this.ids.last += 1);
     this.artifacts.set(name, { id, files: contents });
     this.retention.push(options?.retentionDays);
     return { id, size: 0 };
+  }
+
+  // The names of the artifacts that were deleted, and whether deleting fails.
+  readonly deleted: string[] = [];
+  undeletable = false;
+
+  // How many deletions find nothing first, as GitHub does a moment after an upload.
+  notFound = 0;
+
+  async deleteArtifact(name: string) {
+    if (this.undeletable) throw new Error('Resource not accessible by integration');
+    if (this.notFound > 0) {
+      this.notFound -= 1;
+      throw new ArtifactNotFoundError(`Artifact not found for name: ${name}`);
+    }
+    const found = this.artifacts.get(name);
+    if (!found) throw new ArtifactNotFoundError(`Artifact not found for name: ${name}`);
+    this.artifacts.delete(name);
+    this.deleted.push(name);
+    return { id: found.id };
   }
 
   // The options of each lookup, such as the run to find an artifact in.

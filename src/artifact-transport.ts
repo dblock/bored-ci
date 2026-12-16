@@ -206,8 +206,13 @@ export interface ServerOptions {
   pollMs?: number;
   // How many artifacts of the run the list holds at most, unless a test gives another.
   runArtifacts?: number;
+  // How long the coordinator waits before it tries again to delete calls that GitHub did not find yet.
+  discardMs?: number;
   warn: (line: string) => void;
 }
+
+// How many times the coordinator tries to delete an artifact that GitHub does not find.
+const DISCARD_ATTEMPTS = 5;
 
 // What a run that nears the artifacts that GitHub lists for it can change.
 const FEWER_ARTIFACTS =
@@ -232,6 +237,9 @@ export class ArtifactServer {
   private readonly began = Date.now();
   // Whether it warned that the run has half of the artifacts that GitHub lists for it.
   private crowded = false;
+  // Whether it could not delete the calls that ran, after which it deletes no more, and the deletions under way.
+  private keeping = false;
+  private readonly discarding = new Set<Promise<unknown>>();
   // Fails once the coordinator has no replies left, or once the run has as many artifacts as GitHub lists, so that it
   // fails at once instead of waiting for its timeout.
   private exhaust!: (error: Error) => void;
@@ -267,6 +275,7 @@ export class ArtifactServer {
     } catch (error) {
       this.options.warn(`Could not answer the last calls of workers: ${message(error)}`);
     }
+    await Promise.all(this.discarding);
     for (const queue of this.queues.values()) (await queue.catch(() => undefined))?.close();
     (await this.registry?.catch(() => undefined))?.close();
   }
@@ -306,11 +315,12 @@ export class ArtifactServer {
         `The run has ${artifacts.length} of the ${runArtifacts} artifacts that GitHub lists for a run, after about ${minutes} minute(s). Once it has them all, the coordinator sees no more calls of workers and fails. ${FEWER_ARTIFACTS}`,
       );
     }
-    const byClient = new Map<string, { seq: number; id: number }[]>();
+    const byClient = new Map<string, { seq: number; id: number; name: string }[]>();
     for (const artifact of artifacts) {
       const call = this.names.parseCall(artifact.name);
       if (!call || call.seq < (this.next.get(call.client) ?? 1)) continue;
-      byClient.set(call.client, [...(byClient.get(call.client) ?? []), { seq: call.seq, id: artifact.id }]);
+      const found = { seq: call.seq, id: artifact.id, name: artifact.name };
+      byClient.set(call.client, [...(byClient.get(call.client) ?? []), found]);
     }
     // Every worker's calls are run before the next poll, even when another's fail, so that none runs twice.
     const runs = await Promise.allSettled(
@@ -324,13 +334,44 @@ export class ArtifactServer {
         const bodies = await Promise.all(
           ordered.map((call) => download<{ calls: Call[] }>(this.options.artifacts, call.id)),
         );
-        for (const body of bodies) {
+        for (const [index, body] of bodies.entries()) {
           for (const call of body.calls) await this.run1(client, call);
           this.next.set(client, (this.next.get(client) ?? 1) + 1);
+          this.discard(ordered[index]!.name);
         }
       }),
     );
     for (const run of runs) if (run.status === 'rejected') throw run.reason;
+  }
+
+  // Deletes the artifact of calls that ran, which nothing reads again, so that the run's artifacts stay within those
+  // that GitHub lists. Nothing waits for it. GitHub may not find an artifact by its name for a moment after its upload,
+  // so that is tried again. When it fails otherwise, the coordinator says so once and keeps the rest.
+  private discard(name: string): void {
+    if (this.keeping) return;
+    const deleting = (async () => {
+      for (let attempt = 1; !this.keeping; attempt += 1) {
+        try {
+          await this.options.artifacts.deleteArtifact(name);
+          return;
+        } catch (error) {
+          const retry = error instanceof ArtifactNotFoundError && attempt < DISCARD_ATTEMPTS && !this.stopping;
+          if (retry) {
+            await sleep(this.options.discardMs ?? 2_000);
+            continue;
+          }
+          // One that is still not found is left, and the next is tried.
+          if (error instanceof ArtifactNotFoundError) return;
+          if (!this.keeping) {
+            this.options.warn(
+              `Could not delete the calls of workers that ran, so the run's artifacts add up: ${message(error)}`,
+            );
+          }
+          this.keeping = true;
+        }
+      }
+    })().finally(() => this.discarding.delete(deleting));
+    this.discarding.add(deleting);
   }
 
   private async run1(client: string, call: Call): Promise<void> {

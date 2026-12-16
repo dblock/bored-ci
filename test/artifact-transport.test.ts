@@ -52,9 +52,10 @@ function transport(overrides: Partial<ServerOptions> = {}) {
   return { id, artifacts, server, link, store, warnings };
 }
 
-// The names of the artifacts of the transport: the calls, then the replies.
+// The names of the artifacts of the transport: the calls, with those that the coordinator deleted once it ran them,
+// then the replies.
 function uploads(artifacts: MemoryArtifacts, id: string) {
-  const names = [...artifacts.artifacts.keys()];
+  const names = [...artifacts.artifacts.keys(), ...artifacts.deleted];
   return {
     calls: names.filter((name) => name.startsWith(`${id}-calls-1-c-`)),
     replies: names.filter((name) => name.startsWith(`${id}-calls-1-r-`)),
@@ -288,6 +289,58 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     expect(warnings).toEqual([]);
   });
 
+  it('deletes the calls that it ran, so that the run keeps few artifacts', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    expect((await q.progress()).total).toBe(2);
+    await server.stop();
+    // Every call ran and is gone, and the replies stay for the workers to read.
+    const left = [...artifacts.artifacts.keys()];
+    expect(left.filter((name) => name.includes('-c-'))).toEqual([]);
+    expect(left.filter((name) => name.includes('-r-')).length).toBeGreaterThan(0);
+    expect(artifacts.deleted).toHaveLength(uploads(artifacts, id).calls.length);
+    expect(warnings).toEqual([]);
+  });
+
+  it('tries again to delete a call that GitHub does not find yet, and leaves one that it never finds', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport({ discardMs: 5 });
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    // The first call is found at the third try, and the second never.
+    artifacts.notFound = 2;
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    expect((await q.progress()).total).toBe(1);
+    await vi.waitFor(() => expect(artifacts.deleted).toHaveLength(1), { timeout: 10_000, interval: 5 });
+    artifacts.notFound = 5;
+    expect((await q.progress()).total).toBe(1);
+    await vi.waitFor(() => expect(artifacts.notFound).toBe(0), { timeout: 10_000, interval: 5 });
+    // It still deletes the calls that follow.
+    expect((await q.progress()).total).toBe(1);
+    await vi.waitFor(() => expect(artifacts.deleted).toHaveLength(2), { timeout: 10_000, interval: 5 });
+    await server.stop();
+    expect(warnings).toEqual([]);
+  });
+
+  it('keeps the calls that it cannot delete, and says so once', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    artifacts.undeletable = true;
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    expect((await q.progress()).total).toBe(1);
+    await server.stop();
+    expect(artifacts.deleted).toEqual([]);
+    expect(warnings).toEqual([
+      "Could not delete the calls of workers that ran, so the run's artifacts add up: Resource not accessible by integration",
+    ]);
+  });
+
   it('warns when the run has half of the artifacts that GitHub lists, and fails when it has them all', async () => {
     const { id, artifacts, server, link, store, warnings } = transport({ runArtifacts: 6 });
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
@@ -297,7 +350,7 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     await writeFile(join(dir, 'other.txt'), 'other');
     for (const name of ['one', 'two']) await artifacts.uploadArtifact(name, [join(dir, 'other.txt')], dir);
     server.start();
-    // The call and its reply make four.
+    // Its reply makes three, since the call is deleted once it ran.
     expect((await q.progress()).total).toBe(1);
     await vi.waitFor(() => expect(warnings).toHaveLength(1), { timeout: 10_000, interval: 5 });
     const fewer =
@@ -306,7 +359,7 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
       /^The run has [3-5] of the 6 artifacts that GitHub lists for a run, after about 1 minute\(s\)\. Once it has them all, the coordinator sees no more calls of workers and fails\. /,
     );
     expect(warnings[0]!.endsWith(fewer)).toBe(true);
-    for (const name of ['three', 'four']) await artifacts.uploadArtifact(name, [join(dir, 'other.txt')], dir);
+    for (const name of ['three', 'four', 'five']) await artifacts.uploadArtifact(name, [join(dir, 'other.txt')], dir);
     await expect(server.exhausted).rejects.toThrow(
       `The run has 6 artifacts, as many as GitHub lists for a run, so the coordinator can no longer see the calls of workers. ${fewer}`,
     );
