@@ -10,6 +10,7 @@
 - [#177](https://github.com/dblock/bored-ci/pull/177): Added `store: memory`, which keeps the queue in the coordinator's process, so that the coordinator needs no container, and `bored-ci run --store memory` no Docker - [@dblock](https://github.com/dblock).
 - [#178](https://github.com/dblock/bored-ci/pull/178): `store: memory` works through a tunnel and with `bored-ci work`: the coordinator serves the queue of its process to workers, who can call only what a worker needs - [@dblock](https://github.com/dblock).
 - [#179](https://github.com/dblock/bored-ci/pull/179): With `tunnel: artifacts`, the lease of a worker lasts 20 seconds longer, since live workers on slow runners were taken for lost - [@dblock](https://github.com/dblock).
+- [#180](https://github.com/dblock/bored-ci/pull/180): With `tunnel: artifacts`, workers upload heartbeats apart from their other calls, since an upload that hung for minutes got live workers taken for lost - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.8.0 (2026/12/15)

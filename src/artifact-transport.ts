@@ -99,10 +99,17 @@ function names(id: string, attempt: string) {
   const base = `${id}-calls-${attempt}-`;
   const calls = `${base}c-`;
   const replies = `${base}r-`;
+  const beats = `${base}h-`;
   return {
     calls,
     replies,
     call: (client: string, seq: number) => `${calls}${client}-${seq}`,
+    // A heartbeat of a worker, which it uploads apart from its other calls.
+    beat: (client: string, seq: number) => `${beats}${client}-${seq}`,
+    parseBeat: (name: string): { client: string } | undefined => {
+      const match = /^([0-9a-f]+)-(\d+)$/.exec(name.slice(beats.length));
+      return name.startsWith(beats) && match ? { client: match[1]! } : undefined;
+    },
     reply: (n: number, clients: string[] | typeof LAST) => {
       const named = `${replies}${n}-${clients === LAST ? LAST : clients.join('_')}`;
       return named.length <= NAME_LIMIT ? named : `${replies}${n}-${EVERY}`;
@@ -280,6 +287,9 @@ export class ArtifactServer {
   // which it each warns about once.
   private undeleted = false;
   private crowded = false;
+  // The heartbeats that the coordinator ran, by the names of their artifacts, which it may list again before they are
+  // deleted.
+  private readonly beaten = new Set<string>();
   // When the last poll that ran every call it listed began, and the shortest lease that a worker asked for, in
   // seconds, from which the coordinator knows whether it is caught up.
   private listedAt = 0;
@@ -355,7 +365,7 @@ export class ArtifactServer {
     if (artifacts.length >= Math.floor(listed * LISTED_WARNING) && !this.crowded) {
       this.crowded = true;
       const replies = artifacts.filter((artifact) => this.names.parseReply(artifact.name)).length;
-      const calls = artifacts.filter((artifact) => this.names.parseCall(artifact.name)).length;
+      const calls = artifacts.filter(({ name }) => this.names.parseCall(name) ?? this.names.parseBeat(name)).length;
       this.options.warn(
         `The run has ${artifacts.length} artifacts, and GitHub lists only ${listed}, so the coordinator may not see the calls of workers that come after them. ${replies} are the coordinator's replies, ${calls} are calls of workers that it has yet to run and delete, one for each heartbeat and batch, and ${artifacts.length - replies - calls} come from the run's other jobs. Have those jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.`,
       );
@@ -370,6 +380,19 @@ export class ArtifactServer {
       );
       return;
     }
+    // Heartbeats come apart from the other calls of a worker, in no order, so that a call that is late holds none back.
+    const beats = artifacts.flatMap((artifact) => {
+      const beat = this.names.parseBeat(artifact.name);
+      return beat && !this.beaten.has(artifact.name) ? [{ ...beat, id: artifact.id, name: artifact.name }] : [];
+    });
+    await Promise.all(
+      beats.map(async ({ client, id, name }) => {
+        const { calls } = await download<{ calls: Call[] }>(this.options.artifacts, id);
+        this.beaten.add(name);
+        for (const call of calls) if (call.method === 'heartbeat') await this.run1(client, call);
+        this.delete(name);
+      }),
+    );
     const byClient = new Map<string, { seq: number; id: number; name: string }[]>();
     for (const artifact of artifacts) {
       const call = this.names.parseCall(artifact.name);
@@ -574,6 +597,8 @@ export interface LinkOptions {
   // How many artifacts the worker may upload, and where it warns that it runs out of them.
   uploads?: number;
   warn?: (line: string) => void;
+  // Whether the coordinator runs heartbeats that come apart from the other calls, as its endpoint says.
+  beats?: boolean;
 }
 
 // A worker's end of the transport, which its queue and registry share: it sends calls in order, and waits for the
@@ -584,6 +609,10 @@ export class ArtifactLink {
   private readonly names: ReturnType<typeof names>;
   private n = 0;
   private seq = 0;
+  // How many artifacts the worker uploaded, how many of them heartbeats, and whether one of those failed.
+  private uploaded = 0;
+  private beats = 0;
+  private unbeaten = false;
   private pending: Call[] = [];
   private readonly waiting = new Map<
     number,
@@ -610,6 +639,10 @@ export class ArtifactLink {
   call(target: Target, method: string, args: unknown[], reply: boolean): Promise<unknown> {
     if (this.failure) return Promise.reject(this.failure);
     const n = ++this.n;
+    if (method === 'heartbeat' && this.options.beats) {
+      this.beat({ n, target, method, args, reply: false });
+      return Promise.resolve(undefined);
+    }
     if (method === 'heartbeat') {
       const same = JSON.stringify(target);
       this.pending = this.pending.filter((call) => call.method !== 'heartbeat' || JSON.stringify(call.target) !== same);
@@ -642,6 +675,40 @@ export class ArtifactLink {
     this.pending = [];
   }
 
+  // Counts an artifact that the worker is about to upload, and fails the worker when a job may upload no more.
+  private spend(): boolean {
+    this.uploaded += 1;
+    const { uploads = ARTIFACTS_PER_JOB, warn } = this.options;
+    if (this.uploaded > uploads) {
+      this.fail(
+        new Error(
+          `This worker uploaded all ${uploads} artifacts that a job may upload, so it cannot reach the coordinator any more. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease, or a tunnel, such as tunnel: pinggy, for runs this long.`,
+        ),
+      );
+      return false;
+    }
+    if (this.uploaded === Math.floor(uploads * UPLOADS_WARNING)) {
+      warn?.(
+        `This worker uploaded ${this.uploaded} of the ${uploads} artifacts that a job may upload, so it fails if it runs much longer. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease for longer runs.`,
+      );
+    }
+    return true;
+  }
+
+  // Uploads a heartbeat in an artifact of its own, without waiting for it or for the calls before it: an upload that
+  // hangs, as uploads to GitHub sometimes do for minutes, then holds back no heartbeat, and the worker is not taken for
+  // lost. One that fails is said once, and the next heartbeat follows it.
+  private beat(call: Call): void {
+    if (this.failure || !this.spend()) return;
+    this.beats += 1;
+    upload(this.options.artifacts, this.names.beat(this.client, this.beats), { calls: [call] }).catch(
+      (error: unknown) => {
+        if (!this.unbeaten) this.options.warn?.(`Could not send a heartbeat to the coordinator: ${message(error)}`);
+        this.unbeaten = true;
+      },
+    );
+  }
+
   private send(): void {
     if (this.sending || this.failure) return;
     this.sending = true;
@@ -652,20 +719,7 @@ export class ArtifactLink {
           const calls = this.pending;
           this.pending = [];
           this.seq += 1;
-          const { uploads = ARTIFACTS_PER_JOB, warn } = this.options;
-          if (this.seq > uploads) {
-            this.fail(
-              new Error(
-                `This worker uploaded all ${uploads} artifacts that a job may upload, so it cannot reach the coordinator any more. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease, or a tunnel, such as tunnel: pinggy, for runs this long.`,
-              ),
-            );
-            break;
-          }
-          if (this.seq === Math.floor(uploads * UPLOADS_WARNING)) {
-            warn?.(
-              `This worker uploaded ${this.seq} of the ${uploads} artifacts that a job may upload, so it fails if it runs much longer. Each batch of each process and each heartbeat costs one, so use larger batches, fewer processes or a longer heartbeat and lease for longer runs.`,
-            );
-          }
+          if (!this.spend()) break;
           if (!this.caughtUp) await this.catchUp();
           await upload(this.options.artifacts, this.names.call(this.client, this.seq), { calls });
         }

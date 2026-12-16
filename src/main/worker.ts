@@ -169,7 +169,13 @@ async function runQueue(job: Job): Promise<void> {
       core.info(`Reaching the coordinator's ${store.name} store through the run's artifacts.`);
       // While it waits for an answer, the worker checks whether the coordinator finished without it, which fails with
       // the reason when the coordinator finished without this worker's queue.
-      link = new ArtifactLink({ id, artifacts: new artifact.DefaultArtifactClient(), gone: done, warn: core.warning });
+      link = new ArtifactLink({
+        id,
+        artifacts: new artifact.DefaultArtifactClient(),
+        gone: done,
+        warn: core.warning,
+        ...(endpoint.beats && { beats: true }),
+      });
       if (group !== undefined) await join(new ArtifactRegistry(link), group, settings);
       queue = new ArtifactQueue(link, queueKey(id, group, '/'));
     } else {

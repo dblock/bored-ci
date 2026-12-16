@@ -69,6 +69,7 @@ The artifacts transport:
 - No two jobs ever upload an artifact under one name, since GitHub does not stop them. Each worker uploads its calls under names of its own, and only the coordinator uploads replies.
 - Workers may call the methods of `WorkerQueue` and `WorkerRegistry` in `src/queue.ts` and no others. Put a method there only when a worker needs it.
 - Keep every job within the 500 artifacts that it may upload, as [Artifacts](docs/tunnels/artifacts.md#limitations) describes.
+- A worker uploads each heartbeat in an artifact of its own, without waiting for it or for its other calls, so that an upload that hangs holds no heartbeat back. Keep heartbeats out of the ordered calls, and never let one fail the worker.
 - The coordinator takes no worker for lost while it is behind on the calls of workers, since a heartbeat that it has yet to run is no missing heartbeat. Keep `caughtUp` between `requeueLost` and the transport.
 - Keep the run within the 1,000 artifacts that GitHub lists: the coordinator deletes each call once it has run it, and fails with the reason when the run has them all.
 

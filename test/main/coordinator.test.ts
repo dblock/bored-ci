@@ -181,7 +181,11 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(working.lines).toContain("Reaching the coordinator's memory store through the run's artifacts.");
     expect(working.failures).toEqual(['1 task(s) failed: fail-e.']);
     expect((await ran()).sort()).toEqual(tasks);
-    expect(published('bored-ci-endpoint-1')).toMatchObject({ store: 'memory', transport: 'artifacts' });
+    expect(published('bored-ci-endpoint-1')).toMatchObject({
+      store: 'memory',
+      transport: 'artifacts',
+      heartbeats: 'apart',
+    });
     expect(published('bored-ci-results-1')).toMatchObject({ results: { a: 'passed', 'fail-e': 'failed' } });
   });
 

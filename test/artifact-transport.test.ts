@@ -427,6 +427,85 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     await server.stop();
   });
 
+  it('runs the heartbeats that a worker uploads apart, while an upload of its other calls hangs', async () => {
+    const memory = new MemoryArtifacts();
+    const client = memory.client();
+    // The uploads of the other calls hang once told to, as uploads to GitHub sometimes do for minutes.
+    let hanging = false;
+    const hung = Object.create(client) as typeof client;
+    hung.uploadArtifact = (name, ...rest) =>
+      hanging && name.includes('-calls-1-c-') ? new Promise(() => {}) : client.uploadArtifact(name, ...rest);
+    const { id, server, store } = transport({ artifacts: client, leasePadMs: 0 });
+    const coordinator = await store();
+    await coordinator.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(new ArtifactLink({ id, artifacts: hung, pollMs: 10, gatherMs: 5, beats: true }), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 2);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    hanging = true;
+    void q.complete(worker, ['a'], [], 0);
+    for (let beat = 0; beat < 6; beat += 1) {
+      await q.heartbeat(worker, 2);
+      await sleep(500);
+    }
+    // Its lease of 2 seconds ran out long ago, but for the heartbeats, which did not wait for the call that hangs.
+    expect(await coordinator.requeueLost()).toEqual([]);
+    expect((await coordinator.progress()).completed).toBe(0);
+    const names = memory.uploaded.filter((name) => name.includes('-calls-1-h-'));
+    expect(names).toHaveLength(6);
+    // The coordinator deleted each heartbeat once it ran it.
+    await vi.waitFor(() => expect([...memory.artifacts.keys()].filter((name) => names.includes(name))).toEqual([]));
+    await server.stop();
+  });
+
+  it('sends heartbeats with the other calls to a coordinator that does not say it runs them apart', async () => {
+    const { id, artifacts, server, link, store } = transport({ leasePadMs: 0 });
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
+    await q.heartbeat(worker, 30);
+    expect((await q.progress()).registered).toBe(1);
+    expect(artifacts.uploaded.filter((name) => name.includes('-calls-1-h-'))).toEqual([]);
+    await server.stop();
+  });
+
+  it('says once that a heartbeat could not be sent, and sends the next', async () => {
+    const memory = new MemoryArtifacts();
+    const client = memory.client();
+    let failing = true;
+    const flaky = Object.create(client) as typeof client;
+    flaky.uploadArtifact = (name, ...rest) =>
+      failing && name.includes('-calls-1-h-')
+        ? Promise.reject(new Error('The artifact service is unavailable.'))
+        : client.uploadArtifact(name, ...rest);
+    const { id, server, store } = transport({ artifacts: client, leasePadMs: 0 });
+    const coordinator = await store();
+    await coordinator.fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const warnings: string[] = [];
+    const link = new ArtifactLink({
+      id,
+      artifacts: flaky,
+      pollMs: 10,
+      gatherMs: 5,
+      beats: true,
+      warn: (line) => void warnings.push(line),
+    });
+    const q = new ArtifactQueue(link, id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 1);
+    await q.heartbeat(worker, 1);
+    await q.heartbeat(worker, 1);
+    await sleep(1_200);
+    failing = false;
+    await q.heartbeat(worker, 30);
+    // The other calls still work, and the heartbeat that arrived renewed the lease that had run out.
+    await vi.waitFor(async () => expect(await coordinator.requeueLost()).toEqual([]), { timeout: 5_000 });
+    expect((await q.progress()).registered).toBe(1);
+    expect(warnings).toEqual(['Could not send a heartbeat to the coordinator: The artifact service is unavailable.']);
+    await server.stop();
+  });
+
   it('is behind while its polls take long, and says so', async () => {
     const memory = new MemoryArtifacts();
     const client = memory.client();
