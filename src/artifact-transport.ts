@@ -159,8 +159,8 @@ interface Answer {
 }
 
 // The methods that workers may call: those of WorkerQueue and WorkerRegistry, each of which must be named here to
-// compile. The coordinator calls the others itself.
-const QUEUE_CALLS: Record<Exclude<keyof WorkerQueue, 'close'>, true> = {
+// compile. The coordinator calls the others itself. Starting is a call of this transport alone, which no store has.
+const QUEUE_CALLS: Record<Exclude<keyof WorkerQueue, 'close' | 'start'>, true> = {
   options: true,
   register: true,
   heartbeat: true,
@@ -179,6 +179,26 @@ const REGISTRY_CALLS: Record<Exclude<keyof WorkerRegistry, 'close'>, true> = {
   isReady: true,
 };
 export const QUEUE_METHODS: ReadonlySet<string> = new Set(Object.keys(QUEUE_CALLS));
+
+// What a worker does when it starts, in one call, since each call that waits for an answer takes seconds here: it
+// reads the options of the queue, registers, and takes the first batch of each of its processes.
+const START = 'start';
+
+interface Started {
+  options: QueueOptions;
+  id: string;
+  batches: string[][];
+}
+
+async function start(queue: WorkerQueue, info: WorkerInfo, heartbeatSeconds: number): Promise<Started> {
+  const options = await queue.options();
+  const id = await queue.register(info, heartbeatSeconds);
+  const batches: string[][] = [];
+  for (let process = 1; process <= (info.processes ?? 1); process += 1) {
+    batches.push(await queue.take(id, options.batching, process, 0));
+  }
+  return { options, id, batches };
+}
 export const REGISTRY_METHODS: ReadonlySet<string> = new Set(Object.keys(REGISTRY_CALLS));
 
 async function upload(artifacts: ArtifactClient, name: string, content: unknown): Promise<void> {
@@ -495,7 +515,7 @@ export class ArtifactServer {
     // replies could double.
     // A heartbeat takes an upload and a poll to arrive here, where one through a tunnel takes a moment, and a slow
     // runner sends it late besides, so the lease lasts for that too.
-    if ((method === 'register' || method === 'heartbeat') && typeof given[1] === 'number') {
+    if ((method === 'register' || method === 'heartbeat' || method === START) && typeof given[1] === 'number') {
       this.lease = Math.min(this.lease ?? Infinity, given[1]);
       given[1] += Math.ceil((this.options.leasePadMs ?? LEASE_PAD_MS) / 1000);
     }
@@ -512,10 +532,13 @@ export class ArtifactServer {
       if (target.queue !== id && !target.queue.startsWith(`${id}/`)) {
         throw new Error(`The coordinator ${id} holds no queue ${target.queue}.`);
       }
-      if (!QUEUE_METHODS.has(method)) throw new Error(`Workers cannot call ${method} on a queue.`);
+      if (method !== START && !QUEUE_METHODS.has(method)) {
+        throw new Error(`Workers cannot call ${method} on a queue.`);
+      }
       let queue = this.queues.get(target.queue);
       if (!queue) this.queues.set(target.queue, (queue = this.options.queue(target.queue)));
       object = await queue;
+      if (method === START) return start(await queue, given[0] as WorkerInfo, given[1] as number);
     }
     const fn = (object as Record<string, (...values: unknown[]) => Promise<unknown>>)[method]!;
     return fn.apply(object, given);
@@ -832,6 +855,8 @@ interface Running {
 export class ArtifactQueue implements WorkerQueue {
   private readonly running = new Map<number, Running>();
   private readonly early = new Map<number, Promise<{ slot: number; tasks: string[] }>>();
+  // Whether the queue was drained, as the coordinator said with each batch that came back empty.
+  private readonly emptied: boolean[] = [];
 
   constructor(
     private readonly link: ArtifactLink,
@@ -858,6 +883,33 @@ export class ArtifactQueue implements WorkerQueue {
     return this.ask('register', [info, heartbeatSeconds]);
   }
 
+  // Reads the options, registers and takes the first batch of each process in one call, which saves the worker two
+  // round trips before its first test. A coordinator from before that call refuses it, and the worker then asks for
+  // each as it did.
+  async start(info: WorkerInfo, heartbeatSeconds: number): Promise<{ options: QueueOptions; id: string }> {
+    let started: Started;
+    try {
+      started = await this.ask<Started>(START, [info, heartbeatSeconds]);
+    } catch (error) {
+      if (!message(error).includes(`Workers cannot call ${START}`)) throw error;
+      const options = await this.options();
+      return { options, id: await this.register(info, heartbeatSeconds) };
+    }
+    started.batches.forEach((tasks, index) => this.early.set(index + 1, Promise.resolve({ slot: 0, tasks })));
+    return { options: started.options, id: started.id };
+  }
+
+  // Takes a batch, and asks in the same call whether the queue is drained, which the worker asks next when the batch
+  // is empty.
+  private async taking(id: string, batching: Batching, process: number, slot: number): Promise<string[]> {
+    const [tasks, drained] = await Promise.all([
+      this.ask<string[]>('take', [id, batching, process, slot]),
+      this.ask<boolean>('drained', []),
+    ]);
+    if (tasks.length === 0) this.emptied.push(drained);
+    return tasks;
+  }
+
   heartbeat(id: string, heartbeatSeconds: number): Promise<void> {
     return this.tell('heartbeat', [id, heartbeatSeconds]);
   }
@@ -867,7 +919,7 @@ export class ArtifactQueue implements WorkerQueue {
     this.early.delete(process);
     const { slot, tasks } = (await early) ?? {
       slot: 0,
-      tasks: await this.ask<string[]>('take', [id, batching, process, 0]),
+      tasks: await this.taking(id, batching, process, 0),
     };
     if (tasks.length === 0) return tasks;
     // The queue stopped after the batch was taken early, so it does not run.
@@ -880,7 +932,7 @@ export class ArtifactQueue implements WorkerQueue {
     // busy while another has nothing to do.
     if (tasks.length > 1) {
       const other = 1 - slot;
-      const next = this.ask<string[]>('take', [id, batching, process, other]).then((taken) => ({
+      const next = this.taking(id, batching, process, other).then((taken) => ({
         slot: other,
         tasks: taken,
       }));
@@ -920,8 +972,10 @@ export class ArtifactQueue implements WorkerQueue {
     return this.ask('progress', []);
   }
 
+  // What the coordinator said with a batch that came back empty, or else what it says now.
   drained(): Promise<boolean> {
-    return this.ask('drained', []);
+    const known = this.emptied.shift();
+    return known === undefined ? this.ask('drained', []) : Promise.resolve(known);
   }
 
   standby(id: string, seconds: number): Promise<boolean> {

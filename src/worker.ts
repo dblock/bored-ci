@@ -28,8 +28,10 @@ export interface WorkResult {
 // with several processes takes a batch for each, and is done when none of them has more to run.
 export async function work(queue: WorkerQueue, options: WorkOptions): Promise<WorkResult> {
   const { info, run, heartbeatSeconds, heartbeatIntervalMs, pollMs, stop, log } = options;
-  const { batching, retries } = await queue.options();
-  const id = await queue.register(info, heartbeatSeconds);
+  // In one call where the queue has one, since each call takes seconds through the run's artifacts.
+  const started = await queue.start?.(info, heartbeatSeconds);
+  const { batching, retries } = started?.options ?? (await queue.options());
+  const id = started?.id ?? (await queue.register(info, heartbeatSeconds));
   log(`Registered as worker ${id}.`);
   const heartbeat = setInterval(() => {
     queue
