@@ -1,14 +1,15 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { queueKey, type Queue, type QueueSettings } from '../src/queue.js';
+import { queueKey, type Queue, type QueueSettings, type Registry } from '../src/queue.js';
 import { coordinateQueues, type Opened } from '../src/queues.js';
 import { queueOptions } from '../src/settings.js';
+import { MemoryRegistry } from '../src/stores/memory.js';
 import { connect, connectValkeyRegistry, ValkeyRegistry } from '../src/stores/valkey.js';
 import { work } from '../src/worker.js';
 import { endpoint, fixed, prefix, queue } from './valkey.js';
 
 const registries: ValkeyRegistry[] = [];
 
-function registry(id: string): ValkeyRegistry {
+function valkeyRegistry(id: string): ValkeyRegistry {
   const created = new ValkeyRegistry(connect(endpoint), id);
   registries.push(created);
   return created;
@@ -24,7 +25,15 @@ describe('queueKey', () => {
   });
 });
 
-describe('ValkeyRegistry', () => {
+// Every store runs the same tests, except those of Valkey's keys and connection.
+const REGISTRIES: [string, (id: string) => Registry][] = [
+  ['ValkeyRegistry', valkeyRegistry],
+  ['MemoryRegistry', () => new MemoryRegistry()],
+];
+
+describe.each(REGISTRIES)('%s', (kind, registry) => {
+  const valkey = kind === 'ValkeyRegistry';
+
   it('lets queues join until the coordinator has as many as it expects', async () => {
     const r = registry(prefix());
     await r.limit(2);
@@ -36,7 +45,7 @@ describe('ValkeyRegistry', () => {
     expect(await r.joined()).toEqual(['linux', 'windows']);
   });
 
-  it('keeps its keys apart from those of a queue named registry', async () => {
+  it.runIf(valkey)('keeps its keys apart from those of a queue named registry', async () => {
     const id = prefix();
     const r = registry(id);
     await r.limit(1);
@@ -84,7 +93,7 @@ describe('ValkeyRegistry', () => {
     expect(await r.join('linux')).toEqual({ joined: true, settings: {} });
   });
 
-  it('connects once Valkey answers, and fails when it does not', async () => {
+  it.runIf(valkey)('connects once Valkey answers, and fails when it does not', async () => {
     const connected = await connectValkeyRegistry(endpoint, prefix(), 5_000);
     expect(await connected.joined()).toEqual([]);
     connected.close();
@@ -110,13 +119,13 @@ async function coordinator(tasks = TASKS) {
     lines,
     opened,
     options: {
-      registry: registry(id),
+      registry: valkeyRegistry(id),
       unnamed: { queue: unnamed } as Opened,
       // As the coordinator does, with its options except where the first worker of the queue gave its own.
       open: async (name: string) => {
         opened.push(name);
         const named = queue(queueKey(id, name, '/'));
-        const options = queueOptions({ batching: fixed(1), retries: 0 }, await registry(id).settings(name));
+        const options = queueOptions({ batching: fixed(1), retries: 0 }, await valkeyRegistry(id).settings(name));
         await named.fill(tasks, options);
         return { queue: named as Queue, ...(options.workers === undefined ? {} : { workers: options.workers }) };
       },
@@ -131,7 +140,7 @@ async function coordinator(tasks = TASKS) {
 
 // A worker that asks the coordinator for a queue, waits until it is filled, and runs its tasks.
 async function worker(id: string, name: string, failing: string[] = [], settings: QueueSettings = {}) {
-  const r = registry(id);
+  const r = valkeyRegistry(id);
   expect(await r.join(name, settings)).toEqual({ joined: true, settings });
   while (!(await r.isReady(name))) await new Promise((resolve) => setTimeout(resolve, 10));
   return work(queue(queueKey(id, name, '/')), {
