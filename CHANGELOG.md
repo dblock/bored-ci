@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1 (Next)
+
+- Your contribution here.
+
 ## 0.9.0 (2026/12/16)
 
 - [#172](https://github.com/dblock/bored-ci/pull/172): Fixed `tunnel: artifacts` filling the 1,000 artifacts that GitHub lists for a run with its calls, after which the coordinator no longer saw new calls and finished with tasks that had not run. The coordinator deletes each call once it has run it, four at a time, tries again while GitHub does not find a call that was just uploaded, and warns when the run nears 1,000 artifacts, with what uploaded them - [@sferik](https://github.com/sferik).
