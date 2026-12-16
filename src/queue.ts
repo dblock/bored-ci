@@ -100,6 +100,8 @@ export interface WorkerQueue {
   options(): Promise<QueueOptions>;
   // Registers a worker and starts its heartbeat, returning its id.
   register(info: WorkerInfo, heartbeatSeconds: number): Promise<string>;
+  // The options and the registration in one call, where each call is slow: a worker uses it in place of the two.
+  start?(info: WorkerInfo, heartbeatSeconds: number): Promise<{ options: QueueOptions; id: string }>;
   heartbeat(id: string, heartbeatSeconds: number): Promise<void>;
   // Takes the next batch for a worker, retried tasks first, one at a time, for one of its processes, counted from 1,
   // each of which runs a batch at a time. A process may take its next batch while it runs one, in the other of its two

@@ -25,6 +25,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A coordinator's transport and its store, with the run's artifacts in memory and short waits. Its queues are the
 // test's, and its id is the prefix of their keys.
+const info = { job: 'test', runner: 'runner' };
+
 function transport(overrides: Partial<ServerOptions> = {}) {
   const id = prefix();
   const artifacts = new MemoryArtifacts();
@@ -506,6 +508,74 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     await server.stop();
   });
 
+  it('starts a worker in one call: the options, its registration and the first batch of each process', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    const coordinator = await store();
+    await coordinator.fill(['a', 'b', 'c', 'd', 'e'], { batching: fixed(2), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const { options, id: worker } = await q.start({ ...info, processes: 2 }, 30);
+    expect(options).toEqual({ batching: fixed(2), retries: 0 });
+    const calls = () => artifacts.uploaded.filter((name) => name.includes('-calls-1-c-')).length;
+    expect(calls()).toBe(1);
+    expect((await coordinator.summary()).workers).toMatchObject([{ id: worker, processes: 2 }]);
+    // Each process has its first batch already, without another call.
+    expect(await q.take(worker, fixed(2), 1)).toEqual(['a', 'b']);
+    expect(await q.take(worker, fixed(2), 2)).toEqual(['c', 'd']);
+    await sleep(50);
+    // What followed is the next batch that each process takes early, together.
+    expect(calls()).toBe(2);
+    await server.stop();
+  });
+
+  it('fails a worker that starts in a queue that is not filled', async () => {
+    const { id, server, link } = transport();
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    await expect(q.start(info, 30)).rejects.toThrow('The queue has not been filled.');
+    await server.stop();
+  });
+
+  it('asks an older coordinator, which knows no call to start with, for the options and to register', async () => {
+    const { id, server, link, store } = transport();
+    const coordinator = await store();
+    await coordinator.fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    // A coordinator from before the call refuses it as it refuses any call that workers may not make.
+    const dispatch = (server as unknown as { dispatch: (call: { method: string }) => Promise<unknown> }).dispatch.bind(
+      server,
+    );
+    (server as unknown as { dispatch: typeof dispatch }).dispatch = (call) =>
+      call.method === 'start' ? Promise.reject(new Error('Workers cannot call start on a queue.')) : dispatch(call);
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const { options, id: worker } = await q.start(info, 30);
+    expect(options).toEqual({ batching: fixed(1), retries: 0 });
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    expect((await coordinator.progress()).registered).toBe(1);
+    await server.stop();
+  });
+
+  it('hears whether the queue is drained with a batch that comes back empty', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    const coordinator = await store();
+    await coordinator.fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const { id: worker } = await q.start(info, 30);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    const calls = () => artifacts.uploaded.filter((name) => name.includes('-calls-1-c-')).length;
+    // The queue is empty, and not drained while the task runs.
+    expect(await q.take(worker, fixed(1))).toEqual([]);
+    const before = calls();
+    expect(await q.drained()).toBe(false);
+    expect(calls()).toBe(before);
+    // Asked again, it asks the coordinator.
+    await q.complete(worker, ['a'], [], 0);
+    expect(await q.drained()).toBe(true);
+    expect(calls()).toBeGreaterThan(before);
+    await server.stop();
+  });
+
   it('is behind while its polls take long, and says so', async () => {
     const memory = new MemoryArtifacts();
     const client = memory.client();
@@ -902,7 +972,7 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     // The methods of a class that send a call, which are all but the class's own.
     const sent = (prototype: object) =>
       Object.getOwnPropertyNames(prototype)
-        .filter((name) => !['constructor', 'ask', 'tell', 'close'].includes(name))
+        .filter((name) => !['constructor', 'ask', 'tell', 'close', 'taking', 'start'].includes(name))
         .sort();
     expect(sent(ArtifactQueue.prototype)).toEqual([...QUEUE_METHODS].sort());
     expect(sent(ArtifactRegistry.prototype)).toEqual([...REGISTRY_METHODS].sort());

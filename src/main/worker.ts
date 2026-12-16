@@ -243,7 +243,9 @@ function missed(group: string | undefined): string {
 // until it has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
 async function join(registry: WorkerRegistry, group: string, settings: QueueSettings): Promise<void> {
   try {
-    const answer = await registry.join(group, settings);
+    const deadline = Date.now() + 120_000;
+    // Together, since each waits for an answer: a queue that other workers joined before is ready.
+    const [answer, filled] = await Promise.all([registry.join(group, settings), registry.isReady(group)]);
     if (!answer.joined) {
       throw new Error(
         answer.reason === 'finished'
@@ -253,8 +255,7 @@ async function join(registry: WorkerRegistry, group: string, settings: QueueSett
     }
     const differs = disagreement(group, settings, answer.settings);
     if (differs !== undefined) throw new Error(differs);
-    const deadline = Date.now() + 120_000;
-    while (!(await registry.isReady(group))) {
+    while (!filled && !(await registry.isReady(group))) {
       if (Date.now() >= deadline)
         throw new Error(`The coordinator did not fill the ${group} queue within 120 seconds.`);
       await sleep(250);
