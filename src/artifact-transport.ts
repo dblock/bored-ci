@@ -310,6 +310,8 @@ export class ArtifactServer {
   // The heartbeats that the coordinator ran, by the names of their artifacts, which it may list again before they are
   // deleted.
   private readonly beaten = new Set<string>();
+  // The heartbeat of each worker, as its first one said it.
+  private readonly beat = new Map<string, Call[]>();
   // When the last poll that ran every call it listed began, and the shortest lease that a worker asked for, in
   // seconds, from which the coordinator knows whether it is caught up.
   private listedAt = 0;
@@ -405,11 +407,18 @@ export class ArtifactServer {
       const beat = this.names.parseBeat(artifact.name);
       return beat && !this.beaten.has(artifact.name) ? [{ ...beat, id: artifact.id, name: artifact.name }] : [];
     });
+    // A worker's heartbeats all say the same, so the coordinator downloads the first and runs it again for each that
+    // follows, by its name alone: downloads take most of a poll while many workers run.
     await Promise.all(
       beats.map(async ({ client, id, name }) => {
-        const { calls } = await download<{ calls: Call[] }>(this.options.artifacts, id);
+        let calls = this.beat.get(client);
+        if (!calls) {
+          const body = await download<{ calls: Call[] }>(this.options.artifacts, id);
+          calls = body.calls.filter((call) => call.method === 'heartbeat');
+          this.beat.set(client, calls);
+        }
         this.beaten.add(name);
-        for (const call of calls) if (call.method === 'heartbeat') await this.run1(client, call);
+        for (const call of calls) await this.run1(client, call);
         this.delete(name);
       }),
     );
