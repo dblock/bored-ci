@@ -10,6 +10,8 @@ The tunnel does not lead to Valkey directly but to a gate in the coordinator. Th
 
 With `tunnel: artifacts`, the coordinator opens no channel. It publishes an endpoint artifact with `"transport": "artifacts"`, and workers send their calls to the queue in artifacts of their own, which the coordinator runs against the store and answers in artifacts of its own, a few at once, and deletes each call once it has run it, since GitHub lists at most 1,000 artifacts of a run. Only jobs of the run can upload its artifacts, so there is nothing to gate. A job can upload only 500 artifacts and a round trip takes seconds, so calls that need no answer get none, the coordinator spaces its replies out more as it spends them, and a worker takes its next batch while it runs one. [Artifacts](docs/tunnels/artifacts.md) describes it.
 
+The endpoint artifact names the protocol that the coordinator speaks, a number that grows with every change to the calls of the queue or the keys of the store that the version before would not understand. A worker fails on a coordinator of another protocol, since the action and `bored-ci work` from npm may be of different versions. An endpoint that names none is of a coordinator that spoke protocol 1. Workers of 0.8.0 and before check nothing, so the first change of protocol must also break their reading of the endpoint.
+
 In a later attempt without a coordinator, workers replay the failed tasks from the results of the last attempt with a done artifact; see [Running Jobs Again](docs/failures.md#running-jobs-again).
 
 ## Stores

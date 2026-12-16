@@ -402,6 +402,17 @@ describe('which runs it helps', () => {
     expect(refusal('DBlock/Bored-CI', run(), endpointOf({}))).toBeUndefined();
   });
 
+  it('fails for a run whose coordinator speaks another protocol', async () => {
+    const said = JSON.stringify({ ...JSON.parse(published), protocol: '2' });
+    const { given } = options(github([run()], said), {
+      filter: { authors: [], events: ['pull_request'], defaultBranch: false },
+      once: false,
+    });
+    await expect(runLocalWorker(given)).rejects.toThrow(
+      'The coordinator speaks protocol 2 of bored-ci, and this worker speaks protocol 1. Use the same version of bored-ci for the coordinator and its workers.',
+    );
+  });
+
   it("fails for a run whose workers reach its queue through the run's artifacts", async () => {
     const said = JSON.stringify({ ...JSON.parse(published), transport: 'artifacts' });
     const { given } = options(github([run()], said), {

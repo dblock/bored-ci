@@ -57,6 +57,7 @@ The channel and the tunnels:
 - They are the `actions-tunnel` library, and new tunnels belong there. Keep queue code out of it.
 - Use it only through `hostChannel`, `joinChannel`, `joinOutside`, `sshAnswer` and the endpoint functions, with the service named `store` and the scope `bored-ci` in `src/endpoint.ts`.
 - Only add fields to the endpoint artifact.
+- Add one to `PROTOCOL` in `src/endpoint.ts` with every change to the calls of the queue, their arguments or answers, or the keys of the store that a worker or coordinator of the protocol before would not understand. Workers fail on a coordinator of another protocol.
 - Pin `actions-tunnel` to an exact released version, and update it with `npm install --save-exact --save-dev actions-tunnel@<version>`. Describe changes of its handshake in [Security](docs/security.md) and [Channel](docs/channel.md).
 - Never fall back to an open queue without a warning. The library's gate guards every connection through the tunnel unless `auth` is `none`, and its private keys never cross the tunnel and are never logged or published. Keep the opening statement of [Security](docs/security.md) true.
 - Never print or publish anything that would let others reach the queue beyond its address, and keep tunnel processes from reading the runner's own SSH keys or agent.

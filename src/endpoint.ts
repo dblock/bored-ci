@@ -30,11 +30,18 @@ export interface Results extends Summary {
   busy?: Record<string, number>;
 }
 
+// The protocol that a coordinator and its workers speak: the calls of the queue, their arguments and what they answer,
+// and the keys of the store. It grows by one with every change that a worker or a coordinator of the protocol before
+// would not understand. An endpoint that names none is of a coordinator from before endpoints named one, which spoke 1.
+export const PROTOCOL = 1;
+
 // Where workers find the queue: the kind of store, by name, and how to reach the channel in front of it. The coordinator
 // also says which commit its run is of, the repository and the ref, when it runs in GitHub Actions, for a worker that
 // does not check the repository out itself, such as one on a laptop.
 export interface Published extends ChannelEndpoint {
   store: string;
+  // The protocol that the coordinator speaks.
+  protocol: number;
   // How workers reach the store: through the run's artifacts, when it is artifacts, or else through the channel.
   transport?: string;
   sha?: string;
@@ -57,13 +64,25 @@ export function runFields(env: Readonly<Record<string, string | undefined>>): Re
   return fields;
 }
 
+// Fails a worker whose coordinator speaks another protocol, which is a worker of another version of bored-ci, such as
+// one installed from npm on a laptop. Without it, the worker would send calls that the coordinator answers wrongly.
+export function checkProtocol({ protocol }: Pick<Published, 'protocol'>): void {
+  if (protocol === PROTOCOL) return;
+  throw new Error(
+    `The coordinator speaks protocol ${protocol} of bored-ci, and this worker speaks protocol ${PROTOCOL}. Use the same version of bored-ci for the coordinator and its workers.`,
+  );
+}
+
 export function parseEndpoint(text: string): Published {
   const { extra, ...channel } = parseChannelEndpoint(text);
   if (typeof extra.store !== 'string') throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   const { sha, repository, ref, transport } = extra;
+  const protocol = extra.protocol === undefined ? 1 : Number(extra.protocol);
+  if (!Number.isInteger(protocol) || protocol < 1) throw new Error(`The endpoint artifact holds no endpoint: ${text}`);
   return {
     ...channel,
     store: extra.store,
+    protocol,
     ...(transport === undefined ? {} : { transport }),
     ...(sha === undefined ? {} : { sha }),
     ...(repository === undefined ? {} : { repository }),

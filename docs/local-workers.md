@@ -224,3 +224,4 @@ Run `bored-ci work` in a container or a virtual machine when you need more than 
 - Tasks that finally fail on it fail the coordinator, since no worker job reports them.
 - The tunnel closes when the run's does, and the local worker then stops with an error that says so.
 - It needs bash, so it runs on Linux and macOS, and on Windows with a bash on the path.
+- It must speak the protocol of the run's coordinator, and fails with the reason when it does not. Install the version of bored-ci that the workflow uses, for example `npx bored-ci@0.8.1 work owner/repo`.
