@@ -28,6 +28,10 @@ import type {
 // answers every call that waited for one, of every worker, and is named for the workers it answers, so that each
 // downloads only its own.
 //
+// GitHub lists at most 1,000 artifacts of a run, and in a run that had more, it listed those uploaded first, so a call
+// uploaded after them went unseen. So the coordinator deletes each call once it has run it, a few at once, and the run
+// keeps only the replies, which are fewer than a job may upload, and the calls that wait to be run.
+//
 // A job can upload only 500 artifacts, so the coordinator spends replies sparingly: calls that need no answer, such as
 // heartbeats and results, get none unless they fail, and the wait between replies doubles each time half of what is
 // left is spent, which stretches the replies over about half an hour of workers that ask all the time. A round trip
@@ -40,6 +44,23 @@ export const ARTIFACTS = 'artifacts';
 
 // The most artifacts that a job can upload, as GitHub limits them.
 export const ARTIFACTS_PER_JOB = 500;
+
+// The most artifacts of a run that GitHub lists.
+export const ARTIFACTS_LISTED = 1_000;
+
+// The share of the artifacts that GitHub lists that the run holds before the coordinator warns that calls may go unseen.
+const LISTED_WARNING = 0.8;
+
+// How many calls the coordinator deletes at once, each of which takes two requests.
+const DELETIONS = 4;
+
+// How long the coordinator waits for the deletions of the last calls when it stops, since the run ends anyway.
+const DELETIONS_WAIT_MS = 5_000;
+
+// How often the coordinator tries to delete a call that GitHub does not find by its name, and how long it waits between
+// tries. For a few seconds after an artifact is uploaded, GitHub may not find it by its name.
+const DELETE_ATTEMPTS = 5;
+const DELETE_RETRY_MS = 2_000;
 
 // The share of its artifacts that a worker uploads before it warns that it runs out.
 const UPLOADS_WARNING = 0.8;
@@ -201,6 +222,11 @@ export interface ServerOptions {
   // The shortest wait between replies, and how often the coordinator looks for calls.
   replyMs?: number;
   pollMs?: number;
+  // How many artifacts of the run GitHub lists at most, how long the coordinator waits between tries of a deletion that
+  // finds no artifact, and how long it waits for its last deletions.
+  listed?: number;
+  deleteRetryMs?: number;
+  deletionsWaitMs?: number;
   warn: (line: string) => void;
 }
 
@@ -227,6 +253,16 @@ export class ArtifactServer {
   private urgent = false;
   // The queues that stopped after bail failures, which never start again.
   private readonly stopped = new Set<string>();
+  // The calls that the coordinator ran and has yet to delete, and the deleters that delete them, a few at once, which
+  // it waits for a while when it stops.
+  private doomed: string[] = [];
+  private readonly deleters = new Set<Promise<void>>();
+  // How many deleters still take calls to delete, which they stop doing at once when none is left.
+  private deleting = 0;
+  // Whether the coordinator could not delete a call that it ran, and whether the run's artifacts nearly filled the list,
+  // which it each warns about once.
+  private undeleted = false;
+  private crowded = false;
 
   constructor(private readonly options: ServerOptions) {
     this.names = names(options.id, options.attempt ?? runAttempt());
@@ -253,6 +289,7 @@ export class ArtifactServer {
     } catch (error) {
       this.options.warn(`Could not answer the last calls of workers: ${message(error)}`);
     }
+    await this.deleted();
     for (const queue of this.queues.values()) (await queue.catch(() => undefined))?.close();
     (await this.registry?.catch(() => undefined))?.close();
   }
@@ -275,11 +312,21 @@ export class ArtifactServer {
   // Runs the calls that workers sent since the last poll, each worker's in order.
   async poll(): Promise<void> {
     const { artifacts } = await this.options.artifacts.listArtifacts();
-    const byClient = new Map<string, { seq: number; id: number }[]>();
+    const listed = this.options.listed ?? ARTIFACTS_LISTED;
+    if (artifacts.length >= Math.floor(listed * LISTED_WARNING) && !this.crowded) {
+      this.crowded = true;
+      const replies = artifacts.filter((artifact) => this.names.parseReply(artifact.name)).length;
+      const calls = artifacts.filter((artifact) => this.names.parseCall(artifact.name)).length;
+      this.options.warn(
+        `The run has ${artifacts.length} artifacts, and GitHub lists only ${listed}, so the coordinator may not see the calls of workers that come after them. ${replies} are the coordinator's replies, ${calls} are calls of workers that it has yet to run and delete, one for each heartbeat and batch, and ${artifacts.length - replies - calls} come from the run's other jobs. Have those jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.`,
+      );
+    }
+    const byClient = new Map<string, { seq: number; id: number; name: string }[]>();
     for (const artifact of artifacts) {
       const call = this.names.parseCall(artifact.name);
       if (!call || call.seq < (this.next.get(call.client) ?? 1)) continue;
-      byClient.set(call.client, [...(byClient.get(call.client) ?? []), { seq: call.seq, id: artifact.id }]);
+      const found = { seq: call.seq, id: artifact.id, name: artifact.name };
+      byClient.set(call.client, [...(byClient.get(call.client) ?? []), found]);
     }
     // Every worker's calls are run before the next poll, even when another's fail, so that none runs twice.
     const runs = await Promise.allSettled(
@@ -293,13 +340,65 @@ export class ArtifactServer {
         const bodies = await Promise.all(
           ordered.map((call) => download<{ calls: Call[] }>(this.options.artifacts, call.id)),
         );
-        for (const body of bodies) {
+        for (const [index, body] of bodies.entries()) {
           for (const call of body.calls) await this.run1(client, call);
           this.next.set(client, (this.next.get(client) ?? 1) + 1);
+          this.delete(ordered[index]!.name);
         }
       }),
     );
     for (const run of runs) if (run.status === 'rejected') throw run.reason;
+  }
+
+  // Deletes a call that the coordinator ran, without waiting for it, so that the run keeps few enough artifacts for
+  // GitHub to list them all. A call that it could not delete stays, and the coordinator skips it, since it ran.
+  private delete(name: string): void {
+    this.doomed.push(name);
+    if (this.deleting >= DELETIONS) return;
+    this.deleting += 1;
+    const deleter: Promise<void> = this.deleter();
+    this.deleters.add(deleter);
+    void deleter.then(() => this.deleters.delete(deleter));
+  }
+
+  // Deletes calls one at a time until none is left.
+  private async deleter(): Promise<void> {
+    for (let name = this.doomed.shift(); name !== undefined; name = this.doomed.shift()) {
+      try {
+        await this.deleteCall(name);
+      } catch (error) {
+        // An outage of the artifacts API fails every deletion until it ends, so it is said once.
+        if (!this.undeleted) this.options.warn(`Could not delete a call that the coordinator ran: ${message(error)}`);
+        this.undeleted = true;
+      }
+    }
+    this.deleting -= 1;
+  }
+
+  // Deletes a call, and tries again a few times while GitHub does not find it by its name, as it may not for a few
+  // seconds after it was uploaded.
+  private async deleteCall(name: string): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.options.artifacts.deleteArtifact(name);
+        return;
+      } catch (error) {
+        const missing = error instanceof ArtifactNotFoundError || /Artifact not found/.test(message(error));
+        if (!missing || attempt >= DELETE_ATTEMPTS) throw error;
+        await sleep(this.options.deleteRetryMs ?? DELETE_RETRY_MS);
+      }
+    }
+  }
+
+  // Waits for the deletions of the last calls, but not for long, since the run ends anyway, and then deletes no more.
+  private async deleted(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.options.deletionsWaitMs ?? DELETIONS_WAIT_MS);
+    });
+    await Promise.race([Promise.all(this.deleters), waited]);
+    clearTimeout(timer);
+    this.doomed = [];
   }
 
   private async run1(client: string, call: Call): Promise<void> {

@@ -21,11 +21,13 @@ Use [Pinggy](pinggy.md) or [bore](bore.md) instead for many tasks that each take
 
 The coordinator starts the store and fills the queue as it does with a tunnel. Then, instead of opening a tunnel, it publishes an endpoint artifact that says `"transport": "artifacts"`, and looks for calls every half second.
 
-- **Calls.** A worker uploads its calls to the queue, such as taking a batch or reporting one, in artifacts named `<name>-calls-<run attempt>-c-<worker>-<n>`, numbered in order. Calls made together go in one artifact. Only that worker uploads under its name, since GitHub does not stop two jobs of a run from uploading artifacts with the same name.
+- **Calls.** A worker uploads its calls to the queue, such as taking a batch or reporting one, in artifacts named `<name>-calls-<run attempt>-c-<worker>-<n>`, numbered in order. Calls made together go in one artifact. Only that worker uploads under its name, since GitHub does not stop two jobs of a run from uploading artifacts with the same name. The coordinator deletes each once it has run it.
 - **Replies.** The coordinator runs each worker's calls in order against the store, with the same scripts as with a tunnel, and uploads the answers of every worker that waits in one artifact, `<name>-calls-<run attempt>-r-<n>-<workers>`, named for the workers it answers, or `all` when they are too many to name. Each worker downloads only the replies that name it.
 - **Who may call.** Only jobs of the run can upload its artifacts, so no gate is needed. The coordinator runs only the calls that workers make, on its own queues.
 
 ## Limitations
+
+GitHub lists at most 1,000 artifacts of a run. In a run that had more, it listed those uploaded first, so the calls uploaded after them went unseen. The coordinator deletes each call once it has run it, four at a time, so the run keeps only the replies, which are fewer than 500, the calls that wait to be run, and the run's other artifacts. For a few seconds after an artifact is uploaded, GitHub may not find it by its name, so a deletion that finds nothing tries again, up to five times, two seconds apart. The coordinator warns once when the run has 800 artifacts, since past 1,000 it may miss the calls of workers, and says how many are its replies, calls of workers and the other jobs' artifacts: have the other jobs upload fewer, or use a tunnel. When it stops, it waits at most 5 seconds for the last deletions.
 
 GitHub lets a job upload at most 500 artifacts, so both ends spend them sparingly.
 
@@ -45,4 +47,4 @@ A worker does not wait for each call.
 
 ## What Others Can See
 
-On a public repository, anyone with a GitHub account can download a run's artifacts while they are kept, which is a day for the calls and replies. They hold task names, which tasks failed, and the jobs and runners of the workers, which the results artifact and the logs show too. They hold no secret. Do not put secrets in task names.
+On a public repository, anyone with a GitHub account can download a run's artifacts while they are kept, which is until the coordinator has run them for the calls, and a day for the replies. They hold task names, which tasks failed, and the jobs and runners of the workers, which the results artifact and the logs show too. They hold no secret. Do not put secrets in task names.

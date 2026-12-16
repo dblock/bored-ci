@@ -39,6 +39,7 @@ function transport(overrides: Partial<ServerOptions> = {}) {
     budget: 450,
     replyMs: 10,
     pollMs: 10,
+    deleteRetryMs: 10,
     warn: (line) => void warnings.push(line),
     ...overrides,
   });
@@ -52,9 +53,9 @@ function transport(overrides: Partial<ServerOptions> = {}) {
   return { id, artifacts, server, link, store, warnings };
 }
 
-// The names of the artifacts of the transport: the calls, then the replies.
+// The names of the artifacts that the transport uploaded, deleted or not: the calls, then the replies.
 function uploads(artifacts: MemoryArtifacts, id: string) {
-  const names = [...artifacts.artifacts.keys()];
+  const names = artifacts.uploaded;
   return {
     calls: names.filter((name) => name.startsWith(`${id}-calls-1-c-`)),
     replies: names.filter((name) => name.startsWith(`${id}-calls-1-r-`)),
@@ -350,6 +351,127 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     expect(until - asked).toBeGreaterThan(16_000);
     expect(until - asked).toBeLessThan(18_000);
     await server.stop();
+  });
+
+  it('deletes each call once it ran it, so that it still sees new calls after the run uploaded more than GitHub lists', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    artifacts.listLimit = 30;
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    // Each waits for the answer to the last, so each is a call and a reply of its own.
+    for (let n = 0; n < 20; n += 1) expect((await q.progress()).total).toBe(1);
+    await server.stop();
+
+    const { calls, replies } = uploads(artifacts, id);
+    expect(calls).toHaveLength(20);
+    expect(calls.length + replies.length).toBeGreaterThan(artifacts.listLimit);
+    // The run keeps the replies alone.
+    expect([...artifacts.artifacts.keys()]).toEqual(replies);
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns once when it cannot delete the calls that it ran, even after one it could, and runs none of them again', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a', 'b'], { batching: fixed(1), retries: 0 });
+    artifacts.deleteFailures = 2;
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
+    expect(await q.take(worker, fixed(1))).toEqual(['a']);
+    // A call that ran again would take another batch, which would leave none for this one.
+    expect(await q.take(worker, fixed(1))).toEqual(['b']);
+    // A failure after a deletion that worked says nothing more.
+    artifacts.deleteFailures = 1;
+    expect((await q.progress()).total).toBe(2);
+    await server.stop();
+
+    const { calls } = uploads(artifacts, id);
+    expect(calls.filter((name) => artifacts.artifacts.has(name))).toEqual([...calls.slice(0, 2), calls[3]]);
+    expect(warnings).toEqual([
+      'Could not delete a call that the coordinator ran: The artifact service is unavailable.',
+    ]);
+  });
+
+  it('warns once when the run nears as many artifacts as GitHub lists', async () => {
+    const { artifacts, server, store, warnings } = transport({ listed: 5 });
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-test-'));
+    await writeFile(join(dir, 'report.txt'), '');
+    for (const name of ['report-1', 'report-2', 'report-3', 'report-4']) {
+      await artifacts.uploadArtifact(name, [join(dir, 'report.txt')], dir);
+    }
+    server.start();
+    await sleep(100);
+    await server.stop();
+    expect(warnings).toEqual([
+      "The run has 4 artifacts, and GitHub lists only 5, so the coordinator may not see the calls of workers that come after them. 0 are the coordinator's replies, 0 are calls of workers that it has yet to run and delete, one for each heartbeat and batch, and 4 come from the run's other jobs. Have those jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.",
+    ]);
+  });
+
+  it('tries again to delete a call that GitHub does not find by its name yet, without a warning', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    artifacts.deleteMisses = 4;
+    server.start();
+    expect((await new ArtifactQueue(link(), id).progress()).total).toBe(1);
+    await server.stop();
+    const { calls } = uploads(artifacts, id);
+    expect(calls.filter((name) => artifacts.artifacts.has(name))).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns once it has tried a few times to delete a call that GitHub does not find', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    artifacts.deleteMisses = 5;
+    server.start();
+    expect((await new ArtifactQueue(link(), id).progress()).total).toBe(1);
+    await server.stop();
+    expect(warnings).toEqual([
+      expect.stringMatching(
+        /^Could not delete a call that the coordinator ran: Artifact not found for name: .*-c-.*-1$/,
+      ),
+    ]);
+  });
+
+  it('deletes a few calls at once', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = artifacts.client();
+    let deleting = 0;
+    let most = 0;
+    const slow = Object.create(client) as typeof client;
+    slow.deleteArtifact = async (...args: Parameters<typeof client.deleteArtifact>) => {
+      most = Math.max(most, (deleting += 1));
+      await sleep(20);
+      deleting -= 1;
+      return client.deleteArtifact(...args);
+    };
+    const coordinator = new ArtifactServer({ ...serverOptions(server), artifacts: slow });
+    // Ten workers' calls wait before the coordinator starts, so that it runs them all in one poll.
+    const asked = Array.from({ length: 10 }, () => new ArtifactQueue(link(), id).progress());
+    await vi.waitFor(() => expect(uploads(artifacts, id).calls).toHaveLength(10), { timeout: 10_000, interval: 5 });
+    coordinator.start();
+    for (const progress of await Promise.all(asked)) expect(progress.total).toBe(1);
+    await coordinator.stop();
+    expect(most).toBe(4);
+    const { calls } = uploads(artifacts, id);
+    expect(calls.filter((name) => artifacts.artifacts.has(name))).toEqual([]);
+  });
+
+  it('waits only a while for the deletions of the last calls when it stops', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = artifacts.client();
+    const stuck = Object.create(client) as typeof client;
+    stuck.deleteArtifact = () => new Promise<never>(() => {});
+    const coordinator = new ArtifactServer({ ...serverOptions(server), artifacts: stuck, deletionsWaitMs: 50 });
+    coordinator.start();
+    expect((await new ArtifactQueue(link(), id).progress()).total).toBe(1);
+    const stopping = Date.now();
+    await coordinator.stop();
+    expect(Date.now() - stopping).toBeLessThan(1_000);
   });
 
   it("warns once while it cannot list the run's artifacts, and answers once it can again", async () => {
