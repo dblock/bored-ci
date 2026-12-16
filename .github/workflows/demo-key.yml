@@ -4,6 +4,10 @@ name: Demo Key
 # pull requests.
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: The store that holds the queue, valkey or memory.
+        default: valkey
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ jobs:
           id: demo-key
           name: Demo-Key
           auth: key
+          store: ${{ inputs.store }}
           list: cd demo && find spec -name '*_spec.rb' | sort
           batch: 2
           retries: 1
