@@ -7,11 +7,13 @@ export class MemoryArtifacts {
   readonly artifacts = new Map<string, { id: number; files: Map<string, string> }>();
   readonly retention: (number | undefined)[] = [];
   failures = 0;
+  // The name of every artifact uploaded, deleted or not, in order, which numbers them.
+  readonly uploaded: string[] = [];
 
   async uploadArtifact(name: string, files: string[], _root: string, options?: { retentionDays?: number }) {
     const contents = new Map<string, string>();
     for (const file of files) contents.set(basename(file), await readFile(file, 'utf8'));
-    const id = this.artifacts.size + 1;
+    const id = this.uploaded.push(name);
     this.artifacts.set(name, { id, files: contents });
     this.retention.push(options?.retentionDays);
     return { id, size: 0 };
@@ -35,8 +37,32 @@ export class MemoryArtifacts {
   // the next download of each finds none.
   readonly notReady = new Set<number>();
 
+  // The most artifacts that the list names, the first uploaded, as GitHub lists at most 1,000 of a run.
+  listLimit = Infinity;
+
   async listArtifacts() {
-    return { artifacts: [...this.artifacts].map(([name, { id }]) => ({ id, name, size: 0 })) };
+    const listed = [...this.artifacts].map(([name, { id }]) => ({ id, name, size: 0 })).sort((a, b) => a.id - b.id);
+    return { artifacts: listed.slice(0, this.listLimit) };
+  }
+
+  // How many of the next deletions fail, and how many find no artifact by its name, as GitHub's sometimes do for a
+  // moment after it was uploaded.
+  deleteFailures = 0;
+  deleteMisses = 0;
+
+  async deleteArtifact(name: string) {
+    if (this.deleteFailures > 0) {
+      this.deleteFailures -= 1;
+      throw new Error('The artifact service is unavailable.');
+    }
+    if (this.deleteMisses > 0) {
+      this.deleteMisses -= 1;
+      throw new ArtifactNotFoundError(`Artifact not found for name: ${name}`);
+    }
+    const found = this.artifacts.get(name);
+    if (!found) throw new ArtifactNotFoundError(`Artifact not found for name: ${name}`);
+    this.artifacts.delete(name);
+    return { id: found.id };
   }
 
   async downloadArtifact(id: number, options?: { path?: string }) {
