@@ -40,6 +40,26 @@ describe('run', () => {
     expect(out).toMatch(/^ {2}worker \d \(local\):\n {4}# The batch:\n {4}bash -eo pipefail -c '.*' bored-ci 7( 8)?$/m);
   });
 
+  it('runs without a container when the store is memory', async () => {
+    const { code, out, err } = await run([
+      '--list',
+      'seq 10',
+      '--run',
+      RUN,
+      '--workers',
+      '3',
+      '--batch',
+      '2',
+      '--retries',
+      '1',
+      '--store',
+      'memory',
+    ]);
+    expect({ code, err }).toEqual({ code: 1, err: '' });
+    expect(out).toContain('Ran 10 task(s) on 3 worker(s): 1 failed, 3 flaky.\n');
+    expect(out).toMatch(/Failed:\n {2}7\nFlaky:\n {2}3\n {2}4\n {2}8\nReproduce:\n/);
+  });
+
   it('stops taking tasks after --bail failures', async () => {
     const { code, out } = await run([
       '--list',

@@ -4,6 +4,10 @@ name: Demo Artifacts
 # pull requests.
 on:
   workflow_dispatch:
+    inputs:
+      store:
+        description: The store that holds the queue, valkey or memory.
+        default: valkey
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
           id: demo-artifacts
           name: Demo-Artifacts
           tunnel: artifacts
+          store: ${{ inputs.store }}
           queues: 3
           list: cd demo && find spec -name '*_spec.rb' | sort
           batch: 2

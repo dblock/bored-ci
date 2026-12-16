@@ -26,7 +26,7 @@ import {
 import { describeBatch, git } from '../src/cli/options.js';
 import { eachLine, processEnv, tagged } from '../src/processes.js';
 import { parsePort } from '../src/stores/container.js';
-import { findStore, parseStore, STORES } from '../src/stores/index.js';
+import { findStore, IN_PROCESS, parseStore, STORES } from '../src/stores/index.js';
 import { connect, connectValkey, waitForPing } from '../src/stores/valkey.js';
 import { renderSummary, renderText } from '../src/summary.js';
 
@@ -363,15 +363,40 @@ describe('parseStore', () => {
         `Input store must be a kind, kind:tag or kind=image, not "${value}"; the image is not valid.`,
       );
     }
-    expect(() => parseStore('redis=redis:8')).toThrow('the kinds are valkey.');
+    expect(() => parseStore('redis=redis:8')).toThrow('the kinds are valkey, memory.');
   });
 
   it('rejects other kinds', () => {
     for (const value of ['redis', '', 'toString', 'valkey/valkey:9.2']) {
       expect(() => parseStore(value)).toThrow(
-        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the kinds are valkey.`,
+        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the kinds are valkey, memory.`,
       );
     }
+  });
+
+  it('runs no image for the store in the memory of the coordinator', () => {
+    const { kind, image } = parseStore(' memory ');
+    expect({ name: kind.name, image }).toEqual({ name: 'memory', image: undefined });
+    for (const value of ['memory:1', 'memory=valkey/valkey']) {
+      expect(() => parseStore(value)).toThrow(
+        `Input store must be a kind, kind:tag or kind=image, not "${value}"; the memory store runs no image.`,
+      );
+    }
+  });
+
+  it('shares the queues and registries of a memory store by name, and none with another', async () => {
+    const { kind } = parseStore('memory');
+    const queue = await kind.connect(IN_PROCESS, 'one', 1);
+    await queue.fill(['a'], { batching: { kind: 'fixed', size: 1 }, retries: 0 });
+    expect((await (await kind.connect(IN_PROCESS, 'one', 1)).progress()).total).toBe(1);
+    expect((await (await kind.connect(IN_PROCESS, 'two', 1)).progress()).total).toBe(0);
+    const registry = await kind.registry(IN_PROCESS, 'id', 1);
+    await registry.join('linux');
+    expect(await (await kind.registry(IN_PROCESS, 'id', 1)).joined()).toEqual(['linux']);
+    // Another coordinator in the process has a store of its own.
+    const other = parseStore('memory').kind;
+    expect((await (await other.connect(IN_PROCESS, 'one', 1)).progress()).total).toBe(0);
+    expect(await (await findStore('memory').registry(IN_PROCESS, 'id', 1)).joined()).toEqual([]);
   });
 
   it('rejects tags that Docker would not accept', () => {
@@ -389,7 +414,7 @@ describe('findStore', () => {
   });
 
   it('rejects names it does not know', () => {
-    expect(() => findStore('mongodb')).toThrow('bored-ci has no store named "mongodb"; the stores are valkey.');
+    expect(() => findStore('mongodb')).toThrow('bored-ci has no store named "mongodb"; the stores are valkey, memory.');
   });
 });
 

@@ -1,7 +1,7 @@
 import { captureTasks, listTasks } from '../commands.js';
 import type { Queue } from '../queue.js';
 import { startContainer, stopContainer } from '../stores/container.js';
-import { parseStore } from '../stores/index.js';
+import { IN_PROCESS, parseStore } from '../stores/index.js';
 import { runCommand } from '../runners.js';
 import { renderText } from '../summary.js';
 import { work } from '../worker.js';
@@ -21,7 +21,7 @@ Options:
   --run <command>     The run command (default the worker's run input).
 ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (default the coordinator's, else 0).
   --bail <n>          How many tasks may fail before workers stop taking tasks (default the coordinator's, else 0 for none).
-  --store <store>     The store, such as valkey, valkey:8.1 or valkey=<image> (default the coordinator's, else valkey).
+  --store <store>     The store, such as valkey, valkey:8.1, valkey=<image> or memory (default the coordinator's, else valkey).
   --verbose           Print the output of every batch, not only of those that fail.
 `,
   options: {
@@ -53,13 +53,17 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
     context.out(
       `Running ${plural(tasks.length, 'task')} on ${plural(workers, 'worker')}${processes > 1 ? ` in ${processes} processes each` : ''} with batch ${describeBatch(batching)} and ${plural(retries, 'retry', 'retries')}.\n`,
     );
-    const container = await startContainer(store.image, store.kind.port);
+    // A store without an image keeps the queue in this process, and needs no container.
+    const container = store.image === undefined ? undefined : await startContainer(store.image, store.kind.port!);
+    const stop = async () => {
+      if (container) await stopContainer(container);
+    };
     const queues: Queue[] = [];
-    const interrupted = () => void stopContainer(container).finally(() => process.exit(130));
+    const interrupted = () => void stop().finally(() => process.exit(130));
     process.once('SIGINT', interrupted);
     try {
       const connect = async () => {
-        const queue = await store.kind.connect(container, name, 30_000);
+        const queue = await store.kind.connect(container ?? IN_PROCESS, name, 30_000);
         queues.push(queue);
         return queue;
       };
@@ -103,7 +107,7 @@ ${WORKFLOW_HELP}  --retries <n>       How many times to retry a failed task (def
     } finally {
       process.removeListener('SIGINT', interrupted);
       queues.forEach((queue) => queue.close());
-      await stopContainer(container);
+      await stop();
     }
   },
 };

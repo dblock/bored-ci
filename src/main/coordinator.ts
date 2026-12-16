@@ -32,7 +32,7 @@ import { coordinateQueues, type Held, type Opened } from '../queues.js';
 import { describeOptions, queueOptions } from '../settings.js';
 import { pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
 import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
-import { parseStore } from '../stores/index.js';
+import { IN_PROCESS, parseStore } from '../stores/index.js';
 import { renderSummary } from '../summary.js';
 import type { Timings } from '../timings.js';
 
@@ -170,6 +170,12 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const { command: list, split } = await parseList(input, process.cwd(), custom);
   const { expected, timeoutSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults } = inputs();
+  const { image } = store;
+  if (image === undefined && tunnel) {
+    throw new Error(
+      `Input store: ${store.kind.name} keeps the queue in the coordinator's process, which workers reach only through the run's artifacts. Use it with tunnel: artifacts, or use store: valkey.`,
+    );
+  }
   const expiresMinutes = tunnel?.kind.expiresMinutes;
   if (expiresMinutes !== undefined && timeoutSeconds >= expiresMinutes * 60) {
     core.warning(
@@ -204,14 +210,18 @@ async function main(id: string, label: string | undefined): Promise<void> {
         time: (phase, work) => stopwatch.time(phase, work),
       })
     : undefined;
-  const starting = stopwatch
-    .time(
-      'pull',
-      // An image that only this machine has cannot be pulled, and starts all the same.
-      pullImage(store.image).catch(() => undefined),
-    )
-    .then(() => stopwatch.time('store', startContainer(store.image, store.kind.port, port)))
-    .then((started) => (container = started));
+  // A store without an image is in this process, and starts nothing.
+  const starting =
+    image === undefined
+      ? Promise.resolve(undefined)
+      : stopwatch
+          .time(
+            'pull',
+            // An image that only this machine has cannot be pulled, and starts all the same.
+            pullImage(image).catch(() => undefined),
+          )
+          .then(() => stopwatch.time('store', startContainer(image, store.kind.port!, port)))
+          .then((started) => (container = started));
   // Whichever fails first fails the coordinator; the others are cleaned up below.
   starting.catch(() => undefined);
   try {
@@ -244,8 +254,13 @@ async function main(id: string, label: string | undefined): Promise<void> {
     };
     // The queue of workers that name none is filled before workers hear of the coordinator.
     const first = await order(undefined, defaults);
-    const started = await starting;
-    core.info(`Started ${store.image} in container ${started.container}.`);
+    const ran = await starting;
+    const started = ran ?? IN_PROCESS;
+    core.info(
+      ran
+        ? `Started ${image} in container ${ran.container}.`
+        : `The ${store.kind.name} store keeps the queue in this process.`,
+    );
     const fill = async (
       name: string | undefined,
       { key, say, options, tasks, timings }: typeof first,

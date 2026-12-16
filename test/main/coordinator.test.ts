@@ -167,6 +167,33 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(coordinating.failures).toEqual([expect.stringContaining('Input allow must list GitHub logins')]);
   });
 
+  it("keeps the queue in its process, with no container, when its store is memory, through the run's artifacts", async () => {
+    const tasks = ['a', 'b', 'c', 'd', 'fail-e'];
+    const coordinating = await coordinator({ store: 'memory', tunnel: 'artifacts', timeout: '600', batch: '2' }, tasks);
+    const working = await worker({ processes: '2' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual([]);
+    expect(coordinating.lines).toContain('The memory store keeps the queue in this process.');
+    expect(coordinating.lines).toContain("The memory store is reachable through the run's artifacts.");
+    expect(coordinating.lines).toContain('Completed 5 task(s) on 1 worker(s).');
+    expect(coordinating.lines.some((line) => line.startsWith('Started '))).toBe(false);
+    expect(working.lines).toContain("Reaching the coordinator's memory store through the run's artifacts.");
+    expect(working.failures).toEqual(['1 task(s) failed: fail-e.']);
+    expect((await ran()).sort()).toEqual(tasks);
+    expect(published('bored-ci-endpoint-1')).toMatchObject({ store: 'memory', transport: 'artifacts' });
+    expect(published('bored-ci-results-1')).toMatchObject({ results: { a: 'passed', 'fail-e': 'failed' } });
+  });
+
+  it('fails when its store is memory and it opens a tunnel, which reaches no process', async () => {
+    const coordinating = await coordinator({ store: 'memory' }, []);
+    await coordinating.finished;
+
+    expect(coordinating.failures).toEqual([
+      "Input store: memory keeps the queue in the coordinator's process, which workers reach only through the run's artifacts. Use it with tunnel: artifacts, or use store: valkey.",
+    ]);
+  });
+
   it("reaches its workers through the run's artifacts, with no tunnel, when its tunnel is artifacts", async () => {
     const tasks = ['a', 'b', 'c', 'd', 'fail-e'];
     // No free tunnel opens to close before the timeout, and the gate's inputs keep their defaults.
