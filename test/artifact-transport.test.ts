@@ -288,6 +288,33 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     expect(warnings).toEqual([]);
   });
 
+  it('warns when the run has half of the artifacts that GitHub lists, and fails when it has them all', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport({ runArtifacts: 6 });
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const q = new ArtifactQueue(link(), id);
+    // Artifacts of other jobs count too, since the list is the run's.
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-test-'));
+    await writeFile(join(dir, 'other.txt'), 'other');
+    for (const name of ['one', 'two']) await artifacts.uploadArtifact(name, [join(dir, 'other.txt')], dir);
+    server.start();
+    // The call and its reply make four.
+    expect((await q.progress()).total).toBe(1);
+    await vi.waitFor(() => expect(warnings).toHaveLength(1), { timeout: 10_000, interval: 5 });
+    const fewer =
+      'Each worker uploads one for each batch of each process and for each heartbeat, so use fewer workers or processes, larger batches or a longer heartbeat and lease, or a tunnel, such as tunnel: pinggy.';
+    expect(warnings[0]).toMatch(
+      /^The run has [3-5] of the 6 artifacts that GitHub lists for a run, after about 1 minute\(s\)\. Once it has them all, the coordinator sees no more calls of workers and fails\. /,
+    );
+    expect(warnings[0]!.endsWith(fewer)).toBe(true);
+    for (const name of ['three', 'four']) await artifacts.uploadArtifact(name, [join(dir, 'other.txt')], dir);
+    await expect(server.exhausted).rejects.toThrow(
+      `The run has 6 artifacts, as many as GitHub lists for a run, so the coordinator can no longer see the calls of workers. ${fewer}`,
+    );
+    await server.stop();
+    // It said so once.
+    expect(warnings).toHaveLength(1);
+  });
+
   it('skips the replies uploaded before its first call, so a worker that starts late downloads none of them', async () => {
     const { id, artifacts, server, link, store } = transport();
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });

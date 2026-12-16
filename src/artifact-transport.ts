@@ -40,6 +40,9 @@ export const ARTIFACTS = 'artifacts';
 
 // The most artifacts that a job can upload, as GitHub limits them.
 export const ARTIFACTS_PER_JOB = 500;
+// How many artifacts of a run GitHub lists. The coordinator finds the calls of workers in that list, so it sees no more
+// of them once the run has this many, whoever uploaded them.
+export const ARTIFACTS_PER_RUN = 1_000;
 
 // The share of its artifacts that a worker uploads before it warns that it runs out.
 const UPLOADS_WARNING = 0.8;
@@ -201,8 +204,14 @@ export interface ServerOptions {
   // The shortest wait between replies, and how often the coordinator looks for calls.
   replyMs?: number;
   pollMs?: number;
+  // How many artifacts of the run the list holds at most, unless a test gives another.
+  runArtifacts?: number;
   warn: (line: string) => void;
 }
+
+// What a run that nears the artifacts that GitHub lists for it can change.
+const FEWER_ARTIFACTS =
+  'Each worker uploads one for each batch of each process and for each heartbeat, so use fewer workers or processes, larger batches or a longer heartbeat and lease, or a tunnel, such as tunnel: pinggy.';
 
 // The coordinator's end of the transport: it looks for calls, runs them against its store, and uploads the answers.
 export class ArtifactServer {
@@ -219,7 +228,12 @@ export class ArtifactServer {
   private loop?: Promise<void>;
   // Whether the coordinator could not reach the run's artifacts at its last poll, which it warns about once.
   private failing = false;
-  // Fails once the coordinator has no replies left, so that it fails at once instead of waiting for its timeout.
+  // When the coordinator began, from which it says how fast the run's artifacts add up.
+  private readonly began = Date.now();
+  // Whether it warned that the run has half of the artifacts that GitHub lists for it.
+  private crowded = false;
+  // Fails once the coordinator has no replies left, or once the run has as many artifacts as GitHub lists, so that it
+  // fails at once instead of waiting for its timeout.
   private exhaust!: (error: Error) => void;
   readonly exhausted = new Promise<never>((_, reject) => (this.exhaust = reject));
   // Whether a worker waits for the answer to its finish, which goes in the next reply however recently the last went,
@@ -275,6 +289,23 @@ export class ArtifactServer {
   // Runs the calls that workers sent since the last poll, each worker's in order.
   async poll(): Promise<void> {
     const { artifacts } = await this.options.artifacts.listArtifacts();
+    const { runArtifacts = ARTIFACTS_PER_RUN } = this.options;
+    if (artifacts.length >= runArtifacts) {
+      // The list holds no more than this, so calls that came since may be missing from it, and those that follow are.
+      this.exhaust(
+        new Error(
+          `The run has ${runArtifacts} artifacts, as many as GitHub lists for a run, so the coordinator can no longer see the calls of workers. ${FEWER_ARTIFACTS}`,
+        ),
+      );
+      return;
+    }
+    if (!this.crowded && artifacts.length >= runArtifacts / 2) {
+      this.crowded = true;
+      const minutes = Math.max(1, Math.round((Date.now() - this.began) / 60_000));
+      this.options.warn(
+        `The run has ${artifacts.length} of the ${runArtifacts} artifacts that GitHub lists for a run, after about ${minutes} minute(s). Once it has them all, the coordinator sees no more calls of workers and fails. ${FEWER_ARTIFACTS}`,
+      );
+    }
     const byClient = new Map<string, { seq: number; id: number }[]>();
     for (const artifact of artifacts) {
       const call = this.names.parseCall(artifact.name);
