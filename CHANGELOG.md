@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (Next)
+## 0.9.0 (2026/12/16)
 
 - [#172](https://github.com/dblock/bored-ci/pull/172): Fixed `tunnel: artifacts` filling the 1,000 artifacts that GitHub lists for a run with its calls, after which the coordinator no longer saw new calls and finished with tasks that had not run. The coordinator deletes each call once it has run it, four at a time, tries again while GitHub does not find a call that was just uploaded, and warns when the run nears 1,000 artifacts, with what uploaded them - [@sferik](https://github.com/sferik).
 - [#169](https://github.com/dblock/bored-ci/pull/169): With `tunnel: artifacts`, the coordinator fails with the reason when the run has the 1,000 artifacts that GitHub lists, instead of taking its workers for lost - [@dblock](https://github.com/dblock).
@@ -13,7 +13,6 @@
 - [#180](https://github.com/dblock/bored-ci/pull/180): With `tunnel: artifacts`, workers upload heartbeats apart from their other calls, since an upload that hung for minutes got live workers taken for lost - [@dblock](https://github.com/dblock).
 - [#183](https://github.com/dblock/bored-ci/pull/183): With `tunnel: artifacts`, a worker starts and stops in fewer calls that wait for an answer, about 10 seconds sooner before its first test - [@dblock](https://github.com/dblock).
 - [#184](https://github.com/dblock/bored-ci/pull/184): With `tunnel: artifacts`, the coordinator downloads the first heartbeat of a worker only, so its polls stay short while many workers run - [@dblock](https://github.com/dblock).
-- Your contribution here.
 
 ## 0.8.0 (2026/12/15)
 
