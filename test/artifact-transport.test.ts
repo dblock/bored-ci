@@ -409,6 +409,25 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('fails at once when the run has as many artifacts as GitHub lists', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport({ listed: 5 });
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    server.start();
+    // It answers while the list has room.
+    expect((await new ArtifactQueue(link(), id).progress()).total).toBe(1);
+    const dir = await mkdtemp(join(tmpdir(), 'bored-ci-test-'));
+    await writeFile(join(dir, 'report.txt'), '');
+    for (const name of ['report-1', 'report-2', 'report-3', 'report-4']) {
+      await artifacts.uploadArtifact(name, [join(dir, 'report.txt')], dir);
+    }
+    await expect(server.exhausted).rejects.toThrow(
+      "The run has 5 artifacts, as many as GitHub lists, so the coordinator can no longer see the calls of workers. Have the run's other jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.",
+    );
+    await server.stop();
+    // It warned once on the way, when the run neared them.
+    expect(warnings).toHaveLength(1);
+  });
+
   it('tries again to delete a call that GitHub does not find by its name yet, without a warning', async () => {
     const { id, artifacts, server, link, store, warnings } = transport();
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
