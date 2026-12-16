@@ -93,6 +93,7 @@ Reference:
 
 - [Configuration](docs/configuration.md): the inputs and outputs of the actions.
 - [Valkey](docs/stores/valkey.md): the store that holds the queue, and its image.
+- [Memory](docs/stores/memory.md): the store that keeps the queue in the coordinator's process, with no container.
 - [Channel](docs/channel.md): what bored-ci uses of the actions-tunnel library.
 
 ## Contributing

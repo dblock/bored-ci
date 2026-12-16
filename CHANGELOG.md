@@ -7,6 +7,7 @@
 - [#173](https://github.com/dblock/bored-ci/pull/173): With `tunnel: artifacts`, the coordinator no longer takes workers for lost while it is behind on their calls, which failed runs whose workers were alive - [@dblock](https://github.com/dblock).
 - [#174](https://github.com/dblock/bored-ci/pull/174): Workers fail with the reason when their coordinator runs a version of bored-ci that speaks another protocol, such as `bored-ci work` from npm against a newer action - [@dblock](https://github.com/dblock).
 - [#176](https://github.com/dblock/bored-ci/pull/176): Added a queue in the coordinator's memory, which passes the tests of the Valkey store and which no input selects yet - [@dblock](https://github.com/dblock).
+- [#177](https://github.com/dblock/bored-ci/pull/177): Added `store: memory`, which keeps the queue in the coordinator's process, so that a run with `tunnel: artifacts` needs no container, and `bored-ci run --store memory` no Docker - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.8.0 (2026/12/15)

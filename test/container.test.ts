@@ -7,8 +7,9 @@ import { fixed } from './valkey.js';
 // Starts a real container, so it needs Docker and the image, as the coordinator does.
 describe('startContainer', () => {
   it('starts each store on a local port, connects to its queue, and stops it', { timeout: 120_000 }, async () => {
-    for (const kind of Object.values(STORES)) {
-      const container = await startContainer(`${kind.image}:${kind.tag}`, kind.port);
+    // The stores that run an image.
+    for (const kind of Object.values(STORES).filter(({ image }) => image !== undefined)) {
+      const container = await startContainer(`${kind.image}:${kind.tag}`, kind.port!);
       try {
         expect(container.host).toBe('127.0.0.1');
         const queue = await kind.connect(container, 'test', 30_000);
@@ -34,7 +35,7 @@ describe('startContainer', () => {
       const image = `${kind.image}:${kind.tag}`;
       const port = await freePort();
       await pullImage(image);
-      const container = await startContainer(image, kind.port, port);
+      const container = await startContainer(image, kind.port!, port);
       try {
         expect(container.port).toBe(port);
         const queue = await kind.connect({ host: '127.0.0.1', port }, 'test', 30_000);
