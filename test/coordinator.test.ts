@@ -70,6 +70,32 @@ describe('coordinate', () => {
     expect(lines).toContain(`Worker ${lost} stopped sending heartbeats, so its tasks are back on the queue.`);
   });
 
+  it('takes no worker for lost while it has not heard everything that workers sent', async () => {
+    const q = queue();
+    await q.fill(['a', 'b'], { batching: fixed(2), retries: 0 });
+    const late = await q.register({ job: 'worker', runner: 'late' }, 1);
+    await q.take(late, fixed(2));
+    const lines: string[] = [];
+    let caughtUp = false;
+    const coordinating = coordinate(q, {
+      workers: 1,
+      timeoutMs: 10_000,
+      signalSeconds: 1,
+      caughtUp: () => caughtUp,
+      log: (line) => lines.push(line),
+    });
+    // Its lease of a second ran out, but its heartbeats may be among what the coordinator has yet to hear.
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    expect(lines).toEqual(['Completed 0 of 2 task(s); 0 of 1 worker(s) finished.']);
+    // Once the coordinator has caught up and still has no heartbeat, the worker is lost.
+    caughtUp = true;
+    expect(await coordinating).toEqual({
+      ok: false,
+      message: '2 task(s) did not run, because every worker finished or was lost.',
+    });
+    expect(lines).toContain(`Worker ${late} stopped sending heartbeats, so its tasks are back on the queue.`);
+  });
+
   it('without a number of workers, succeeds once every task is final and every registered worker is done', async () => {
     const q = queue();
     await q.fill(['a', 'b', 'c'], { batching: fixed(1), retries: 0 });

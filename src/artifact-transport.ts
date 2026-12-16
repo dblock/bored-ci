@@ -62,6 +62,11 @@ const DELETIONS_WAIT_MS = 5_000;
 const DELETE_ATTEMPTS = 5;
 const DELETE_RETRY_MS = 2_000;
 
+// The lease of a worker, in seconds, until the coordinator hears of one, and how long a poll takes before the
+// coordinator says so.
+const DEFAULT_LEASE_SECONDS = 30;
+const SLOW_POLL_MS = 5_000;
+
 // The share of its artifacts that a worker uploads before it warns that it runs out.
 const UPLOADS_WARNING = 0.8;
 
@@ -227,7 +232,12 @@ export interface ServerOptions {
   listed?: number;
   deleteRetryMs?: number;
   deletionsWaitMs?: number;
+  // How recently the coordinator must have listed the calls that it ran to be caught up, unless a third of the
+  // shortest lease of the workers says, and how long a poll may take before the coordinator says that it did.
+  caughtUpMs?: number;
+  slowPollMs?: number;
   warn: (line: string) => void;
+  log?: (line: string) => void;
 }
 
 // The coordinator's end of the transport: it looks for calls, runs them against its store, and uploads the answers.
@@ -264,6 +274,10 @@ export class ArtifactServer {
   // which it each warns about once.
   private undeleted = false;
   private crowded = false;
+  // When the last poll that ran every call it listed began, and the shortest lease that a worker asked for, in
+  // seconds, from which the coordinator knows whether it is caught up.
+  private listedAt = 0;
+  private lease?: number;
 
   constructor(private readonly options: ServerOptions) {
     this.names = names(options.id, options.attempt ?? runAttempt());
@@ -298,7 +312,16 @@ export class ArtifactServer {
   private async run(): Promise<void> {
     while (!this.stopping) {
       try {
+        const began = Date.now();
         await this.poll();
+        // It ran every call that the run held when the poll began.
+        this.listedAt = began;
+        const took = Date.now() - began;
+        if (took >= (this.options.slowPollMs ?? SLOW_POLL_MS)) {
+          this.options.log?.(
+            `The coordinator took ${Math.round(took / 1000)} seconds to run the calls of workers, so it heard of their heartbeats late, and takes none for lost until it has caught up.`,
+          );
+        }
         await this.reply(false);
         this.failing = false;
       } catch (error) {
@@ -308,6 +331,15 @@ export class ArtifactServer {
       }
       await sleep(this.options.pollMs ?? 500);
     }
+  }
+
+  // Whether the coordinator ran, a moment ago, every call that workers had sent. A worker's heartbeat is a call, and
+  // its lease starts when the coordinator runs it, so while the coordinator is behind, a worker whose lease ran out
+  // may have sent heartbeats that it has yet to run, and is not lost. The moment is a third of the shortest lease of
+  // the workers, which leaves the rest for a heartbeat to be sent and uploaded.
+  caughtUp(): boolean {
+    const moment = this.options.caughtUpMs ?? ((this.lease ?? DEFAULT_LEASE_SECONDS) * 1000) / 3;
+    return Date.now() - this.listedAt <= moment;
   }
 
   // Runs the calls that workers sent since the last poll, each worker's in order.
@@ -432,6 +464,9 @@ export class ArtifactServer {
     // A worker that stands by renews its mark after three round trips and a poll, which take far longer here than
     // through a tunnel, and longer as replies grow apart, so the mark lasts for that too, as long as the wait between
     // replies could double.
+    if ((method === 'register' || method === 'heartbeat') && typeof given[1] === 'number') {
+      this.lease = Math.min(this.lease ?? Infinity, given[1]);
+    }
     if (method === 'standby' && typeof given[1] === 'number') {
       const roundTripMs = 2 * (this.interval() ?? 0) + ROUND_TRIP_MS;
       given[1] += Math.ceil((3 * roundTripMs) / 1000);

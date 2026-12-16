@@ -288,6 +288,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
         budget,
         replyMs: REPLY_MS,
         warn: core.warning,
+        log: core.info,
       });
       relay.start();
       stopwatch.lap('ready');
@@ -318,6 +319,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
       ...(expected === undefined ? {} : { expected }),
       tasks: listed.length,
       timeoutMs: timeoutSeconds * 1000,
+      // Through the run's artifacts, the heartbeats of workers wait for the coordinator to run them.
+      caughtUp: () => relay?.caughtUp() ?? true,
       log: (name) => labelled(name).info,
     });
     // Without replies left, workers can no longer hear from the coordinator, so it fails at once. The queues that it
