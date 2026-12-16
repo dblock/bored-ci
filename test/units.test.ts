@@ -462,6 +462,12 @@ describe('endpoint', () => {
     );
   });
 
+  it('parses whether the coordinator runs heartbeats that come apart from the other calls', () => {
+    expect(parseEndpoint(JSON.stringify({ ...endpoint('none'), heartbeats: 'apart' })).beats).toBe(true);
+    expect(parseEndpoint(JSON.stringify({ ...endpoint('none'), heartbeats: 'other' })).beats).toBeUndefined();
+    expect(parseEndpoint(JSON.stringify(endpoint('none'))).beats).toBeUndefined();
+  });
+
   it('parses the certificate that the gate speaks TLS with', () => {
     const cert = '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIJAKHBfpegPjMC\n-----END CERTIFICATE-----\n';
     const text = JSON.stringify({ ...endpoint('oidc'), cert });

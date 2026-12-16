@@ -314,6 +314,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
       await publishChannelEndpoint(id, { host: ARTIFACTS, port: 0 }, 'none', [STORE_SERVICE], undefined, {
         ...extra,
         transport: ARTIFACTS,
+        heartbeats: 'apart',
       });
     }
     published = true;
