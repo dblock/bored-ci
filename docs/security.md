@@ -114,4 +114,4 @@ The line that the job answers with is the name of the service that it wants, whi
 
 A token works for one challenge alone, and the tunnel only carries it inside TLS, so someone on its path cannot see it to use it again.
 
-Workers connect to Valkey through a passage: a local port on their own runner that answers the gate for each connection and then carries it through. The coordinator checks its own tunnel the same way before it publishes the address.
+Workers connect to the store, Valkey or the [memory](stores/memory.md) store that the coordinator serves, through a passage: a local port on their own runner that answers the gate for each connection and then carries it through. The coordinator checks its own tunnel the same way before it publishes the address.

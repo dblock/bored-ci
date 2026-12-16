@@ -23,7 +23,7 @@ import { ARTIFACTS } from './artifact-transport.js';
 import { checkProtocol, parseEndpoint, SCOPE, STORE_SERVICE, type Published } from './endpoint.js';
 import type { Github, Run } from './github.js';
 import type { Lease } from './inputs.js';
-import { queueKey, type Queue } from './queue.js';
+import { queueKey, type WorkerQueue } from './queue.js';
 import { processEnv } from './processes.js';
 import { runCommand } from './runners.js';
 import { findStore } from './stores/index.js';
@@ -634,9 +634,9 @@ async function localWorker(
   const { index, log, env } = slot;
   const job = count === 1 ? 'work' : `work #${index}`;
   let batches = 0;
-  let queue: Queue | undefined;
+  let queue: WorkerQueue | undefined;
   try {
-    queue = await findStore(published.store).connect(address, queueKey(options.name, undefined, '/'), 60_000);
+    queue = await findStore(published.store).worker(address, queueKey(options.name, undefined, '/'), 60_000);
     const result = await work(queue, {
       info: {
         job,

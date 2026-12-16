@@ -25,7 +25,9 @@ import {
   type LocalWorkerOptions,
   type Filter,
 } from '../src/local-worker.js';
+import { IN_PROCESS, memoryStore } from '../src/stores/index.js';
 import { connectValkey } from '../src/stores/valkey.js';
+import { freePort } from '../src/util.js';
 import { coordinate } from '../src/coordinator.js';
 import { work } from '../src/worker.js';
 import { FakeGithub, run } from './helpers/github.js';
@@ -92,7 +94,14 @@ function sshKey() {
 
 // A coordinator's side of a run: a gate in front of the test store that lets the user in, the endpoint it published, and
 // a connection to the queue for the coordinator.
-async function hosted(blob: Buffer, extra: Record<string, string>) {
+async function hosted(blob: Buffer, extra: Record<string, string>, memory = false) {
+  // The memory store serves its queues on a port of its own, where the test store of Valkey listens on its.
+  const store = memoryStore();
+  const port = memory ? await freePort() : endpoint.port;
+  if (memory) {
+    const server = await store.serve!(port);
+    closers.push(() => server.close());
+  }
   const artifacts = new MemoryArtifacts();
   const here = temporary();
   const channel: HostedChannel = hostChannel({
@@ -102,7 +111,7 @@ async function hosted(blob: Buffer, extra: Record<string, string>) {
     allow: ['dblock'],
     sshKeys: async () => [blob],
     tunnel: { kind: loopback, server: 'localhost' },
-    services: { [STORE_SERVICE]: endpoint.port },
+    services: { [STORE_SERVICE]: port },
     scope: SCOPE,
     keyCache: new MemoryCache(here),
     cacheAvailable: true,
@@ -114,8 +123,10 @@ async function hosted(blob: Buffer, extra: Record<string, string>) {
     artifacts: artifacts.client(),
   });
   closers.push(() => channel.close());
-  await channel.publish({ store: 'valkey', ...extra });
-  const queue = await connectValkey((await channel.reach())[STORE_SERVICE]!, 'queue', 5_000);
+  await channel.publish({ store: memory ? 'memory' : 'valkey', ...extra });
+  const queue = memory
+    ? await store.connect(IN_PROCESS, 'queue', 5_000)
+    : await connectValkey((await channel.reach())[STORE_SERVICE]!, 'queue', 5_000);
   closers.push(() => queue.close());
   const [published] = [...artifacts.artifacts.values()];
   return { queue, text: [...published!.files.values()][0]!, artifacts };
@@ -215,6 +226,41 @@ describe('help with a run', { timeout: 60_000 }, () => {
     const { dir, sha } = repository();
     const key = sshKey();
     const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' });
+    const record = join(temporary(), 'record');
+    const github = new FakeGithub();
+    github.runs = [run({ sha })];
+    github.artifacts.set('queue-endpoint-1', text);
+    await queue.fill(['a', 'b', 'c'], { batching: fixed(3), retries: 0 });
+    const { given, logs, controller } = options(github, {
+      key: key.file,
+      prepare: from(dir),
+      environment: { RECORD: record, PAUSE: '60' },
+    });
+    const helping = runLocalWorker(given);
+    await vi.waitFor(() => expect(readFileSync(record, 'utf8')).toContain('c|'), { timeout: 20_000, interval: 20 });
+    // Ctrl-C: the batch in flight is stopped and not reported, and the local worker stops sending heartbeats.
+    controller.abort();
+    expect(await helping).toBe(0);
+    expect(logs.join('\n')).toContain('goes back to the queue when its lease ends, in about 2 seconds');
+    const coordinating = coordinate(queue, { workers: 1, timeoutMs: 30_000, signalSeconds: 1, log: () => undefined });
+    const ran: string[] = [];
+    await work(queue, {
+      info: { job: 'worker', runner: 'ci' },
+      run: async (batch) => (ran.push(...batch), { failed: [] }),
+      heartbeatSeconds: 30,
+      heartbeatIntervalMs: 1_000,
+      pollMs: 100,
+      log: () => undefined,
+    });
+    expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 1 worker(s).' });
+    expect(ran).toEqual(['a', 'b', 'c']);
+    expect((await queue.summary()).workers[0]).toMatchObject({ job: 'work', status: 'lost', optional: true });
+  });
+
+  it('helps a run whose store is in the memory of its coordinator, through the gate, and goes back to its queue', async () => {
+    const { dir, sha } = repository();
+    const key = sshKey();
+    const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' }, true);
     const record = join(temporary(), 'record');
     const github = new FakeGithub();
     github.runs = [run({ sha })];

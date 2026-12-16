@@ -33,6 +33,7 @@ import { describeOptions, queueOptions } from '../settings.js';
 import { pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
 import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { IN_PROCESS, parseStore } from '../stores/index.js';
+import type { WireServer } from '../stores/wire.js';
 import { renderSummary } from '../summary.js';
 import type { Timings } from '../timings.js';
 
@@ -171,11 +172,6 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const { command: list, split } = await parseList(input, process.cwd(), custom);
   const { expected, timeoutSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults } = inputs();
   const { image } = store;
-  if (image === undefined && tunnel) {
-    throw new Error(
-      `Input store: ${store.kind.name} keeps the queue in the coordinator's process, which workers reach only through the run's artifacts. Use it with tunnel: artifacts, or use store: valkey.`,
-    );
-  }
   const expiresMinutes = tunnel?.kind.expiresMinutes;
   if (expiresMinutes !== undefined && timeoutSeconds >= expiresMinutes * 60) {
     core.warning(
@@ -210,10 +206,15 @@ async function main(id: string, label: string | undefined): Promise<void> {
         time: (phase, work) => stopwatch.time(phase, work),
       })
     : undefined;
-  // A store without an image is in this process, and starts nothing.
+  // A store without an image is in this process, and starts no container. For a tunnel to lead to it, it serves its
+  // queues on the port.
+  let served: WireServer | undefined;
   const starting =
     image === undefined
-      ? Promise.resolve(undefined)
+      ? (async () => {
+          if (tunnel) served = await stopwatch.time('store', store.kind.serve!(port));
+          return undefined;
+        })()
       : stopwatch
           .time(
             'pull',
@@ -278,7 +279,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     if (channel) {
       const opened = await channel.opened;
       // Workers connect the same way, so the queue must answer through the tunnel before they are told about it.
-      queues.push(await store.kind.connect((await channel.reach())[STORE_SERVICE]!, id, 60_000));
+      (await store.kind.worker((await channel.reach())[STORE_SERVICE]!, id, 60_000)).close();
       stopwatch.lap('ready');
       const endpoint = `${opened.host}:${opened.port}`;
       core.info(`The ${store.kind.name} store is reachable through ${tunnel!.kind.name} at ${endpoint}.`);
@@ -355,6 +356,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     queues.forEach((queue) => queue.close());
     registry?.close();
     await channel?.close();
+    await served?.close();
     if (container) await stopContainer(container).catch((error: unknown) => core.warning(message(error)));
   }
 }
