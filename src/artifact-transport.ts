@@ -245,7 +245,8 @@ export class ArtifactServer {
   private loop?: Promise<void>;
   // Whether the coordinator could not reach the run's artifacts at its last poll, which it warns about once.
   private failing = false;
-  // Fails once the coordinator has no replies left, so that it fails at once instead of waiting for its timeout.
+  // Fails once the coordinator has no replies left, or once the run has as many artifacts as GitHub lists, so that it
+  // fails at once instead of waiting for its timeout.
   private exhaust!: (error: Error) => void;
   readonly exhausted = new Promise<never>((_, reject) => (this.exhaust = reject));
   // Whether a worker waits for the answer to its finish, which goes in the next reply however recently the last went,
@@ -320,6 +321,16 @@ export class ArtifactServer {
       this.options.warn(
         `The run has ${artifacts.length} artifacts, and GitHub lists only ${listed}, so the coordinator may not see the calls of workers that come after them. ${replies} are the coordinator's replies, ${calls} are calls of workers that it has yet to run and delete, one for each heartbeat and batch, and ${artifacts.length - replies - calls} come from the run's other jobs. Have those jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.`,
       );
+    }
+    if (artifacts.length >= listed) {
+      // GitHub lists no more than these, so the calls that follow are missing from the list. Without them the
+      // coordinator would take its workers for lost, so it fails at once and says why.
+      this.exhaust(
+        new Error(
+          `The run has ${listed} artifacts, as many as GitHub lists, so the coordinator can no longer see the calls of workers. Have the run's other jobs upload fewer artifacts, or use a tunnel, such as tunnel: pinggy.`,
+        ),
+      );
+      return;
     }
     const byClient = new Map<string, { seq: number; id: number; name: string }[]>();
     for (const artifact of artifacts) {

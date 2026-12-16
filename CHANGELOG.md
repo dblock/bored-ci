@@ -3,6 +3,7 @@
 ## 0.8.1 (Next)
 
 - [#172](https://github.com/dblock/bored-ci/pull/172): Fixed `tunnel: artifacts` filling the 1,000 artifacts that GitHub lists for a run with its calls, after which the coordinator no longer saw new calls and finished with tasks that had not run. The coordinator deletes each call once it has run it, four at a time, tries again while GitHub does not find a call that was just uploaded, and warns when the run nears 1,000 artifacts, with what uploaded them - [@sferik](https://github.com/sferik).
+- [#169](https://github.com/dblock/bored-ci/pull/169): With `tunnel: artifacts`, the coordinator fails with the reason when the run has the 1,000 artifacts that GitHub lists, instead of taking its workers for lost - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.8.0 (2026/12/15)
