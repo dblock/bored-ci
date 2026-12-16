@@ -393,6 +393,50 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('is caught up a moment after a poll, for a third of the shortest lease of the workers', async () => {
+    const { id, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    // It has run nothing before its first poll.
+    expect(server.caughtUp()).toBe(false);
+    server.start();
+    const q = new ArtifactQueue(link(), id);
+    const worker = await q.register({ job: 'test', runner: 'runner' }, 30);
+    expect(server.caughtUp()).toBe(true);
+    // Another worker has a lease of 3 seconds, so the moment is a second.
+    await q.heartbeat(worker, 3);
+    expect((await q.progress()).total).toBe(1);
+    await server.stop();
+    expect(server.caughtUp()).toBe(true);
+    await sleep(1_100);
+    expect(server.caughtUp()).toBe(false);
+  });
+
+  it('is behind while its polls take long, and says so', async () => {
+    const memory = new MemoryArtifacts();
+    const client = memory.client();
+    const slow = Object.create(client) as typeof client;
+    slow.listArtifacts = async (...args: Parameters<typeof client.listArtifacts>) => {
+      await sleep(150);
+      return client.listArtifacts(...args);
+    };
+    const lines: string[] = [];
+    const { server, warnings } = transport({
+      artifacts: slow,
+      caughtUpMs: 50,
+      slowPollMs: 100,
+      log: (line) => void lines.push(line),
+    });
+    server.start();
+    await vi.waitFor(() => expect(lines.length).toBeGreaterThan(0), { timeout: 10_000, interval: 5 });
+    // Each poll began longer ago than the moment by the time it is done.
+    expect(server.caughtUp()).toBe(false);
+    await server.stop();
+    expect(lines[0]).toBe(
+      'The coordinator took 0 seconds to run the calls of workers, so it heard of their heartbeats late, and takes none for lost until it has caught up.',
+    );
+    expect(warnings).toEqual([]);
+  });
+
   it('warns once when the run nears as many artifacts as GitHub lists', async () => {
     const { artifacts, server, store, warnings } = transport({ listed: 5 });
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });

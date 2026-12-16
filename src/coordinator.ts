@@ -7,6 +7,9 @@ export interface CoordinateOptions {
   workers?: number;
   timeoutMs: number;
   signalSeconds?: number;
+  // Whether the coordinator has heard everything that workers sent, so that a worker without a heartbeat is lost.
+  // Without it, it always has. Through the run's artifacts it may be behind, and then it takes no worker for lost.
+  caughtUp?: () => boolean;
   log: (line: string) => void;
 }
 
@@ -18,11 +21,12 @@ export interface Outcome {
 // Waits until the workers are done, putting lost workers' tasks back on the queue. The outcome is about coordination,
 // not test results: workers fail their own jobs for the tasks that failed.
 export async function coordinate(queue: Queue, options: CoordinateOptions): Promise<Outcome> {
-  const { workers, timeoutMs, signalSeconds = 5, log } = options;
+  const { workers, timeoutMs, signalSeconds = 5, caughtUp = () => true, log } = options;
   const deadline = Date.now() + timeoutMs;
   let last = '';
   for (;;) {
-    for (const id of await queue.requeueLost()) {
+    // A heartbeat that the coordinator has yet to hear of is no missing heartbeat.
+    for (const id of caughtUp() ? await queue.requeueLost() : []) {
       log(`Worker ${id} stopped sending heartbeats, so its tasks are back on the queue.`);
     }
     const { total, completed, done, registered, optional = 0, stopped } = await queue.progress();

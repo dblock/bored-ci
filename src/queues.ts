@@ -30,6 +30,8 @@ export interface QueuesOptions<T extends Opened> {
   timeoutMs: number;
   pollMs?: number;
   signalSeconds?: number;
+  // Whether the coordinator has heard everything that workers sent, as coordinate takes it.
+  caughtUp?: () => boolean;
   log: (name: string | undefined) => (line: string) => void;
 }
 
@@ -52,7 +54,7 @@ interface Running<T extends Opened> {
 // that name none counts once a worker registers with it, or at once when there are no tasks and nothing else to wait
 // for. One timeout bounds them all.
 export async function coordinateQueues<T extends Opened>(options: QueuesOptions<T>): Promise<QueuesOutcome<T>> {
-  const { registry, unnamed, open, expected, tasks, timeoutMs, pollMs = 1_000, signalSeconds, log } = options;
+  const { registry, unnamed, open, expected, tasks, timeoutMs, pollMs = 1_000, signalSeconds, caughtUp, log } = options;
   const deadline = Date.now() + timeoutMs;
   const running = new Map<string | undefined, Running<T>>();
   const start = (name: string | undefined, opened: T): Running<T> => {
@@ -63,6 +65,7 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
         workers: opened.workers,
         timeoutMs: Math.max(deadline - Date.now(), 0),
         ...(signalSeconds === undefined ? {} : { signalSeconds }),
+        ...(caughtUp === undefined ? {} : { caughtUp }),
         log: log(name),
       }).then(
         (outcome) => void (entry.outcome = outcome),
