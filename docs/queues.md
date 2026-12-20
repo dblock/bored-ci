@@ -32,7 +32,7 @@ jobs:
 ```
 
 - [`queues`](configuration.md#coordinator) is how many queues the coordinator waits for, so that it does not finish while the runners of one group are still starting. A worker that names one queue too many fails at once, with the queues that the coordinator has.
-- Without `queues`, the coordinator finishes when every queue it has heard from is done. Workers that ask for another queue after that fail, and say to set `queues`, rather than pass without running anything.
+- Without `queues`, the coordinator finishes when every queue it has heard from is done. Workers that ask for another queue after that fail, and say to set `queues`, rather than pass without running anything. When the coordinator instead timed out before it heard from every queue that `queues` says, such workers say that it timed out, and to raise its `timeout` or run the workflow again.
 - The coordinator's other inputs apply to each queue: `workers` is the number of workers of one queue, and so is a worker's [`jobs`](workers.md#workers), which is otherwise the size of the whole matrix. `timeout` is for all of them together.
 - Each queue has its own section in the summary, its own [timings](../DESIGN.md#timings), and its own results, which [`bored-ci status`](cli.md#status) prints with `--queue`.
 

@@ -105,13 +105,15 @@ export function discoverEndpoint(
 }
 
 // Tells workers that start later that every task has a final result and the coordinator's queues are going away:
-// the queues that workers named, and '' for the one of workers that named none.
+// the queues that workers named, and '' for the one of workers that named none. It also says whether it gave up
+// waiting for queues, rather than finishing every one that it heard from.
 export async function publishDone(
   name: string,
   queues: string[],
+  timedOut = false,
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(doneArtifactName(name), { done: true, queues }, artifacts);
+  await upload(doneArtifactName(name), { done: true, queues, ...(timedOut && { timedOut }) }, artifacts);
 }
 
 // Publishes the results of the run attempt, kept as long as the repository keeps artifacts, for bored-ci status.
@@ -126,13 +128,19 @@ export async function publishResults(
 // Every queue, when a coordinator that is done does not say which queues it finished.
 export const EVERY_QUEUE = 'every';
 
-// The queues that a coordinator that is done finished, with '' for the one of workers that named none, or every queue
-// when it does not say, and undefined when it has not published that it is done. Any error in finding that it is done
-// counts as not done, so that a worker goes on to connect and reports what it finds.
+// What a coordinator that is done finished: its queues, with '' for the one of workers that named none, or every queue
+// when it does not say, and whether it timed out before it heard from all of them.
+export interface Finished {
+  queues: string[] | typeof EVERY_QUEUE;
+  timedOut: boolean;
+}
+
+// What a coordinator that is done finished, and undefined when it has not published that it is done. Any error in
+// finding that it is done counts as not done, so that a worker goes on to connect and reports what it finds.
 export async function finishedQueues(
   name: string,
   client: ArtifactClient = new DefaultArtifactClient(),
-): Promise<string[] | typeof EVERY_QUEUE | undefined> {
+): Promise<Finished | undefined> {
   let id;
   try {
     ({
@@ -142,10 +150,10 @@ export async function finishedQueues(
     return undefined;
   }
   try {
-    const { queues } = JSON.parse(await downloadFile(client, id)) as { queues?: unknown };
-    return Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE;
+    const { queues, timedOut } = JSON.parse(await downloadFile(client, id)) as { queues?: unknown; timedOut?: unknown };
+    return { queues: Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE, timedOut: timedOut === true };
   } catch {
-    return EVERY_QUEUE;
+    return { queues: EVERY_QUEUE, timedOut: false };
   }
 }
 
