@@ -103,7 +103,9 @@ function names(id: string, attempt: string) {
   return {
     calls,
     replies,
-    call: (client: string, seq: number) => `${calls}${client}-${seq}`,
+    // A worker that sends a call again uploads it under the name of its next copy, since an upload that failed may have
+    // left the name taken.
+    call: (client: string, seq: number, copy = 0) => `${calls}${client}-${seq}${copy > 0 ? `.${copy}` : ''}`,
     // A heartbeat of a worker, which it uploads apart from its other calls.
     beat: (client: string, seq: number) => `${beats}${client}-${seq}`,
     parseBeat: (name: string): { client: string } | undefined => {
@@ -114,10 +116,12 @@ function names(id: string, attempt: string) {
       const named = `${replies}${n}-${clients === LAST ? LAST : clients.join('_')}`;
       return named.length <= NAME_LIMIT ? named : `${replies}${n}-${EVERY}`;
     },
-    // The worker and the number of a call, from its name.
-    parseCall: (name: string): { client: string; seq: number } | undefined => {
-      const match = /^([0-9a-f]+)-(\d+)$/.exec(name.slice(calls.length));
-      return name.startsWith(calls) && match ? { client: match[1]!, seq: Number(match[2]) } : undefined;
+    // The worker, the number of a call and which copy of it it is, from its name.
+    parseCall: (name: string): { client: string; seq: number; copy: number } | undefined => {
+      const match = /^([0-9a-f]+)-(\d+)(?:\.(\d+))?$/.exec(name.slice(calls.length));
+      return name.startsWith(calls) && match
+        ? { client: match[1]!, seq: Number(match[2]), copy: Number(match[3] ?? 0) }
+        : undefined;
     },
     // The number of a reply, and the workers it answers, from its name.
     parseReply: (name: string): { n: number; clients: string[] } | undefined => {
@@ -211,6 +215,23 @@ async function upload(artifacts: ArtifactClient, name: string, content: unknown)
   }
 }
 
+// Whether a request failed because of the network or a busy server, and so may work when tried again. A request that
+// GitHub refuses, such as for a name that exists, will not.
+export function transient(error: unknown): boolean {
+  // The blob storage that holds the content gives its status apart from its message.
+  const { statusCode } = (error ?? {}) as { statusCode?: unknown };
+  if (typeof statusCode === 'number' && (statusCode === 429 || statusCode >= 500)) return true;
+  return /ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE|socket hang up|timed out|request timeout|progress stalled|did not respond|failed after \d+ retries|failed to make request after \d+ attempts|maximum total retry wait|\((5\d\d|429)\)/i.test(
+    message(error),
+  );
+}
+
+// Whether an upload failed because its name is taken. Only one worker uses the names of its calls, so an earlier try
+// landed, such as one whose answer was lost before the client of GitHub's API sent it again by itself.
+function taken(error: unknown): boolean {
+  return /\(409\)/.test(message(error));
+}
+
 // Downloads what an artifact holds. The list of artifacts can name one a moment before it can be downloaded, so a
 // download that finds none tries again.
 export async function download<T>(artifacts: ArtifactClient, id: number, attempts = 10, delayMs = 500): Promise<T> {
@@ -300,6 +321,8 @@ export class ArtifactServer {
   // The calls that the coordinator ran and has yet to delete, and the deleters that delete them, a few at once, which
   // it waits for a while when it stops.
   private doomed: string[] = [];
+  // The names of every call that it deleted or means to, so that none goes twice when the list still names one.
+  private readonly scheduled = new Set<string>();
   private readonly deleters = new Set<Promise<void>>();
   // How many deleters still take calls to delete, which they stop doing at once when none is left.
   private deleting = 0;
@@ -422,11 +445,16 @@ export class ArtifactServer {
         this.delete(name);
       }),
     );
-    const byClient = new Map<string, { seq: number; id: number; name: string }[]>();
+    const byClient = new Map<string, { seq: number; copy: number; id: number; name: string }[]>();
     for (const artifact of artifacts) {
       const call = this.names.parseCall(artifact.name);
-      if (!call || call.seq < (this.next.get(call.client) ?? 1)) continue;
-      const found = { seq: call.seq, id: artifact.id, name: artifact.name };
+      if (!call) continue;
+      // A call that ran, or a copy of one that a worker sent again after an upload that seemed to fail, is run once.
+      if (call.seq < (this.next.get(call.client) ?? 1)) {
+        this.delete(artifact.name);
+        continue;
+      }
+      const found = { seq: call.seq, copy: call.copy, id: artifact.id, name: artifact.name };
       byClient.set(call.client, [...(byClient.get(call.client) ?? []), found]);
     }
     // Every worker's calls are run before the next poll, even when another's fail, so that none runs twice.
@@ -434,7 +462,12 @@ export class ArtifactServer {
       [...byClient].map(async ([client, found]) => {
         // Only the calls that follow those already run, without a gap, since a later one may depend on an earlier.
         const ordered = [];
-        for (const call of found.sort((a, b) => a.seq - b.seq)) {
+        const firsts: typeof found = [];
+        for (const call of found.sort((a, b) => a.seq - b.seq || a.copy - b.copy)) {
+          if (firsts.at(-1)?.seq === call.seq) this.delete(call.name);
+          else firsts.push(call);
+        }
+        for (const call of firsts) {
           if (call.seq !== (this.next.get(client) ?? 1) + ordered.length) break;
           ordered.push(call);
         }
@@ -454,6 +487,8 @@ export class ArtifactServer {
   // Deletes a call that the coordinator ran, without waiting for it, so that the run keeps few enough artifacts for
   // GitHub to list them all. A call that it could not delete stays, and the coordinator skips it, since it ran.
   private delete(name: string): void {
+    if (this.scheduled.has(name)) return;
+    this.scheduled.add(name);
     this.doomed.push(name);
     if (this.deleting >= DELETIONS) return;
     this.deleting += 1;
@@ -631,7 +666,17 @@ export interface LinkOptions {
   warn?: (line: string) => void;
   // Whether the coordinator runs heartbeats that come apart from the other calls, as its endpoint says.
   beats?: boolean;
+  // Whether the coordinator runs a call once however many copies of it come, as its endpoint says. Without it, a worker
+  // uploads each call once, since the coordinator would not see a copy.
+  copies?: boolean;
+  // How long a worker tries a request again when the network fails, and the first pause between tries.
+  retryMs?: number;
+  retryDelayMs?: number;
 }
+
+// What a worker says that it could not do when the network fails.
+const SEND = 'Could not send calls to the coordinator';
+const HEAR = 'Could not read replies from the coordinator';
 
 // A worker's end of the transport, which its queue and registry share: it sends calls in order, and waits for the
 // answers to those that need one.
@@ -753,15 +798,62 @@ export class ArtifactLink {
           this.seq += 1;
           if (!this.spend()) break;
           if (!this.caughtUp) await this.catchUp();
-          await upload(this.options.artifacts, this.names.call(this.client, this.seq), { calls });
+          await this.upload(this.seq, { calls });
         }
       } catch (error) {
-        this.fail(new Error(`Could not send calls to the coordinator: ${message(error)}`));
+        this.fail(new Error(`${SEND}: ${message(error)}`));
       } finally {
         // Nothing runs between the end of the loop and here, so no call can wait unsent.
         this.sending = false;
       }
     })();
+  }
+
+  // Uploads a worker's calls. Each try uses the name of the next copy of the call, since a try that failed may have left
+  // its name taken. The coordinator runs the first copy that it finds and deletes the others. Each try counts as an
+  // upload, since GitHub may count one that failed.
+  private upload(seq: number, content: unknown): Promise<void> {
+    if (!this.options.copies) return upload(this.options.artifacts, this.names.call(this.client, seq), content);
+    return this.retry(
+      SEND,
+      async (copy) => {
+        if (copy > 0 && !this.spend()) throw this.failure!;
+        await upload(this.options.artifacts, this.names.call(this.client, seq, copy), content);
+      },
+      (error) => taken(error) || transient(error),
+    );
+  }
+
+  private async list() {
+    const { artifacts } = await this.retry(HEAR, () => this.options.artifacts.listArtifacts());
+    return artifacts;
+  }
+
+  // Makes a request, and tries it again while the network fails, for up to two minutes after the first failure, with a
+  // pause that doubles. The first try does not count, since it may take minutes to time out. Stops once the link fails
+  // or closes.
+  private async retry<T>(
+    failed: string,
+    request: (copy: number) => Promise<T>,
+    again: (error: unknown) => boolean = transient,
+  ): Promise<T> {
+    const { retryMs = 120_000, retryDelayMs = 1_000, warn } = this.options;
+    let until: number | undefined;
+    for (let copy = 0, delay = retryDelayMs; ; copy += 1, delay = Math.min(delay * 2, 15_000)) {
+      try {
+        return await request(copy);
+      } catch (error) {
+        until ??= Date.now() + retryMs;
+        if (this.failure || !again(error) || Date.now() + delay > until) throw error;
+        if (copy === 0) {
+          warn?.(
+            `${failed}, so this worker tries again for up to ${Math.round(retryMs / 1000)} seconds: ${message(error)}`,
+          );
+        }
+        await sleep(delay);
+        if (this.failure) throw this.failure;
+      }
+    }
   }
 
   private listen(): void {
@@ -802,8 +894,7 @@ export class ArtifactLink {
   // Marks read the replies that were uploaded before the worker's first call, since none of them can answer it, so that
   // a worker that starts late does not download them all.
   private async catchUp(): Promise<void> {
-    const { artifacts } = await this.options.artifacts.listArtifacts();
-    for (const artifact of artifacts) {
+    for (const artifact of await this.list()) {
       const reply = this.names.parseReply(artifact.name);
       if (reply && !reply.clients.includes(LAST)) this.read.add(artifact.id);
     }
@@ -813,8 +904,7 @@ export class ArtifactLink {
   // Reads the replies that answer this worker, in order, once those from before its first call are marked read.
   private async receive(): Promise<void> {
     if (!this.caughtUp) return;
-    const { artifacts } = await this.options.artifacts.listArtifacts();
-    const replies = artifacts
+    const replies = (await this.list())
       .map((artifact) => ({ id: artifact.id, reply: this.names.parseReply(artifact.name) }))
       .filter(({ id, reply }) => reply && !this.read.has(id))
       .filter(({ reply }) => [this.client, EVERY, LAST].some((name) => reply!.clients.includes(name)))
@@ -823,7 +913,9 @@ export class ArtifactLink {
     // once, and reads them in order.
     for (let start = 0; start < replies.length; start += DOWNLOADS) {
       const chunk = replies.slice(start, start + DOWNLOADS);
-      const bodies = await Promise.all(chunk.map(({ id }) => download<Reply>(this.options.artifacts, id)));
+      const bodies = await this.retry(HEAR, () =>
+        Promise.all(chunk.map(({ id }) => download<Reply>(this.options.artifacts, id))),
+      );
       for (const [index, { answers, stopped, nextAt, error }] of bodies.entries()) {
         this.read.add(chunk[index]!.id);
         if (error !== undefined) throw new Error(error);

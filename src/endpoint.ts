@@ -50,6 +50,8 @@ export interface Published extends ChannelEndpoint {
   transport?: string;
   // Whether the coordinator runs heartbeats that workers upload apart from their other calls, through the artifacts.
   beats?: boolean;
+  // Whether the coordinator runs a call once however many copies of it workers upload through the artifacts.
+  copies?: boolean;
   sha?: string;
   repository?: string;
   ref?: string;
@@ -91,6 +93,7 @@ export function parseEndpoint(text: string): Published {
     protocol,
     ...(transport === undefined ? {} : { transport }),
     ...(extra.heartbeats === 'apart' ? { beats: true } : {}),
+    ...(extra.copies === 'once' ? { copies: true } : {}),
     ...(sha === undefined ? {} : { sha }),
     ...(repository === undefined ? {} : { repository }),
     ...(ref === undefined ? {} : { ref }),
