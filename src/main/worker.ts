@@ -156,8 +156,8 @@ async function runQueue(job: Job): Promise<void> {
   const done = async (): Promise<boolean> => {
     const finished = await finishedQueues(id);
     if (finished === undefined) return false;
-    if (finished === EVERY_QUEUE || finished.includes(group ?? '')) return true;
-    throw new Error(missed(group));
+    if (finished.queues === EVERY_QUEUE || finished.queues.includes(group ?? '')) return true;
+    throw new Error(missed(group, finished.timedOut));
   };
   if (await done()) return nothingLeft();
   const store = findStore(endpoint.store);
@@ -233,9 +233,13 @@ async function runQueue(job: Job): Promise<void> {
 }
 
 // Why a worker whose queue the coordinator finished without cannot run.
-function missed(group: string | undefined): string {
-  return group === undefined
-    ? 'The coordinator finished the queues that its workers named, and this worker names none; set its queue input.'
+function missed(group: string | undefined, timedOut: boolean): string {
+  if (group === undefined && timedOut)
+    return 'The coordinator timed out before it heard from every queue, and this worker names none; raise its timeout input, or run the workflow again.';
+  if (group === undefined)
+    return 'The coordinator finished the queues that its workers named, and this worker names none; set its queue input.';
+  return timedOut
+    ? `The coordinator timed out before any worker of the ${group} queue started; raise its timeout input, or run the workflow again.`
     : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.`;
 }
 
@@ -249,7 +253,7 @@ async function join(registry: WorkerRegistry, group: string, settings: QueueSett
     if (!answer.joined) {
       throw new Error(
         answer.reason === 'finished'
-          ? missed(group)
+          ? missed(group, false)
           : `The coordinator has as many queues as its queues input says, ${answer.queues.join(', ')}, so it has none for ${group}.`,
       );
     }

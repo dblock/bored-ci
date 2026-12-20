@@ -2,6 +2,7 @@
 
 ## 0.9.1 (Next)
 
+- [#189](https://github.com/dblock/bored-ci/pull/189): Tell workers that start after the coordinator timed out that it timed out, instead of telling them to set `queues` - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.9.0 (2026/12/16)

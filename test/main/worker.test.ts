@@ -40,6 +40,21 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect(await ran()).toHaveLength(3);
   });
 
+  it('says that the coordinator timed out when it gave up before its queue started', async () => {
+    const coordinating = await coordinator();
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+    // The coordinator that timed out publishes the same queues as one that finished, and says so.
+    const [file] = [...actions.artifacts.artifacts.get('bored-ci-done-1')!.files.keys()] as [string];
+    actions.artifacts.artifacts.get('bored-ci-done-1')!.files.set(file, '{"done":true,"queues":[""],"timedOut":true}');
+    const other = await worker({ queue: 'windows' });
+    await other.finished;
+
+    expect(other.failures).toEqual([
+      'The coordinator timed out before any worker of the windows queue started; raise its timeout input, or run the workflow again.',
+    ]);
+  });
+
   it('runs batches in several processes, each of which says which it is', async () => {
     const coordinating = await coordinator({ batch: '1' }, ['a', 'fail-b', 'c', 'd']);
     const working = await worker({ processes: '2' });

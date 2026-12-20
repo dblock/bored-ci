@@ -253,6 +253,23 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'] });
   });
 
+  it('tells later workers that it timed out before it heard from every queue', async () => {
+    const coordinating = await coordinator({ queues: '2', timeout: '3' });
+    const working = await worker({ queue: 'linux' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], timedOut: true });
+    const late = await worker({ queue: 'windows' });
+    await late.finished;
+    expect(late.failures).toEqual([
+      'The coordinator timed out before any worker of the windows queue started; raise its timeout input, or run the workflow again.',
+    ]);
+    const none = await worker();
+    await none.finished;
+    expect(none.failures[0]).toContain('timed out before it heard from every queue');
+  });
+
   it("warns that the inputs of the gate do nothing through the run's artifacts", async () => {
     const coordinating = await coordinator({ tunnel: 'artifacts', auth: 'none', encrypt: 'false' });
     const working = await worker();

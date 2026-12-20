@@ -47,7 +47,7 @@ The coordinator succeeds once every task has a final result and every worker tha
 
 ## Timeouts
 
-The coordinator fails when the workers have not finished within `timeout` seconds, saying how many workers finished and how many tasks completed. It then stops the tunnel, so workers that are still running lose the queue and fail. Free Pinggy tunnels close after 60 minutes whatever the `timeout`; see [Pinggy](tunnels/pinggy.md).
+The coordinator fails when the workers have not finished within `timeout` seconds, saying how many workers finished and how many tasks completed. It then stops the tunnel, so workers that are still running lose the queue and fail. A worker that starts after that, for a queue that the coordinator never heard from, fails saying that the coordinator timed out. Free Pinggy tunnels close after 60 minutes whatever the `timeout`; see [Pinggy](tunnels/pinggy.md).
 
 ## Running Jobs Again
 

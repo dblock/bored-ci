@@ -31,8 +31,8 @@ describe('publishDone and finishedQueues', () => {
   it('tell workers that the coordinator is done, per run attempt', async () => {
     const artifacts = new MemoryArtifacts();
     expect(await finishedQueues('done', artifacts.client())).toBeUndefined();
-    await publishDone('done', [''], artifacts.client());
-    expect(await finishedQueues('done', artifacts.client())).toEqual(['']);
+    await publishDone('done', [''], false, artifacts.client());
+    expect(await finishedQueues('done', artifacts.client())).toEqual({ queues: [''], timedOut: false });
     expect(await finishedQueues('other', artifacts.client())).toBeUndefined();
     expect(doneArtifactName('done', '2')).toBe('done-done-2');
     expect(artifacts.retention).toEqual([1]);
@@ -40,7 +40,7 @@ describe('publishDone and finishedQueues', () => {
 
   it('count as not done when the artifact service fails', async () => {
     const artifacts = new MemoryArtifacts();
-    await publishDone('done', [''], artifacts.client());
+    await publishDone('done', [''], false, artifacts.client());
     artifacts.failures = 1;
     expect(await finishedQueues('done', artifacts.client())).toBeUndefined();
   });
@@ -155,19 +155,21 @@ describe('finishedQueues', () => {
   it('reads which queues the coordinator finished', async () => {
     const artifacts = new MemoryArtifacts();
     expect(await finishedQueues('done', artifacts.client())).toBeUndefined();
-    await publishDone('done', ['linux', 'windows'], artifacts.client());
-    expect(await finishedQueues('done', artifacts.client())).toEqual(['linux', 'windows']);
-    await publishDone('one', [''], artifacts.client());
-    expect(await finishedQueues('one', artifacts.client())).toEqual(['']);
+    await publishDone('done', ['linux', 'windows'], false, artifacts.client());
+    expect(await finishedQueues('done', artifacts.client())).toEqual({ queues: ['linux', 'windows'], timedOut: false });
+    await publishDone('one', [''], false, artifacts.client());
+    expect(await finishedQueues('one', artifacts.client())).toEqual({ queues: [''], timedOut: false });
+    await publishDone('late', ['linux'], true, artifacts.client());
+    expect(await finishedQueues('late', artifacts.client())).toEqual({ queues: ['linux'], timedOut: true });
   });
 
   it('counts every queue as finished when the coordinator does not say which', async () => {
     const artifacts = new MemoryArtifacts();
-    await publishDone('done', [''], artifacts.client());
+    await publishDone('done', [''], false, artifacts.client());
     artifacts.artifacts.get(doneArtifactName('done'))!.files.set('endpoint.json', '{"done":true}');
-    expect(await finishedQueues('done', artifacts.client())).toBe(EVERY_QUEUE);
+    expect(await finishedQueues('done', artifacts.client())).toEqual({ queues: EVERY_QUEUE, timedOut: false });
     artifacts.artifacts.get(doneArtifactName('done'))!.files.set('endpoint.json', 'not JSON');
-    expect(await finishedQueues('done', artifacts.client())).toBe(EVERY_QUEUE);
+    expect(await finishedQueues('done', artifacts.client())).toEqual({ queues: EVERY_QUEUE, timedOut: false });
   });
 });
 
@@ -177,12 +179,12 @@ describe('previousResults', () => {
   it('finds the latest earlier attempt whose coordinator finished, skipping attempts that replayed', async () => {
     const artifacts = new MemoryArtifacts();
     await publishResults('queue', { ...results, results: { a: 'failed' } }, artifacts.client());
-    await publishDone('queue', [''], artifacts.client());
+    await publishDone('queue', [''], false, artifacts.client());
     // Attempt 1's artifacts are named as such, so publish attempt 2's by hand.
     process.env.GITHUB_RUN_ATTEMPT = '2';
     try {
       await publishResults('queue', results, artifacts.client());
-      await publishDone('queue', [''], artifacts.client());
+      await publishDone('queue', [''], false, artifacts.client());
     } finally {
       delete process.env.GITHUB_RUN_ATTEMPT;
     }
@@ -210,7 +212,7 @@ describe('previousResults', () => {
 
   it('finds nothing, saying why, when the artifacts cannot be read', async () => {
     const artifacts = new MemoryArtifacts();
-    await publishDone('queue', [''], artifacts.client());
+    await publishDone('queue', [''], false, artifacts.client());
     const lines: string[] = [];
     expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
     expect(lines).toEqual([expect.stringMatching(/^Could not read queue-results-1: /)]);

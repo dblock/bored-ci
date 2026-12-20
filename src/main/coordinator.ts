@@ -153,7 +153,9 @@ async function conclude(
         say.warning(`Could not publish the results: ${message(error)}`),
       ),
     ),
-    finished.length > 0 ? publishDone(id, finished).catch((error: unknown) => core.warning(message(error))) : undefined,
+    finished.length > 0
+      ? publishDone(id, finished, missing !== undefined).catch((error: unknown) => core.warning(message(error)))
+      : undefined,
   ]);
   for (const { say, outcome } of results) if (outcome.ok) say.info(outcome.message);
   const failures = [
