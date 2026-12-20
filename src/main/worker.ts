@@ -176,6 +176,7 @@ async function runQueue(job: Job): Promise<void> {
         gone: done,
         warn: core.warning,
         ...(endpoint.beats && { beats: true }),
+        ...(endpoint.copies && { copies: true }),
       });
       if (group !== undefined) await join(new ArtifactRegistry(link), id, group, settings);
       queue = new ArtifactQueue(link, queueKey(id, group, '/'));

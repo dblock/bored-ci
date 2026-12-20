@@ -322,6 +322,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
         ...extra,
         transport: ARTIFACTS,
         heartbeats: 'apart',
+        copies: 'once',
       });
     }
     published = true;

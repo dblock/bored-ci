@@ -1,6 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ArtifactClient } from '@actions/artifact';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ArtifactLink,
@@ -12,6 +13,7 @@ import {
   REGISTRY_METHODS,
   replyCapacityMs,
   replyInterval,
+  transient,
   type LinkOptions,
   type ServerOptions,
 } from '../src/artifact-transport.js';
@@ -46,7 +48,7 @@ function transport(overrides: Partial<ServerOptions> = {}) {
     ...overrides,
   });
   const link = (options: Partial<LinkOptions> = {}) =>
-    new ArtifactLink({ id, artifacts: artifacts.client(), pollMs: 10, gatherMs: 5, ...options });
+    new ArtifactLink({ id, artifacts: artifacts.client(), pollMs: 10, gatherMs: 5, copies: true, ...options });
   // The coordinator's own connection to a queue of it, by the name that workers give.
   const store = async (name = id) => {
     if (!queues.has(name)) queues.set(name, queue(name));
@@ -54,6 +56,9 @@ function transport(overrides: Partial<ServerOptions> = {}) {
   };
   return { id, artifacts, server, link, store, warnings };
 }
+
+// A client of the worker alone, over the same artifacts, so that a test can fail its requests and not the coordinator's.
+const own = (artifacts: MemoryArtifacts) => Object.create(artifacts) as ArtifactClient;
 
 // The names of the artifacts that the transport uploaded, deleted or not: the calls, then the replies.
 function uploads(artifacts: MemoryArtifacts, id: string) {
@@ -901,6 +906,234 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
       'Could not send calls to the coordinator: The artifact service is unavailable.',
     );
     await expect(q.progress()).rejects.toThrow('Could not send calls');
+  });
+
+  it('tries a call again when the network fails, and says so once', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = own(artifacts);
+    const upload = client.uploadArtifact.bind(client);
+    let failures = 2;
+    client.uploadArtifact = (...args) =>
+      failures-- > 0
+        ? Promise.reject(new Error('Failed to CreateArtifact: Unable to make request: ENOTFOUND'))
+        : upload(...args);
+    const q = new ArtifactQueue(
+      link({ artifacts: client, retryDelayMs: 5, warn: (line) => void warnings.push(line) }),
+      id,
+    );
+    server.start();
+    expect((await q.options()).batching).toBeDefined();
+    await server.stop();
+    expect(failures).toBeLessThan(0);
+    expect(warnings.filter((line) => line.startsWith('Could not send calls'))).toHaveLength(1);
+  });
+
+  it('runs a call once that landed although its upload seemed to fail, and deletes its copies', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = own(artifacts);
+    const upload = client.uploadArtifact.bind(client);
+    let landed = 2;
+    // The first two uploads of the call land, and their answers are lost.
+    client.uploadArtifact = async (...args) => {
+      const done = await upload(...args);
+      if (landed-- > 0) throw new Error('Failed to FinalizeArtifact: read ECONNRESET');
+      return done;
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5 }), id);
+    server.start();
+    const registered = await q.register({ job: 'test', runner: 'runner' }, 30);
+    expect(registered).toBeDefined();
+    // The first copy may be answered before the worker sent the last.
+    await vi.waitFor(() =>
+      expect(artifacts.uploaded.filter((name) => /-c-[0-9a-f]+-1(\.\d+)?$/.test(name))).toHaveLength(3),
+    );
+    await vi.waitFor(() => expect([...artifacts.artifacts.keys()].filter((name) => name.includes('-c-'))).toEqual([]));
+    await server.stop();
+    expect((await (await store()).progress()).registered).toBe(1);
+  });
+
+  it('deletes a copy of a call that arrives after the call ran', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const q = new ArtifactQueue(link(), id);
+    server.start();
+    await q.options();
+    const [first] = artifacts.uploaded.filter((name) => name.includes('-c-'));
+    const late = `${first}.1`;
+    artifacts.artifacts.set(late, { id: 9_999, files: new Map() });
+    await vi.waitFor(() => expect(artifacts.artifacts.has(late)).toBe(false), { timeout: 5_000 });
+    await server.stop();
+  });
+
+  it('counts each try of a call as an upload, and fails with its reason when a job has no more', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    client.uploadArtifact = () =>
+      Promise.reject(new Error('Failed to CreateArtifact: Unable to make request: ENOTFOUND'));
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5, uploads: 2 }), id);
+    await expect(q.options()).rejects.toThrow('This worker uploaded all 2 artifacts that a job may upload');
+  });
+
+  it('does not try again a refusal that mentions a number that looks like a status', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    let uploads = 0;
+    client.uploadArtifact = () => {
+      uploads += 1;
+      return Promise.reject(new Error('Failed to CreateArtifact: a job may upload at most 500 artifacts'));
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5 }), id);
+    await expect(q.options()).rejects.toThrow('Could not send calls');
+    expect(uploads).toBe(1);
+  });
+
+  it.each([
+    'Failed to CreateArtifact: Unable to make request: EHOSTUNREACH',
+    'Upload progress stalled.',
+    'Request timeout: /twirp/github.actions.results.api.v1.ArtifactService/CreateArtifact',
+    'Failed to ListArtifacts: Failed to make request after 5 attempts: Failed request: (503) Service Unavailable',
+    'Unable to download and extract artifact: Artifact download failed after 5 retries.',
+    'Blob storage chunk did not respond in 30000ms',
+    'Failed to CreateArtifact: Failed to make request after 5 attempts: Unexpected token \'<\', "<html>" is not valid JSON',
+    "Failed to ListArtifacts: Retry wait of 90000 ms would exceed the maximum total retry wait of 120000 ms: Unexpected token '<'",
+  ])('takes "%s" for a network failure', (error) => {
+    expect(transient(new Error(error))).toBe(true);
+  });
+
+  it('goes by the status that the blob storage gives apart from its message', () => {
+    const answer = (statusCode: number) => Object.assign(new Error('The server is busy.'), { statusCode });
+    expect([503, 429, 403].map((status) => transient(answer(status)))).toEqual([true, true, false]);
+  });
+
+  it('rides out an outage in which uploads, lists and downloads all fail', async () => {
+    const { id, artifacts, server, link, store, warnings } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    // A client of the worker alone, since the coordinator's network works.
+    const failures = { uploadArtifact: 2, listArtifacts: 2, downloadArtifact: 2 };
+    const client = new Proxy(artifacts, {
+      get(target, key) {
+        const value = Reflect.get(target, key) as unknown;
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => {
+          if (key in failures && failures[key as keyof typeof failures]-- > 0) {
+            return Promise.reject(new Error('Unable to make request: ENOTFOUND'));
+          }
+          return (value as (...given: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    }) as unknown as ArtifactClient;
+    const worker = link({ artifacts: client, retryDelayMs: 5, warn: (line) => void warnings.push(line) });
+    server.start();
+    expect((await new ArtifactQueue(worker, id).options()).batching).toBeDefined();
+    // The list of replies fails too, not only the first list, before the worker's first call.
+    failures.listArtifacts = 2;
+    expect((await new ArtifactQueue(worker, id).options()).batching).toBeDefined();
+    await server.stop();
+    expect(Math.max(...Object.values(failures))).toBeLessThanOrEqual(0);
+    expect(warnings.some((line) => line.startsWith('Could not read replies from the coordinator, so'))).toBe(true);
+  });
+
+  it('fails when its lists keep failing, after the time it tries', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    client.listArtifacts = () =>
+      Promise.reject(new Error('Failed to ListArtifacts: Unable to make request: ENOTFOUND'));
+    const q = new ArtifactQueue(link({ artifacts: client, retryMs: 100, retryDelayMs: 20 }), id);
+    await expect(q.options()).rejects.toThrow('Failed to ListArtifacts');
+  });
+
+  it('tries again a call whose first try took longer than the time it tries', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = own(artifacts);
+    const upload = client.uploadArtifact.bind(client);
+    let uploads = 0;
+    client.uploadArtifact = async (...args) => {
+      uploads += 1;
+      if (uploads > 1) return upload(...args);
+      await sleep(300);
+      throw new Error('Failed to CreateArtifact: Request timeout: /twirp/CreateArtifact');
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryMs: 200, retryDelayMs: 5 }), id);
+    server.start();
+    await expect(q.options()).resolves.toBeDefined();
+    expect(uploads).toBe(2);
+    await server.stop();
+  });
+
+  it('stops trying once the link closes', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    let uploads = 0;
+    client.uploadArtifact = () => {
+      uploads += 1;
+      return Promise.reject(new Error('Unable to make request: ENOTFOUND'));
+    };
+    const worker = link({ artifacts: client, retryDelayMs: 500 });
+    const failed = expect(new ArtifactQueue(worker, id).options()).rejects.toThrow('The transport is closed.');
+    await vi.waitFor(() => expect(uploads).toBe(1));
+    worker.close();
+    await failed;
+    await sleep(700);
+    expect(uploads).toBe(1);
+  });
+
+  it('fails a call that its network keeps failing, after the time it tries', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    client.uploadArtifact = () =>
+      Promise.reject(new Error('Failed to CreateArtifact: Unable to make request: ENOTFOUND'));
+    const q = new ArtifactQueue(link({ artifacts: client, retryMs: 100, retryDelayMs: 20 }), id);
+    await expect(q.options()).rejects.toThrow('Could not send calls to the coordinator: Failed to CreateArtifact');
+  });
+
+  it('uploads the next copy of a call when GitHub says that its name is taken', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    const client = own(artifacts);
+    const upload = client.uploadArtifact.bind(client);
+    let first = true;
+    // The first copy lands, its answer is lost, and the library's own retry under the same name is refused.
+    client.uploadArtifact = async (...args) => {
+      const done = await upload(...args);
+      if (!first) return done;
+      first = false;
+      throw new Error(
+        'Failed to CreateArtifact: Received non-retryable error: Failed request: (409) Conflict: an artifact with this name already exists on the workflow run',
+      );
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5 }), id);
+    server.start();
+    await expect(q.options()).resolves.toBeDefined();
+    await server.stop();
+  });
+
+  it('uploads a call once to a coordinator that does not say it runs copies once', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    let uploads = 0;
+    client.uploadArtifact = () => {
+      uploads += 1;
+      return Promise.reject(new Error('Failed to CreateArtifact: Unable to make request: ENOTFOUND'));
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5, copies: false }), id);
+    await expect(q.options()).rejects.toThrow('Could not send calls');
+    expect(uploads).toBe(1);
+  });
+
+  it('does not try again a call that GitHub refuses', async () => {
+    const { id, artifacts, link } = transport();
+    const client = artifacts.client();
+    let uploads = 0;
+    client.uploadArtifact = () => {
+      uploads += 1;
+      return Promise.reject(new Error('Failed to CreateArtifact: (403) Forbidden'));
+    };
+    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5 }), id);
+    await expect(q.options()).rejects.toThrow('Could not send calls');
+    expect(uploads).toBe(1);
   });
 
   it('keeps the answers for the next reply when one cannot be uploaded', async () => {

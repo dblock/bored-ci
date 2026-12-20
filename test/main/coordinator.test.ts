@@ -185,6 +185,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
       store: 'memory',
       transport: 'artifacts',
       heartbeats: 'apart',
+      copies: 'once',
     });
     expect(published('bored-ci-results-1')).toMatchObject({ results: { a: 'passed', 'fail-e': 'failed' } });
   });
