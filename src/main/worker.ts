@@ -9,6 +9,7 @@ import {
   discoverEndpoint,
   EVERY_QUEUE,
   finishedQueues,
+  waitedOut,
   previousResults,
   SCOPE,
   STORE_SERVICE,
@@ -157,7 +158,7 @@ async function runQueue(job: Job): Promise<void> {
     const finished = await finishedQueues(id);
     if (finished === undefined) return false;
     if (finished.queues === EVERY_QUEUE || finished.queues.includes(group ?? '')) return true;
-    throw new Error(missed(group, finished.timedOut));
+    throw new Error(missed(group, finished));
   };
   if (await done()) return nothingLeft();
   const store = findStore(endpoint.store);
@@ -176,7 +177,7 @@ async function runQueue(job: Job): Promise<void> {
         warn: core.warning,
         ...(endpoint.beats && { beats: true }),
       });
-      if (group !== undefined) await join(new ArtifactRegistry(link), group, settings);
+      if (group !== undefined) await join(new ArtifactRegistry(link), id, group, settings);
       queue = new ArtifactQueue(link, queueKey(id, group, '/'));
     } else {
       core.info(`Connecting to the coordinator's ${store.name} store at ${endpoint.host}:${endpoint.port}.`);
@@ -189,7 +190,7 @@ async function runQueue(job: Job): Promise<void> {
         services: [STORE_SERVICE],
       });
       const address = channel.services[STORE_SERVICE]!;
-      if (group !== undefined) await join(await store.workerRegistry(address, id, 60_000), group, settings);
+      if (group !== undefined) await join(await store.workerRegistry(address, id, 60_000), id, group, settings);
       queue = await store.worker(address, queueKey(id, group, '/'), 60_000);
     }
   } catch (error) {
@@ -232,8 +233,20 @@ async function runQueue(job: Job): Promise<void> {
   }
 }
 
+// What a coordinator that is done says about why it left a queue out: that it timed out, and whether the wait for
+// queues that its queue-wait sets was what ran out.
+interface Missed {
+  timedOut: boolean;
+  waited: boolean;
+}
+
 // Why a worker whose queue the coordinator finished without cannot run.
-function missed(group: string | undefined, timedOut: boolean): string {
+function missed(group: string | undefined, { timedOut, waited }: Missed): string {
+  if (waited) {
+    return group === undefined
+      ? 'The coordinator stopped waiting for queues after its queue-wait, and this worker names none; raise its queue-wait input, or run the workflow again.'
+      : `The coordinator stopped waiting for the ${group} queue to start after its queue-wait; raise its queue-wait input, or run the workflow again.`;
+  }
   if (group === undefined && timedOut)
     return 'The coordinator timed out before it heard from every queue, and this worker names none; raise its timeout input, or run the workflow again.';
   if (group === undefined)
@@ -245,7 +258,7 @@ function missed(group: string | undefined, timedOut: boolean): string {
 
 // Asks the coordinator's registry for the queue that this worker names, with the settings it gives for it, and waits
 // until it has filled it. The first worker's settings fill the queue, so a worker that gives others cannot work in it.
-async function join(registry: WorkerRegistry, group: string, settings: QueueSettings): Promise<void> {
+async function join(registry: WorkerRegistry, id: string, group: string, settings: QueueSettings): Promise<void> {
   try {
     const deadline = Date.now() + 120_000;
     // Together, since each waits for an answer: a queue that other workers joined before is ready.
@@ -253,7 +266,7 @@ async function join(registry: WorkerRegistry, group: string, settings: QueueSett
     if (!answer.joined) {
       throw new Error(
         answer.reason === 'finished'
-          ? missed(group, false)
+          ? missed(group, { timedOut: false, waited: await waitedOut(id) })
           : `The coordinator has as many queues as its queues input says, ${answer.queues.join(', ')}, so it has none for ${group}.`,
       );
     }

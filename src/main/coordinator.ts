@@ -15,7 +15,7 @@ import { ARTIFACTS, ARTIFACTS_PER_JOB, ArtifactServer, replyCapacityMs } from '.
 import { freePort, message } from '../util.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { PROTOCOL, publishDone, publishResults, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
+import { PROTOCOL, publishDone, publishResults, publishWaited, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseBatch,
@@ -81,6 +81,7 @@ function inputs() {
   const bail = parseInteger('bail', core.getInput('bail') || '0', 0);
   const standby = parseStandby(core.getInput('standby') || '0', workers);
   const timeoutSeconds = parseInteger('timeout', core.getInput('timeout'), 1);
+  const waitSeconds = parseOptionalInteger('queue-wait', core.getInput('queue-wait'), 1);
   const store = parseStore(core.getInput('store'));
   const tunnel = parseTunnelInput(core.getInput('tunnel'));
   const auth = parseAuth(core.getInput('auth'));
@@ -106,7 +107,7 @@ function inputs() {
       );
     }
   }
-  return { expected, timeoutSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults };
+  return { expected, timeoutSeconds, waitSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults };
 }
 
 // Parses the tunnel input, which is undefined for artifacts, through which workers reach the queue with no tunnel.
@@ -143,6 +144,7 @@ async function conclude(
   results: Awaited<ReturnType<typeof summarize>>,
   phases: Phase[],
   missing: string | undefined,
+  waited: boolean,
 ): Promise<void> {
   // Workers that start after this find the queues gone, so tell them which have nothing left to do, while the
   // results upload, before the queues go away.
@@ -153,8 +155,11 @@ async function conclude(
         say.warning(`Could not publish the results: ${message(error)}`),
       ),
     ),
-    finished.length > 0
-      ? publishDone(id, finished, missing !== undefined).catch((error: unknown) => core.warning(message(error)))
+    // Also when no queue finished but it timed out, so that a worker that starts later says why it has nothing to run.
+    finished.length > 0 || missing !== undefined
+      ? publishDone(id, finished, { timedOut: missing !== undefined, waited }).catch((error: unknown) =>
+          core.warning(message(error)),
+        )
       : undefined,
   ]);
   for (const { say, outcome } of results) if (outcome.ok) say.info(outcome.message);
@@ -172,10 +177,10 @@ async function main(id: string, label: string | undefined): Promise<void> {
   const input = core.getInput('list', { required: true });
   const custom = parseCustomRunner(core.getInput('runner'), process.cwd(), process.env.GITHUB_WORKSPACE);
   const { command: list, split } = await parseList(input, process.cwd(), custom);
-  const { expected, timeoutSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults } = inputs();
+  const { expected, timeoutSeconds, waitSeconds, store, tunnel, auth, encrypt, allow, prefix, defaults } = inputs();
   const { image } = store;
   const expiresMinutes = tunnel?.kind.expiresMinutes;
-  if (expiresMinutes !== undefined && timeoutSeconds >= expiresMinutes * 60) {
+  if (expiresMinutes !== undefined && timeoutSeconds + (waitSeconds ?? 0) >= expiresMinutes * 60) {
     core.warning(
       `Free ${tunnel!.kind.name} tunnels close after ${expiresMinutes} minutes, so workers lose the queue if they run longer than that.`,
     );
@@ -338,6 +343,8 @@ async function main(id: string, label: string | undefined): Promise<void> {
       ...(expected === undefined ? {} : { expected }),
       tasks: listed.length,
       timeoutMs: timeoutSeconds * 1000,
+      ...(waitSeconds === undefined ? {} : { waitMs: waitSeconds * 1000 }),
+      onWaitOver: () => publishWaited(id).catch((error: unknown) => core.warning(message(error))),
       // Through the run's artifacts, the heartbeats of workers wait for the coordinator to run them.
       caughtUp: () => relay?.caughtUp() ?? true,
       log: (name) => labelled(name).info,
@@ -345,13 +352,17 @@ async function main(id: string, label: string | undefined): Promise<void> {
     // Without replies left, workers can no longer hear from the coordinator, so it fails at once. The queues that it
     // then leaves fail as the cleanup closes their connections, and nothing waits for them any more.
     coordinating.catch(() => undefined);
-    const { held, missing } = await (relay ? Promise.race([coordinating, relay.exhausted]) : coordinating);
+    const {
+      held,
+      missing,
+      waited = false,
+    } = await (relay ? Promise.race([coordinating, relay.exhausted]) : coordinating);
     stopwatch.lap('run');
     const results = await summarize(held, listed, label);
     stopwatch.lap('summary');
     const { phases } = stopwatch;
     core.info(`The coordinator spent its time on: ${renderPhases(phases)}.`);
-    await conclude(id, results, phases, missing);
+    await conclude(id, results, phases, missing, waited);
   } finally {
     await Promise.allSettled([starting, channel?.opened]);
     // Workers that wait for an answer get it before the store stops.

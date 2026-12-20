@@ -248,6 +248,77 @@ describe('coordinateQueues', () => {
     expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['linux', true]]);
   });
 
+  it('counts the timeout for each queue from its first worker when it has a wait', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues({ ...options, expected: 2, timeoutMs: 600, waitMs: 8_000 });
+    await worker(id, 'linux');
+    // The second queue starts after the timeout would have passed without a wait.
+    await new Promise((resolve) => setTimeout(resolve, 1_300));
+    await worker(id, 'windows');
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([
+      ['linux', true],
+      ['windows', true],
+    ]);
+  });
+
+  it('refuses queues that join after the wait is over, while another still runs', async () => {
+    const { id, options } = await coordinator();
+    // The first queue has no worker, so it runs until its timeout, which is well after the wait.
+    await options.registry.limit(2);
+    await options.registry.join('linux');
+    let over = 0;
+    const coordinating = coordinateQueues({
+      ...options,
+      expected: 2,
+      timeoutMs: 3_000,
+      waitMs: 300,
+      onWaitOver: async () => void (over += 1),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(over).toBe(1);
+    expect(await valkeyRegistry(id).join('macos')).toEqual({ joined: false, reason: 'finished', queues: ['linux'] });
+    const { held, missing, waited } = await coordinating;
+    expect(missing).toBe('Timed out having heard from 1 of 2 queue(s).');
+    expect(waited).toBe(true);
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['linux', false]]);
+  });
+
+  it('stops waiting for queues that do not start after the wait', async () => {
+    const { id, options } = await coordinator();
+    const started = Date.now();
+    const coordinating = coordinateQueues({ ...options, expected: 2, timeoutMs: 10_000, waitMs: 400 });
+    await worker(id, 'linux');
+    const { held, missing } = await coordinating;
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(missing).toBe('Timed out having heard from 1 of 2 queue(s).');
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['linux', true]]);
+  });
+
+  it('times out a queue that started with no worker finishing, after the timeout and not the wait', async () => {
+    const { options } = await coordinator();
+    await options.registry.join('linux');
+    const started = Date.now();
+    const { held, missing } = await coordinateQueues({ ...options, expected: 1, timeoutMs: 200, waitMs: 60_000 });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['linux', false]]);
+  });
+
+  it('gives up after the wait, not after the timeout, when no worker comes and it expects no number of queues', async () => {
+    const { options } = await coordinator();
+    const started = Date.now();
+    const { missing } = await coordinateQueues({
+      ...options,
+      unnamed: { ...options.unnamed, workers: 2 },
+      timeoutMs: 20_000,
+      waitMs: 300,
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(missing).toBeUndefined();
+  });
+
   it('times out as a coordinator with one queue does when no worker comes', async () => {
     const { options } = await coordinator();
     const unnamed = { ...options.unnamed, workers: 2 };

@@ -3,6 +3,7 @@
 ## 0.9.1 (Next)
 
 - [#189](https://github.com/dblock/bored-ci/pull/189): Tell workers that start after the coordinator timed out that it timed out, instead of telling them to set `queues` - [@dblock](https://github.com/dblock).
+- [#190](https://github.com/dblock/bored-ci/pull/190): Added the `queue-wait` input, so that the wait for scarce runners does not count against `timeout`, which then counts for each queue from its first worker - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.9.0 (2026/12/16)

@@ -28,6 +28,12 @@ export interface QueuesOptions<T extends Opened> {
   // The number of tasks in each queue.
   tasks: number;
   timeoutMs: number;
+  // How long to wait to hear from the queues that it expects, when that is not the timeout. With it, the timeout counts
+  // for each queue from when the coordinator hears from it, so that the wait for a worker to start is not part of it.
+  waitMs?: number;
+  // Called once when the wait is over and the coordinator stops queues from joining, so that workers that ask later hear
+  // why they were refused.
+  onWaitOver?: () => Promise<void>;
   pollMs?: number;
   signalSeconds?: number;
   // Whether the coordinator has heard everything that workers sent, as coordinate takes it.
@@ -39,6 +45,8 @@ export interface QueuesOutcome<T extends Opened> {
   held: Held<T>[];
   // Why the coordinator stopped before it heard from every queue it expected, if it did.
   missing?: string;
+  // Whether the wait ran out before the coordinator heard from every queue that it expects.
+  waited?: boolean;
 }
 
 interface Running<T extends Opened> {
@@ -52,18 +60,32 @@ interface Running<T extends Opened> {
 // Coordinates every queue that workers ask for, filling each when its first worker joins, until as many as expected
 // are done, or else until every queue it heard from is done, when it stops more from joining. The queue of workers
 // that name none counts once a worker registers with it, or at once when there are no tasks and nothing else to wait
-// for. One timeout bounds them all.
+// for. Without a wait, one timeout bounds them all; with one, it bounds the wait for the queues, and each queue has
+// the timeout from when its first worker joins.
 export async function coordinateQueues<T extends Opened>(options: QueuesOptions<T>): Promise<QueuesOutcome<T>> {
-  const { registry, unnamed, open, expected, tasks, timeoutMs, pollMs = 1_000, signalSeconds, caughtUp, log } = options;
-  const deadline = Date.now() + timeoutMs;
+  const {
+    registry,
+    unnamed,
+    open,
+    expected,
+    tasks,
+    timeoutMs,
+    waitMs,
+    onWaitOver,
+    pollMs = 1_000,
+    signalSeconds,
+    caughtUp,
+    log,
+  } = options;
+  const deadline = Date.now() + (waitMs ?? timeoutMs);
   const running = new Map<string | undefined, Running<T>>();
-  const start = (name: string | undefined, opened: T): Running<T> => {
+  const start = (name: string | undefined, opened: T, limitMs?: number): Running<T> => {
     const entry: Running<T> = {
       ...(name === undefined ? {} : { name }),
       opened,
       done: coordinate(opened.queue, {
         workers: opened.workers,
-        timeoutMs: Math.max(deadline - Date.now(), 0),
+        timeoutMs: limitMs ?? (waitMs === undefined ? Math.max(deadline - Date.now(), 0) : timeoutMs),
         ...(signalSeconds === undefined ? {} : { signalSeconds }),
         ...(caughtUp === undefined ? {} : { caughtUp }),
         log: log(name),
@@ -80,13 +102,17 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
       if (outcome === undefined) throw error;
       return { ...(name === undefined ? {} : { name }), opened, outcome };
     });
-  for (;;) {
+  // Fills and starts each queue that workers asked for and the coordinator has yet to hear of.
+  const admit = async () => {
     for (const name of await registry.joined()) {
       if (running.has(name)) continue;
       const opened = await open(name);
       await registry.ready(name);
       start(name, opened);
     }
+  };
+  for (;;) {
+    await admit();
     if (!running.has(undefined)) {
       const nothing = tasks === 0 && expected === undefined && running.size === 0;
       if (nothing || (await unnamed.queue.progress()).registered > 0) start(undefined, unnamed);
@@ -97,15 +123,28 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
     const named = entries.filter((entry) => entry.name !== undefined).length;
     const enough = entries.length >= (expected ?? 1);
     if (enough && entries.every((entry) => entry.outcome) && (await registry.finish(named))) return { held: held() };
-    if (Date.now() >= deadline) {
+    // Once it has heard from every queue that it expects, each queue's own timeout bounds the rest.
+    if (Date.now() >= deadline && (waitMs === undefined || !enough)) {
       // Without any queue, the one of workers that name none says what it waited for.
-      if (entries.length === 0 && expected === undefined) entries.push(start(undefined, unnamed));
-      await Promise.all(entries.map((entry) => entry.done));
-      await registry.finish(named).catch(() => false);
+      if (entries.length === 0 && expected === undefined) entries.push(start(undefined, unnamed, 0));
+      const named = () => [...running.values()].filter((entry) => entry.name !== undefined).length;
+      if (waitMs !== undefined) {
+        // The queues that are running may take their whole timeout, so refuse more now, at once and with the reason,
+        // instead of letting a queue join that nothing would fill. A queue that joined meanwhile still runs.
+        await onWaitOver?.().catch(() => undefined);
+        do await admit();
+        while (!(await registry.finish(named())));
+      }
+      const all = [...running.values()];
+      await Promise.all(all.map((entry) => entry.done));
+      await registry.finish(named()).catch(() => false);
       return {
         held: held(),
-        ...(entries.length < (expected ?? 1)
-          ? { missing: `Timed out having heard from ${entries.length} of ${expected} queue(s).` }
+        ...(all.length < (expected ?? 1)
+          ? {
+              missing: `Timed out having heard from ${all.length} of ${expected} queue(s).`,
+              ...(waitMs === undefined ? {} : { waited: true }),
+            }
           : {}),
       };
     }

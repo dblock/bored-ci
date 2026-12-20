@@ -15,6 +15,10 @@ export const SCOPE = 'bored-ci';
 // The artifact that the coordinator publishes when it stops, so that workers that start later exit at once.
 export const doneArtifactName = artifactOf('done');
 
+// The artifact that the coordinator publishes when its queue-wait is over and it refuses more queues, while the queues
+// that it heard from still run, so that workers it refuses say why.
+export const waitedArtifactName = artifactOf('waited');
+
 // The artifact that holds the results of a run attempt, which bored-ci status reads.
 export const resultsArtifactName = artifactOf('results');
 
@@ -110,10 +114,32 @@ export function discoverEndpoint(
 export async function publishDone(
   name: string,
   queues: string[],
-  timedOut = false,
+  why: { timedOut?: boolean; waited?: boolean } = {},
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
-  await upload(doneArtifactName(name), { done: true, queues, ...(timedOut && { timedOut }) }, artifacts);
+  await upload(
+    doneArtifactName(name),
+    { done: true, queues, ...(why.timedOut && { timedOut: true }), ...(why.waited && { waited: true }) },
+    artifacts,
+  );
+}
+
+// Tells workers that the coordinator's queue-wait is over, so that the queues it has not heard from will not start.
+export async function publishWaited(
+  name: string,
+  artifacts: ArtifactClient = new DefaultArtifactClient(),
+): Promise<void> {
+  await upload(waitedArtifactName(name), { waited: true }, artifacts);
+}
+
+// Whether the coordinator published that its queue-wait is over. Any error counts as no.
+export async function waitedOut(name: string, client: ArtifactClient = new DefaultArtifactClient()): Promise<boolean> {
+  try {
+    await client.getArtifact(waitedArtifactName(name));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Publishes the results of the run attempt, kept as long as the repository keeps artifacts, for bored-ci status.
@@ -133,6 +159,8 @@ export const EVERY_QUEUE = 'every';
 export interface Finished {
   queues: string[] | typeof EVERY_QUEUE;
   timedOut: boolean;
+  // Whether it was the coordinator's queue-wait that ran out.
+  waited: boolean;
 }
 
 // What a coordinator that is done finished, and undefined when it has not published that it is done. Any error in
@@ -150,10 +178,18 @@ export async function finishedQueues(
     return undefined;
   }
   try {
-    const { queues, timedOut } = JSON.parse(await downloadFile(client, id)) as { queues?: unknown; timedOut?: unknown };
-    return { queues: Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE, timedOut: timedOut === true };
+    const { queues, timedOut, waited } = JSON.parse(await downloadFile(client, id)) as {
+      queues?: unknown;
+      timedOut?: unknown;
+      waited?: unknown;
+    };
+    return {
+      queues: Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE,
+      timedOut: timedOut === true,
+      waited: waited === true,
+    };
   } catch {
-    return { queues: EVERY_QUEUE, timedOut: false };
+    return { queues: EVERY_QUEUE, timedOut: false, waited: false };
   }
 }
 
