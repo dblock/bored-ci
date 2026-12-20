@@ -28,6 +28,8 @@ inputs:
   timeout:
     description: How long to wait for all workers to finish before failing, in seconds.
     default: '1800'
+  queue-wait:
+    description: How long to wait for the first worker of each queue to start, in seconds. With it, timeout counts for each queue from when its first worker starts.
   name:
     description: Names the coordinator, to run more than one in a workflow; its workers use the same name. With the id input, it is only a label in the summary.
     default: bored-ci

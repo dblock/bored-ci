@@ -270,6 +270,33 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(none.failures[0]).toContain('timed out before it heard from every queue');
   });
 
+  it('gives up on queues that do not start after its queue-wait, not after its timeout', async () => {
+    const coordinating = await coordinator({ queues: '2', timeout: '600', 'queue-wait': '2' });
+    const working = await worker({ queue: 'linux' });
+    await Promise.all([coordinating.finished, working.finished]);
+
+    expect(coordinating.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], timedOut: true, waited: true });
+    const late = await worker({ queue: 'windows' });
+    await late.finished;
+    expect(late.failures).toEqual([
+      'The coordinator stopped waiting for the windows queue to start after its queue-wait; raise its queue-wait input, or run the workflow again.',
+    ]);
+  });
+
+  it('tells later workers that its queue-wait ran out when it heard from no queue', async () => {
+    const coordinating = await coordinator({ queues: '2', timeout: '600', 'queue-wait': '1' });
+    await coordinating.finished;
+
+    expect(coordinating.failures).toEqual(['Timed out having heard from 0 of 2 queue(s).']);
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [], timedOut: true, waited: true });
+    const late = await worker({ queue: 'windows' });
+    await late.finished;
+    expect(late.failures).toEqual([
+      'The coordinator stopped waiting for the windows queue to start after its queue-wait; raise its queue-wait input, or run the workflow again.',
+    ]);
+  });
+
   it("warns that the inputs of the gate do nothing through the run's artifacts", async () => {
     const coordinating = await coordinator({ tunnel: 'artifacts', auth: 'none', encrypt: 'false' });
     const working = await worker();
@@ -302,6 +329,12 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     } finally {
       vi.doUnmock('../../src/artifact-transport.js');
     }
+  });
+
+  it('fails for a queue-wait that is not a whole number of seconds', async () => {
+    const coordinating = await coordinator({ 'queue-wait': '0' }, []);
+    await coordinating.finished;
+    expect(coordinating.failures).toEqual(['Input queue-wait must be a whole number of at least 1, not "0".']);
   });
 
   it("fails for a tunnel that it does not know, and for allowed logins through the run's artifacts", async () => {

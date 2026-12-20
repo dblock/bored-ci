@@ -35,7 +35,7 @@ When the coordinator fails before it publishes the queue, such as when the `list
 
 Workers send a heartbeat every 10 seconds, which their `heartbeat` input sets. A worker that sends none within its lease, 30 seconds unless its `lease` input says otherwise, such as one that was cancelled or whose runner went away, is lost, with every [process](workers.md#processes) that it runs: the coordinator puts its unfinished tasks back at the front of the queue for the other workers, ignores any result that the lost worker reports later, and shows it as lost in the summary.
 
-When every worker that started is lost with tasks left, the coordinator waits for another worker to start until `timeout`, then fails. With `workers` set, it fails as soon as that many workers are done or lost.
+When every worker that started is lost with tasks left, the coordinator waits for another worker to start until `timeout`, which counts from when the queue's first worker started with `queue-wait`, then fails. With `workers` set, it fails as soon as that many workers are done or lost.
 
 A lost worker's tasks come back, and run while another worker still takes tasks. By default every worker exits when it finds the queue empty, so no job lasts longer than its own tasks; when a worker is lost after the others exited, its tasks do not run, and the coordinator fails and says how many. The coordinator's [`standby`](configuration.md#coordinator) input keeps workers for those tasks: with `1`, the first worker that finds the queue empty while other workers still run tasks stands by, asking again every 2 seconds until every task has a final result, so it lasts as long as the slowest worker. When it stops asking for 6 seconds, because it took tasks that came back or was lost, the next worker to find the queue empty stands by. The number of workers keeps them all. A worker with a task of its own that is being retried waits whatever `standby` is, since it may run the task again and fails with it.
 
@@ -48,6 +48,10 @@ The coordinator succeeds once every task has a final result and every worker tha
 ## Timeouts
 
 The coordinator fails when the workers have not finished within `timeout` seconds, saying how many workers finished and how many tasks completed. It then stops the tunnel, so workers that are still running lose the queue and fail. A worker that starts after that, for a queue that the coordinator never heard from, fails saying that the coordinator timed out. Free Pinggy tunnels close after 60 minutes whatever the `timeout`; see [Pinggy](tunnels/pinggy.md).
+
+`timeout` counts from when the coordinator starts, so the time that workers wait for a runner is part of it. When runners are scarce, such as the few macOS jobs that an account runs at once, set `queue-wait`, in seconds, to how long the coordinator may wait for the first worker of each queue to start. With `queue-wait`, `timeout` counts for each queue from when its first worker starts, so a queue that waits for a runner still gets all of it, and a worker that hangs still fails the run after `timeout`. It does not cover the other workers of a queue: with `workers` set, a worker that starts later than `timeout` after the first can still fail the run.
+
+The coordinator stops waiting for queues after `queue-wait` seconds. With `queues` set, it fails when it has not heard from that many queues, and a run takes at most `queue-wait` plus `timeout`. Queues that already started still get their `timeout`. The coordinator then refuses queues that ask, and workers that start later fail at once and say that `queue-wait` ran out. Without `queues`, `queue-wait` only bounds the wait for the first queue, and every queue that joins after that gets its own `timeout`, so a run can take longer. Without `queue-wait`, nothing changes.
 
 ## Running Jobs Again
 
