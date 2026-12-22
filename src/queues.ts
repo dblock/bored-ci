@@ -25,6 +25,12 @@ export interface QueuesOptions<T extends Opened> {
   open: (name: string) => Promise<T>;
   // The number of queues to wait for. Without it, the coordinator waits for the queues it hears from.
   expected?: number;
+  // The queues that passed in an earlier attempt of the run, which a rerun of only the failed jobs does not run again.
+  // It waits only for those of them that start again.
+  finishedBefore?: ReadonlySet<string>;
+  // When it waits for fewer queues than it expects, how long the others may still join, since every job may rerun.
+  // Counts from its start. It is the wait, or a minute without one.
+  graceMs?: number;
   // The number of tasks in each queue.
   tasks: number;
   timeoutMs: number;
@@ -68,16 +74,19 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
     unnamed,
     open,
     expected,
+    finishedBefore = new Set<string>(),
     tasks,
     timeoutMs,
     waitMs,
+    graceMs = waitMs ?? 60_000,
     onWaitOver,
     pollMs = 1_000,
     signalSeconds,
     caughtUp,
     log,
   } = options;
-  const deadline = Date.now() + (waitMs ?? timeoutMs);
+  const started = Date.now();
+  const deadline = started + (waitMs ?? timeoutMs);
   const running = new Map<string | undefined, Running<T>>();
   const start = (name: string | undefined, opened: T, limitMs?: number): Running<T> => {
     const entry: Running<T> = {
@@ -102,6 +111,12 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
       if (outcome === undefined) throw error;
       return { ...(name === undefined ? {} : { name }), opened, outcome };
     });
+  // How many queues it waits to hear from: all but those that passed before and have not started again.
+  const required = (): number => {
+    if (expected === undefined) return 1;
+    const absent = [...finishedBefore].filter((name) => !running.has(name === '' ? undefined : name)).length;
+    return Math.max(expected - absent, 1);
+  };
   // Fills and starts each queue that workers asked for and the coordinator has yet to hear of.
   const admit = async () => {
     for (const name of await registry.joined()) {
@@ -121,8 +136,12 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
     const failed = entries.find((entry) => entry.error !== undefined);
     if (failed) throw failed.error;
     const named = entries.filter((entry) => entry.name !== undefined).length;
-    const enough = entries.length >= (expected ?? 1);
-    if (enough && entries.every((entry) => entry.outcome) && (await registry.finish(named))) return { held: held() };
+    const enough = entries.length >= required();
+    // With fewer queues to wait for, it first gives the others time to start, in case every job reruns.
+    const settled = required() >= (expected ?? 1) || Date.now() >= started + graceMs;
+    if (enough && settled && entries.every((entry) => entry.outcome) && (await registry.finish(named))) {
+      return { held: held() };
+    }
     // Once it has heard from every queue that it expects, each queue's own timeout bounds the rest.
     if (Date.now() >= deadline && (waitMs === undefined || !enough)) {
       // Without any queue, the one of workers that name none says what it waited for.
@@ -140,9 +159,9 @@ export async function coordinateQueues<T extends Opened>(options: QueuesOptions<
       await registry.finish(named()).catch(() => false);
       return {
         held: held(),
-        ...(all.length < (expected ?? 1)
+        ...(all.length < required()
           ? {
-              missing: `Timed out having heard from ${all.length} of ${expected} queue(s).`,
+              missing: `Timed out having heard from ${all.length} of ${required()} queue(s).`,
               ...(waitMs === undefined ? {} : { waited: true }),
             }
           : {}),

@@ -27,7 +27,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(working.secrets).toEqual(coordinating.secrets);
     expect(published('bored-ci-endpoint-1')).toMatchObject({ auth: 'key', store: 'valkey', protocol: '1' });
     expect(published('bored-ci-endpoint-1').cert).toMatch(/^-----BEGIN CERTIFICATE-----/);
-    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [''] });
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [''], passed: true });
     expect(published('bored-ci-results-1')).toMatchObject({
       total: 3,
       results: { a: 'passed', b: 'passed', c: 'passed' },
@@ -57,7 +57,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     // The name input is only a label once the id input is set.
     expect(coordinating.summary.join('')).toContain('## bored-ci: Tests linux');
     expect(coordinating.summary.join('')).toContain('Settings: 1 worker(s), batch 3, retries 1, bail 0, standby 0.');
-    expect(published('ci-done-1')).toEqual({ done: true, queues: ['linux'] });
+    expect(published('ci-done-1')).toEqual({ done: true, queues: ['linux'], passed: true });
     expect(published('ci-linux-results-1')).toMatchObject({ total: 3 });
     expect(other.failures).toEqual([
       'The coordinator has as many queues as its queues input says, linux, so it has none for windows.',
@@ -127,7 +127,11 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(coordinating.failures).toEqual(['Timed out with 0 of 0 worker(s) finished and 0 of 2 task(s) completed.']);
     expect(working.failures).toEqual(['The Actions cache holds no key where the host saved one for this run.']);
     expect(await ran()).toEqual([]);
-    expect(actions.artifacts.artifacts.has('bored-ci-done-1')).toBe(false);
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [], passed: false });
+    // A later worker goes on to connect, since no queue finished and none was given up on.
+    const late = await worker();
+    await late.finished;
+    expect(late.failures).toEqual(working.failures);
   });
 
   it('publishes the commit, repository and ref of its run for workers outside it', async () => {
@@ -251,7 +255,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(coordinating.warnings).toEqual([]);
     expect(working.failures).toEqual([]);
     expect(working.outputs).toEqual({ tasks: 3 });
-    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'] });
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], passed: true });
   });
 
   it('tells later workers that it timed out before it heard from every queue', async () => {
@@ -260,7 +264,7 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     await Promise.all([coordinating.finished, working.finished]);
 
     expect(coordinating.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
-    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], timedOut: true });
+    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], timedOut: true, passed: false });
     const late = await worker({ queue: 'windows' });
     await late.finished;
     expect(late.failures).toEqual([
@@ -277,7 +281,13 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     await Promise.all([coordinating.finished, working.finished]);
 
     expect(coordinating.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
-    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: ['linux'], timedOut: true, waited: true });
+    expect(published('bored-ci-done-1')).toEqual({
+      done: true,
+      queues: ['linux'],
+      timedOut: true,
+      waited: true,
+      passed: false,
+    });
     const late = await worker({ queue: 'windows' });
     await late.finished;
     expect(late.failures).toEqual([
@@ -290,12 +300,75 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     await coordinating.finished;
 
     expect(coordinating.failures).toEqual(['Timed out having heard from 0 of 2 queue(s).']);
-    expect(published('bored-ci-done-1')).toEqual({ done: true, queues: [], timedOut: true, waited: true });
+    expect(published('bored-ci-done-1')).toEqual({
+      done: true,
+      queues: [],
+      timedOut: true,
+      waited: true,
+      passed: false,
+    });
     const late = await worker({ queue: 'windows' });
     await late.finished;
     expect(late.failures).toEqual([
       'The coordinator stopped waiting for the windows queue to start after its queue-wait; raise its queue-wait input, or run the workflow again.',
     ]);
+  });
+
+  it('waits only for the queues that did not finish in the attempt before, on a rerun of the failed jobs', async () => {
+    const first = await coordinator({ queues: '2', timeout: '3' });
+    const linux = await worker({ queue: 'linux' });
+    await Promise.all([first.finished, linux.finished]);
+    expect(first.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
+
+    vi.stubEnv('GITHUB_RUN_ATTEMPT', '2');
+    const again = await coordinator({ queues: '2', timeout: '600' });
+    const windows = await worker({ queue: 'windows' });
+    await windows.finished;
+    // Only the clock moves on, past the minute that it keeps the registry open for queues that start again.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61_000 });
+    try {
+      await again.finished;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(again.failures).toEqual([]);
+    expect(again.lines).toContain(
+      'Passed in an earlier attempt of this run: linux. This coordinator waits for 1 other queue(s), and for any of those that start again.',
+    );
+    expect(published('bored-ci-done-2')).toEqual({ done: true, queues: ['windows'], passed: true });
+  });
+
+  it('names the queue of workers that name none among those that passed in the attempt before', async () => {
+    const first = await coordinator({ queues: '2', timeout: '3' });
+    const unnamed = await worker();
+    await Promise.all([first.finished, unnamed.finished]);
+
+    vi.stubEnv('GITHUB_RUN_ATTEMPT', '2');
+    const again = await coordinator({ queues: '2', timeout: '600' });
+    const both = [await worker(), await worker({ queue: 'windows' })];
+    await Promise.all([again.finished, ...both.map(({ finished }) => finished)]);
+
+    expect(again.failures).toEqual([]);
+    expect(again.lines).toContain(
+      'Passed in an earlier attempt of this run: the queue of workers that name none. This coordinator waits for 1 other queue(s), and for any of those that start again.',
+    );
+  });
+
+  it('waits for every queue after a coordinator that passed, since every job reruns', async () => {
+    const first = await coordinator({ queues: '2' });
+    const passed = [await worker({ queue: 'linux' }), await worker({ queue: 'windows' })];
+    await Promise.all([first.finished, ...passed.map(({ finished }) => finished)]);
+    expect(first.failures).toEqual([]);
+
+    vi.stubEnv('GITHUB_RUN_ATTEMPT', '2');
+    // Without windows it times out, rather than finish with linux after its queue-wait.
+    const again = await coordinator({ queues: '2', 'queue-wait': '5' });
+    const linux = await worker({ queue: 'linux' });
+    await Promise.all([again.finished, linux.finished]);
+
+    expect(again.failures).toEqual(['Timed out having heard from 1 of 2 queue(s).']);
+    expect(again.lines.join('\n')).not.toContain('Passed in an earlier attempt');
   });
 
   it("warns that the inputs of the gate do nothing through the run's artifacts", async () => {

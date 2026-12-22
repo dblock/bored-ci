@@ -35,7 +35,7 @@ describe('the worker action', { timeout: 60_000 }, () => {
     const other = await worker({ queue: 'windows' });
     await other.finished;
     expect(other.failures).toEqual([
-      "The coordinator finished without the windows queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.",
+      "The coordinator finished without the windows queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues, or, on a rerun, its queue-wait input to a longer wait.",
     ]);
     expect(await ran()).toHaveLength(3);
   });
@@ -104,6 +104,26 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect(again.outputs).toEqual({ tasks: 1 });
     expect(again.failures).toEqual(['1 task(s) failed: fail-b.']);
     expect((await ran()).filter((task) => task === 'fail-b')).toHaveLength(2);
+  });
+
+  it('waits for the next coordinator, past replay, when the last one failed', async () => {
+    // Its task never runs, so it times out, and publishes that it failed.
+    const first = await coordinator({ queues: '2', timeout: '1' }, ['a']);
+    await first.finished;
+
+    vi.stubEnv('GITHUB_RUN_ATTEMPT', '2');
+    // Attempt 1 has no results of this queue to replay, so give it some.
+    actions.artifacts.artifacts.set('bored-ci-linux-results-1', {
+      id: 9_999,
+      files: new Map([['results.json', '{"total":1,"workers":[],"results":{"a":"failed"}}']]),
+    });
+    const working = await worker({ queue: 'linux', replay: '0' });
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const second = await coordinator({ queues: '1' }, ['b']);
+    await Promise.all([second.finished, working.finished]);
+
+    expect(working.failures).toEqual([]);
+    expect(await ran()).toEqual(['b']);
   });
 
   it('sends heartbeats within the lease that its inputs set', async () => {
@@ -199,7 +219,7 @@ describe('the worker action', { timeout: 60_000 }, () => {
     await working.finished;
 
     expect(working.failures).toEqual([
-      "The coordinator finished without the linux queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.",
+      "The coordinator finished without the linux queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues, or, on a rerun, its queue-wait input to a longer wait.",
     ]);
     // Another worker runs the queue, so that the coordinator finishes.
     const other = await worker({ queue: 'linux' });

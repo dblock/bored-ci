@@ -4,10 +4,12 @@ import {
   finishedQueues,
   discoverEndpoint,
   doneArtifactName,
+  resultsArtifactName,
   publishDone,
   publishWaited,
   waitedOut,
   previousResults,
+  queuesFinishedBefore,
   publishResults,
   type Results,
 } from '../src/endpoint.js';
@@ -37,7 +39,8 @@ describe('publishDone and finishedQueues', () => {
     expect(await finishedQueues('done', artifacts.client())).toEqual({ queues: [''], timedOut: false, waited: false });
     expect(await finishedQueues('other', artifacts.client())).toBeUndefined();
     expect(doneArtifactName('done', '2')).toBe('done-done-2');
-    expect(artifacts.retention).toEqual([1]);
+    // As long as the repository keeps artifacts, for a coordinator that runs again days later.
+    expect(artifacts.retention).toEqual([undefined]);
   });
 
   it('count as not done when the artifact service fails', async () => {
@@ -45,6 +48,90 @@ describe('publishDone and finishedQueues', () => {
     await publishDone('done', [''], {}, artifacts.client());
     artifacts.failures = 1;
     expect(await finishedQueues('done', artifacts.client())).toBeUndefined();
+  });
+});
+
+describe('queuesFinishedBefore', () => {
+  // The artifacts of a run, by attempt: the queues that it says are done, and the results of each task of each queue.
+  const run = (attempts: { done?: unknown; passed?: boolean; results?: Record<string, string[]> }[]) => {
+    const artifacts = new MemoryArtifacts();
+    let id = 0;
+    const add = (name: string, file: string, content: unknown) =>
+      artifacts.artifacts.set(name, { id: ++id, files: new Map([[file, JSON.stringify(content)]]) });
+    attempts.forEach(({ done, passed, results = {} }, index) => {
+      const attempt = String(index + 1);
+      if (done !== undefined)
+        add(doneArtifactName('run', attempt), 'endpoint.json', { done: true, queues: done, passed });
+      for (const [queue, tasks] of Object.entries(results)) {
+        const key = queue === '' ? 'run' : `run-${queue}`;
+        add(resultsArtifactName(key, attempt), 'results.json', { results: Object.fromEntries(tasks.entries()) });
+      }
+    });
+    const lines: string[] = [];
+    const before = async (attempt = attempts.length + 1) => [
+      ...(await queuesFinishedBefore('run', attempt, (line) => lines.push(line), artifacts.client(), 1)),
+    ];
+    return { artifacts, before, lines };
+  };
+
+  it('collects the queues that passed in earlier attempts, also with flaky tasks', async () => {
+    const { before, lines } = run([
+      {
+        done: ['linux', 'windows', 'flaky', ''],
+        results: { linux: ['passed'], windows: ['passed', 'failed'], flaky: ['passed', 'flaky'], '': ['passed'] },
+      },
+      { done: ['macos'], results: { macos: ['passed'] } },
+    ]);
+    expect(await before(1)).toEqual([]);
+    expect(await before(2)).toEqual(['', 'flaky', 'linux']);
+    expect(await before(3)).toEqual(['', 'flaky', 'linux', 'macos']);
+    expect(lines).toEqual([]);
+  });
+
+  it('goes by the latest attempt that has results for a queue', async () => {
+    const { before } = run([
+      {
+        done: ['linux', 'windows', 'macos'],
+        results: { linux: ['passed'], windows: ['passed'], macos: ['failed'] },
+      },
+      // A task of linux failed, not every task of windows ran, so it is not done, and macos passed.
+      { done: ['linux', 'macos'], results: { linux: ['failed'], windows: ['passed'], macos: ['passed'] } },
+      // An attempt whose coordinator published nothing decides nothing.
+      {},
+    ]);
+    expect(await before()).toEqual(['macos']);
+  });
+
+  it('counts only the attempts after a coordinator that passed, since every job ran again', async () => {
+    const first = { done: ['linux'], results: { linux: ['passed'] } };
+    // A task of windows failed, which does not fail the coordinator. The last attempt replayed it without one.
+    const second = { done: ['windows'], passed: true, results: { windows: ['failed'] } };
+    expect(await run([first, second, {}]).before()).toEqual([]);
+    const third = { done: ['windows'], results: { windows: ['failed'] } };
+    expect(await run([first, second, third]).before()).toEqual([]);
+    const fourth = { done: ['macos'], results: { macos: ['passed'] } };
+    expect(await run([first, second, third, fourth]).before()).toEqual(['macos']);
+  });
+
+  it('leaves out queues that it cannot read, and says so', async () => {
+    const { before, lines, artifacts } = run([{ done: ['linux'], results: { linux: ['passed'] } }]);
+    artifacts.artifacts.get(resultsArtifactName('run-linux', '1'))!.files.set('results.json', 'not JSON');
+    expect(await before()).toEqual([]);
+    expect(lines).toEqual([expect.stringContaining('Could not read run-linux-results-1: ')]);
+    artifacts.failures = 3;
+    expect(await before()).toEqual([]);
+    expect(lines.at(-1)).toBe('Could not read run-done-1: The artifact service is unavailable.');
+  });
+
+  it('tries a read again that fails', async () => {
+    const { before, lines, artifacts } = run([{ done: ['linux'], results: { linux: ['passed'] } }]);
+    artifacts.failures = 2;
+    expect(await before()).toEqual(['linux']);
+    expect(lines).toEqual([]);
+  });
+
+  it('counts no queue of a coordinator that does not say which it finished', async () => {
+    expect(await run([{ done: null, results: { linux: ['passed'] } }]).before()).toEqual([]);
   });
 });
 
@@ -237,6 +324,54 @@ describe('previousResults', () => {
     expect(lines).toEqual([]);
   });
 
+  it('takes the results of an earlier attempt when the last coordinator finished without the queue', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishResults('queue-linux', results, artifacts.client());
+    await publishDone('queue', ['linux'], { passed: false }, artifacts.client());
+    process.env.GITHUB_RUN_ATTEMPT = '2';
+    try {
+      await publishDone('queue', ['windows'], { passed: true }, artifacts.client());
+    } finally {
+      delete process.env.GITHUB_RUN_ATTEMPT;
+    }
+    const lines: string[] = [];
+    const before = (attempt: number) =>
+      previousResults('queue', attempt, (line) => lines.push(line), artifacts.client(), 'queue-linux');
+    expect(await before(3)).toEqual({ attempt: 1, results });
+    expect(lines).toEqual([expect.stringMatching(/^Could not read queue-linux-results-2: /)]);
+    // After a coordinator that failed, one runs again, so the worker waits for it.
+    expect(await before(2)).toEqual({ attempt: 1, results, coordinatorFailed: true });
+  });
+
+  it('takes no older results in which some tasks did not run', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishResults('queue', { ...results, total: 3 }, artifacts.client());
+    await publishDone('queue', [], { passed: false }, artifacts.client());
+    process.env.GITHUB_RUN_ATTEMPT = '2';
+    try {
+      await publishDone('queue', [''], { passed: true }, artifacts.client());
+    } finally {
+      delete process.env.GITHUB_RUN_ATTEMPT;
+    }
+    const lines: string[] = [];
+    expect(await previousResults('queue', 3, (line) => lines.push(line), artifacts.client())).toBeUndefined();
+    expect(lines.at(-1)).toBe('Not replaying queue-results-1, since not every task in it ran.');
+  });
+
+  it('waits for a coordinator when it cannot read whether the last one passed', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishResults('queue', results, artifacts.client());
+    await publishDone('queue', [''], { passed: true }, artifacts.client());
+    artifacts.artifacts.get('queue-done-1')!.files.set('endpoint.json', 'not JSON');
+    const lines: string[] = [];
+    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toEqual({
+      attempt: 1,
+      results,
+      coordinatorFailed: true,
+    });
+    expect(lines).toEqual([expect.stringMatching(/^Could not read queue-done-1: /)]);
+  });
+
   it('finds nothing in a first attempt or when no earlier coordinator finished', async () => {
     const artifacts = new MemoryArtifacts();
     expect(await previousResults('queue', 1, () => {}, artifacts.client())).toBeUndefined();
@@ -249,7 +384,10 @@ describe('previousResults', () => {
     await publishDone('queue', [''], {}, artifacts.client());
     const lines: string[] = [];
     expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
-    expect(lines).toEqual([expect.stringMatching(/^Could not read queue-results-1: /)]);
+    expect(lines).toEqual([
+      expect.stringMatching(/^Could not read queue-results-1: /),
+      'No earlier attempt has results of this queue. Re-run all jobs if no coordinator starts.',
+    ]);
     artifacts.failures = 1;
     lines.length = 0;
     expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
