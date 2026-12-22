@@ -135,14 +135,19 @@ async function runQueue(job: Job): Promise<void> {
     if (ran.failed.length > 0) say(`${ran.failed.length} task(s) failed: ${ran.failed.join(', ')}.`);
     return ran;
   };
-  // Re-running only failed jobs does not run a coordinator that finished again, so after a short wait for one that
+  // Re-running only failed jobs does not run a coordinator that passed again, so after a short wait for one that
   // does run, the worker replays the tasks that failed in that coordinator's attempt.
   const attempt = Number(runAttempt());
   const previous =
     attempt > 1 ? await previousResults(id, attempt, core.info, undefined, queueKey(id, group, '-')) : undefined;
   let endpoint;
   try {
-    endpoint = await discoverEndpoint(id, (previous ? replaySeconds : waitSeconds) * 1000, pollInterval, core.info);
+    endpoint = await discoverEndpoint(
+      id,
+      (previous && !previous.coordinatorFailed ? replaySeconds : waitSeconds) * 1000,
+      pollInterval,
+      core.info,
+    );
   } catch (error) {
     if (!previous || error instanceof HostFailedError) throw error;
     core.info(
@@ -157,6 +162,8 @@ async function runQueue(job: Job): Promise<void> {
   const done = async (): Promise<boolean> => {
     const finished = await finishedQueues(id);
     if (finished === undefined) return false;
+    // A coordinator that failed without finishing a queue or timing out leaves nothing to say about this one.
+    if (finished.passed === false && !finished.timedOut && finished.queues.length === 0) return false;
     if (finished.queues === EVERY_QUEUE || finished.queues.includes(group ?? '')) return true;
     throw new Error(missed(group, finished));
   };
@@ -254,7 +261,7 @@ function missed(group: string | undefined, { timedOut, waited }: Missed): string
     return 'The coordinator finished the queues that its workers named, and this worker names none; set its queue input.';
   return timedOut
     ? `The coordinator timed out before any worker of the ${group} queue started; raise its timeout input, or run the workflow again.`
-    : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues.`;
+    : `The coordinator finished without the ${group} queue, whose workers started after its other queues were done; set the coordinator's queues input to the number of queues, or, on a rerun, its queue-wait input to a longer wait.`;
 }
 
 // Asks the coordinator's registry for the queue that this worker names, with the settings it gives for it, and waits

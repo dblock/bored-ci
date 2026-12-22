@@ -12,10 +12,19 @@ import {
   publishFailure,
 } from 'actions-tunnel';
 import { ARTIFACTS, ARTIFACTS_PER_JOB, ArtifactServer, replyCapacityMs } from '../artifact-transport.js';
-import { freePort, message } from '../util.js';
+import { freePort, message, runAttempt } from '../util.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
-import { PROTOCOL, publishDone, publishResults, publishWaited, runFields, SCOPE, STORE_SERVICE } from '../endpoint.js';
+import {
+  PROTOCOL,
+  publishDone,
+  publishResults,
+  publishWaited,
+  queuesFinishedBefore,
+  runFields,
+  SCOPE,
+  STORE_SERVICE,
+} from '../endpoint.js';
 import { orderByTimings, recordTimings, splitSlowTasks, type Cache, type Log } from '../history.js';
 import {
   parseBatch,
@@ -149,15 +158,17 @@ async function conclude(
   // Workers that start after this find the queues gone, so tell them which have nothing left to do, while the
   // results upload, before the queues go away.
   const finished = results.filter(({ outcome }) => outcome.ok).map(({ name }) => name ?? '');
+  const passed = missing === undefined && finished.length === results.length;
   await Promise.all([
     ...results.map(({ name, say, results: found }) =>
       publishResults(queueKey(id, name, '-'), { ...found, phases }).catch((error: unknown) =>
         say.warning(`Could not publish the results: ${message(error)}`),
       ),
     ),
-    // Also when no queue finished but it timed out, so that a worker that starts later says why it has nothing to run.
-    finished.length > 0 || missing !== undefined
-      ? publishDone(id, finished, { timedOut: missing !== undefined, waited }).catch((error: unknown) =>
+    // Also when no queue finished, so that a worker that starts later says why it has nothing to run after a timeout, and
+    // one of a later attempt knows that this coordinator failed.
+    finished.length > 0 || !passed
+      ? publishDone(id, finished, { timedOut: missing !== undefined, waited, passed }).catch((error: unknown) =>
           core.warning(message(error)),
         )
       : undefined,
@@ -282,6 +293,15 @@ async function main(id: string, label: string | undefined): Promise<void> {
     const unnamed = await fill(undefined, first);
     const joining = (registry = await store.kind.registry(started, id, 60_000));
     if (expected !== undefined) await joining.limit(expected);
+    // A rerun of only the failed jobs does not run the jobs of the queues that passed before, so it waits for the rest.
+    const finishedBefore =
+      expected === undefined ? new Set<string>() : await queuesFinishedBefore(id, Number(runAttempt()), core.warning);
+    if (expected !== undefined && finishedBefore.size > 0) {
+      const names = [...finishedBefore].map((name) => name || 'the queue of workers that name none');
+      core.info(
+        `Passed in an earlier attempt of this run: ${names.join(', ')}. This coordinator waits for ${Math.max(expected - finishedBefore.size, 1)} other queue(s), and for any of those that start again.`,
+      );
+    }
     const extra = { ...runFields(process.env), store: store.kind.name, protocol: String(PROTOCOL) };
     if (channel) {
       const opened = await channel.opened;
@@ -342,6 +362,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
         return filled;
       },
       ...(expected === undefined ? {} : { expected }),
+      finishedBefore,
       tasks: listed.length,
       timeoutMs: timeoutSeconds * 1000,
       ...(waitSeconds === undefined ? {} : { waitMs: waitSeconds * 1000 }),

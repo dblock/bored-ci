@@ -319,6 +319,79 @@ describe('coordinateQueues', () => {
     expect(missing).toBeUndefined();
   });
 
+  it('waits for fewer queues when others finished in an earlier attempt, as for a rerun of the failed jobs', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues({
+      ...options,
+      expected: 3,
+      finishedBefore: new Set(['linux', 'windows']),
+      graceMs: 0,
+    });
+    await worker(id, 'macos');
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name, outcome }) => [name, outcome.ok])).toEqual([['macos', true]]);
+  });
+
+  it('waits for a queue that passed before and starts again, as for a rerun of every job', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues({ ...options, expected: 2, finishedBefore: new Set(['linux']) });
+    // The queue that failed starts with one that passed before, which a rerun of every job runs again.
+    await options.registry.join('macos');
+    await options.registry.join('linux');
+    await Promise.all([worker(id, 'macos'), worker(id, 'linux')]);
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name }) => name).sort()).toEqual(['linux', 'macos']);
+  });
+
+  it('waits only for the queues that start again of those that passed before', async () => {
+    const { id, options } = await coordinator();
+    const coordinating = coordinateQueues({
+      ...options,
+      expected: 3,
+      finishedBefore: new Set(['linux', 'windows']),
+      graceMs: 0,
+    });
+    // A job of linux failed although its queue passed, so it runs again, and windows does not.
+    await options.registry.join('linux');
+    await options.registry.join('macos');
+    await Promise.all([worker(id, 'linux'), worker(id, 'macos')]);
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name }) => name).sort()).toEqual(['linux', 'macos']);
+  });
+
+  it('lets queues that passed before join for as long as its wait', async () => {
+    const { id, options } = await coordinator();
+    const started = Date.now();
+    const coordinating = coordinateQueues({
+      ...options,
+      expected: 2,
+      finishedBefore: new Set(['linux']),
+      waitMs: 20_000,
+    });
+    await worker(id, 'macos');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await worker(id, 'linux');
+    const { held, missing } = await coordinating;
+    expect(missing).toBeUndefined();
+    expect(held.map(({ name }) => name).sort()).toEqual(['linux', 'macos']);
+    // Every queue that it expects is done, so it does not wait any longer.
+    expect(Date.now() - started).toBeLessThan(20_000);
+  });
+
+  it('keeps the registry open for the grace period when it waits for fewer queues, and counts the unnamed queue', async () => {
+    const { id, options } = await coordinator();
+    const started = Date.now();
+    // The queue of workers that name none finished before, and the one that failed runs alone.
+    const coordinating = coordinateQueues({ ...options, expected: 2, finishedBefore: new Set(['']), graceMs: 600 });
+    await worker(id, 'macos');
+    const { held } = await coordinating;
+    expect(Date.now() - started).toBeGreaterThanOrEqual(550);
+    expect(held.map(({ name }) => name)).toEqual(['macos']);
+  });
+
   it('times out as a coordinator with one queue does when no worker comes', async () => {
     const { options } = await coordinator();
     const unnamed = { ...options.unnamed, workers: 2 };

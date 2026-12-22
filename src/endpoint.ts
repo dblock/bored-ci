@@ -2,9 +2,9 @@ import { ArtifactNotFoundError, DefaultArtifactClient, type ArtifactClient } fro
 import { discoverChannelEndpoint, parseChannelEndpoint, type ChannelEndpoint } from 'actions-tunnel';
 import { artifactOf, downloadFile, upload } from './artifacts.js';
 import type { Phase } from './phases.js';
-import type { Summary } from './queue.js';
+import { queueKey, type Summary } from './queue.js';
 import type { Timings } from './timings.js';
-import { message } from './util.js';
+import { message, sleep } from './util.js';
 
 // The one service that the channel puts in front of the coordinator's runner: the store that holds the queue.
 export const STORE_SERVICE = 'store';
@@ -113,17 +113,27 @@ export function discoverEndpoint(
 
 // Tells workers that start later that every task has a final result and the coordinator's queues are going away:
 // the queues that workers named, and '' for the one of workers that named none. It also says whether it gave up
-// waiting for queues, rather than finishing every one that it heard from.
+// waiting for queues, rather than finishing every one that it heard from, and whether the coordinator passed. It is kept
+// as long as the results, since a coordinator that runs again days later reads both.
 export async function publishDone(
   name: string,
   queues: string[],
-  why: { timedOut?: boolean; waited?: boolean } = {},
+  why: { timedOut?: boolean; waited?: boolean; passed?: boolean } = {},
   artifacts: ArtifactClient = new DefaultArtifactClient(),
 ): Promise<void> {
   await upload(
     doneArtifactName(name),
-    { done: true, queues, ...(why.timedOut && { timedOut: true }), ...(why.waited && { waited: true }) },
+    {
+      done: true,
+      queues,
+      ...(why.timedOut && { timedOut: true }),
+      ...(why.waited && { waited: true }),
+      // Also when it failed, since done artifacts of older versions say neither.
+      ...(why.passed !== undefined && { passed: why.passed }),
+    },
     artifacts,
+    undefined,
+    null,
   );
 }
 
@@ -164,6 +174,24 @@ export interface Finished {
   timedOut: boolean;
   // Whether it was the coordinator's queue-wait that ran out.
   waited: boolean;
+  // Whether the coordinator passed, when it says.
+  passed?: boolean;
+}
+
+// Reads what a done artifact says, which is every queue when it does not say which.
+async function readDone(client: ArtifactClient, id: number): Promise<Finished> {
+  const { queues, timedOut, waited, passed } = JSON.parse(await downloadFile(client, id)) as {
+    queues?: unknown;
+    timedOut?: unknown;
+    waited?: unknown;
+    passed?: unknown;
+  };
+  return {
+    queues: Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE,
+    timedOut: timedOut === true,
+    waited: waited === true,
+    ...(typeof passed === 'boolean' && { passed }),
+  };
 }
 
 // What a coordinator that is done finished, and undefined when it has not published that it is done. Any error in
@@ -181,31 +209,95 @@ export async function finishedQueues(
     return undefined;
   }
   try {
-    const { queues, timedOut, waited } = JSON.parse(await downloadFile(client, id)) as {
-      queues?: unknown;
-      timedOut?: unknown;
-      waited?: unknown;
-    };
-    return {
-      queues: Array.isArray(queues) ? queues.map(String) : EVERY_QUEUE,
-      timedOut: timedOut === true,
-      waited: waited === true,
-    };
+    return await readDone(client, id);
   } catch {
     return { queues: EVERY_QUEUE, timedOut: false, waited: false };
   }
 }
 
-// The results of an earlier attempt whose coordinator finished, and which attempt that was.
+// The queues that passed in the attempts of this run before the given one, with '' for the one of workers that named
+// none. Their jobs do not run again when only the failed jobs do. The latest attempt with results for a queue decides,
+// since a queue that passed may fail later. A queue whose results cannot be read counts as not passed. Only the
+// attempts after the last coordinator that passed count, since it normally runs again only when every job does.
+export async function queuesFinishedBefore(
+  name: string,
+  attempt: number,
+  log: (line: string) => void,
+  client: ArtifactClient = new DefaultArtifactClient(),
+  retryDelayMs = 2_000,
+): Promise<Set<string>> {
+  // Undefined when there is no such artifact. A read that fails is tried twice more, since a queue that is not counted
+  // can leave the coordinator waiting until it times out.
+  const read = async <T>(artifact: string, parse: (id: number) => Promise<T>): Promise<T | undefined> => {
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await parse((await client.getArtifact(artifact)).artifact.id);
+      } catch (error) {
+        if (error instanceof ArtifactNotFoundError) return undefined;
+        if (tries >= 3) throw new Error(`Could not read ${artifact}: ${message(error)}`, { cause: error });
+        await sleep(retryDelayMs);
+      }
+    }
+  };
+  const attempts = Array.from({ length: Math.max(attempt - 1, 0) }, (_, index) => String(attempt - 1 - index));
+  const done = new Map<string, Finished>();
+  await Promise.all(
+    attempts.map(async (earlier) => {
+      try {
+        const found = await read(doneArtifactName(name, earlier), (id) => readDone(client, id));
+        if (found) done.set(earlier, found);
+      } catch (error) {
+        log(message(error));
+      }
+    }),
+  );
+  const last = attempts.findIndex((earlier) => done.get(earlier)?.passed);
+  const since = last === -1 ? attempts : attempts.slice(0, last);
+  const finished = (earlier: string): string[] => {
+    const queues = done.get(earlier)?.queues ?? [];
+    return queues === EVERY_QUEUE ? [] : queues;
+  };
+  const passed = async (queue: string): Promise<boolean> => {
+    const key = queueKey(name, queue === '' ? undefined : queue, '-');
+    for (const earlier of since) {
+      const found = await read(
+        resultsArtifactName(key, earlier),
+        async (id) => JSON.parse(await downloadFile(client, id, RESULTS_FILE)) as Results,
+      );
+      if (!found) continue;
+      // The done artifact leaves out a queue whose tasks did not all run. A flaky task passed when it was retried.
+      return (
+        finished(earlier).includes(queue) &&
+        Object.values(found.results).every((result) => result === 'passed' || result === 'flaky')
+      );
+    }
+    return false;
+  };
+  const queues = [...new Set(since.flatMap(finished))].sort();
+  const outcomes = await Promise.all(
+    queues.map((queue) =>
+      passed(queue).catch((error: unknown) => {
+        log(message(error));
+        return false;
+      }),
+    ),
+  );
+  return new Set(queues.filter((_, index) => outcomes[index]));
+}
+
+// The results of an earlier attempt whose coordinator finished, which attempt that was, and whether the last
+// coordinator that finished says that it failed, in which case it runs again with the failed jobs.
 export interface Previous {
   attempt: number;
   results: Results;
+  coordinatorFailed?: true;
 }
 
-// Finds the results of the latest attempt before this one whose coordinator finished. Re-running only failed jobs
-// does not run that coordinator again, so the workers that failed can replay its failed tasks. Any error counts as no
-// earlier results, so that a worker goes on to wait for a coordinator as before. The results of a queue that workers
-// name are under the key of that queue.
+// Finds the results of the latest attempt before this one whose coordinator finished with this queue. Re-running only
+// failed jobs does not run a coordinator that passed again, so the workers that failed can replay its failed tasks. A
+// queue that started too late for the last coordinator has results only in an attempt before that one. Any error counts
+// as no earlier results, so that a worker goes on to wait for a coordinator as before. The results of a queue that
+// workers name are under the key of that queue.
 export async function previousResults(
   name: string,
   attempt: number,
@@ -213,23 +305,46 @@ export async function previousResults(
   client: ArtifactClient = new DefaultArtifactClient(),
   key = name,
 ): Promise<Previous | undefined> {
+  let failed: boolean | undefined;
+  // Whether a later attempt has no results of this queue.
+  let older = false;
   for (let earlier = attempt - 1; earlier >= 1; earlier -= 1) {
+    const done = doneArtifactName(name, String(earlier));
+    let id;
     try {
-      await client.getArtifact(doneArtifactName(name, String(earlier)));
+      ({
+        artifact: { id },
+      } = await client.getArtifact(done));
     } catch (error) {
       if (error instanceof ArtifactNotFoundError) continue;
-      log(`Could not read ${doneArtifactName(name, String(earlier))}: ${message(error)}`);
+      log(`Could not read ${done}: ${message(error)}`);
       return undefined;
     }
+    // Only the last coordinator that finished says whether one runs again. When it cannot be read, the worker waits as
+    // long as for one that does, rather than replay while it may still start.
+    failed ??= await readDone(client, id).then(
+      ({ passed }) => passed === false,
+      (error: unknown) => {
+        log(`Could not read ${done}: ${message(error)}`);
+        return true;
+      },
+    );
     const artifact = resultsArtifactName(key, String(earlier));
     try {
       const { artifact: found } = await client.getArtifact(artifact);
       const results = JSON.parse(await downloadFile(client, found.id, RESULTS_FILE)) as Results;
-      return { attempt: earlier, results };
+      // Results list only the tasks that ran. Older ones that miss some would pass a worker that never ran them.
+      if (older && Object.keys(results.results).length < results.total) {
+        log(`Not replaying ${artifact}, since not every task in it ran.`);
+        return undefined;
+      }
+      return { attempt: earlier, results, ...(failed && { coordinatorFailed: true }) };
     } catch (error) {
       log(`Could not read ${artifact}: ${message(error)}`);
-      return undefined;
+      if (!(error instanceof ArtifactNotFoundError)) return undefined;
+      older = true;
     }
   }
+  if (failed === false) log('No earlier attempt has results of this queue. Re-run all jobs if no coordinator starts.');
   return undefined;
 }
