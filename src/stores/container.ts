@@ -30,24 +30,14 @@ export async function pullImage(image: string): Promise<void> {
   await docker('pull', '--quiet', image);
 }
 
-// Starts a container with its port published on a local port, a random one unless given, reachable only from this
-// machine.
-export async function startContainer(image: string, port: number, localPort?: number): Promise<Container> {
+// Starts a container with its port published on a local port that Docker chooses, reachable only from this machine.
+export async function startContainer(image: string, port: number): Promise<Container> {
   const container = `bored-ci-${randomBytes(4).toString('hex')}`;
-  await docker(
-    'run',
-    '--detach',
-    '--rm',
-    '--name',
-    container,
-    '--publish',
-    `127.0.0.1:${localPort ?? ''}:${port}`,
-    image,
-  );
+  await docker('run', '--detach', '--rm', '--name', container, '--publish', `127.0.0.1::${port}`, image);
   return {
     container,
     host: '127.0.0.1',
-    port: localPort ?? parsePort(await docker('port', container, `${port}/tcp`)),
+    port: parsePort(await docker('port', container, `${port}/tcp`)),
   };
 }
 

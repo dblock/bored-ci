@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { connect as open, createServer, type Socket } from 'node:net';
+import { connect as open, createServer, type AddressInfo, type Socket } from 'node:net';
 import { QUEUE_METHODS, REGISTRY_METHODS } from '../artifact-transport.js';
 import type {
   Batching,
@@ -51,6 +51,8 @@ export interface Served {
 }
 
 export interface WireServer {
+  // The port that it listens on.
+  port: number;
   close(): Promise<void>;
 }
 
@@ -123,6 +125,7 @@ export async function serveWire(port: number, served: Served): Promise<WireServe
     server.listen(port, '127.0.0.1', resolve);
   });
   return {
+    port: (server.address() as AddressInfo).port,
     close: () =>
       new Promise<void>((resolve) => {
         sockets.forEach((socket) => socket.destroy());

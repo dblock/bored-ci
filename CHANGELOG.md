@@ -6,6 +6,7 @@
 - [#190](https://github.com/dblock/bored-ci/pull/190): Added the `queue-wait` input, so that the wait for scarce runners does not count against `timeout`, which then counts for each queue from its first worker - [@dblock](https://github.com/dblock).
 - [#192](https://github.com/dblock/bored-ci/pull/192): With `tunnel: artifacts`, workers try again for up to two minutes when the network fails, instead of failing at once - [@dblock](https://github.com/dblock).
 - [#194](https://github.com/dblock/bored-ci/pull/194): With `queues` set, re-running only the failed jobs can pass after the coordinator failed, since it waits only for the queues that did not pass, and failed tasks can replay for longer than a day - [@dblock](https://github.com/dblock).
+- [#204](https://github.com/dblock/bored-ci/pull/204): Fixed a coordinator that failed with `docker run failed` when another process took the port chosen for its store - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.9.0 (2026/12/16)

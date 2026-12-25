@@ -27,7 +27,6 @@ import {
 } from '../src/local-worker.js';
 import { IN_PROCESS, memoryStore } from '../src/stores/index.js';
 import { connectValkey } from '../src/stores/valkey.js';
-import { freePort } from '../src/util.js';
 import { coordinate } from '../src/coordinator.js';
 import { work } from '../src/worker.js';
 import { FakeGithub, run } from './helpers/github.js';
@@ -97,11 +96,9 @@ function sshKey() {
 async function hosted(blob: Buffer, extra: Record<string, string>, memory = false) {
   // The memory store serves its queues on a port of its own, where the test store of Valkey listens on its.
   const store = memoryStore();
-  const port = memory ? await freePort() : endpoint.port;
-  if (memory) {
-    const server = await store.serve!(port);
-    closers.push(() => server.close());
-  }
+  const server = memory ? await store.serve!() : undefined;
+  if (server) closers.push(() => server.close());
+  const port = server?.port ?? endpoint.port;
   const artifacts = new MemoryArtifacts();
   const here = temporary();
   const channel: HostedChannel = hostChannel({
