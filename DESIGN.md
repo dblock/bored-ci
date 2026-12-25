@@ -12,6 +12,13 @@ With `tunnel: artifacts`, the coordinator opens no channel. It publishes an endp
 
 The endpoint artifact names the protocol that the coordinator speaks, a number that grows with every change to the calls of the queue or the keys of the store that the version before would not understand. A worker fails on a coordinator of another protocol, since the action and `bored-ci work` from npm may be of different versions. An endpoint that names none is of a coordinator that spoke protocol 1. Workers of 0.8.0 and before check nothing, so the first change of protocol must also break their reading of the endpoint.
 
+A new protocol fails every mix of versions at the start. So a change that a worker can do without does not raise it. The coordinator announces the change in its endpoint artifact instead, and a worker does the new thing only when the endpoint says so, and the old thing otherwise. A coordinator of a version before the change announces nothing, and a worker of a version before it ignores what it does not know. Both announcements so far are for `tunnel: artifacts`:
+
+- `"heartbeats": "apart"` says that the coordinator runs heartbeats that a worker uploads in artifacts of their own. Without it, a worker sends its heartbeats in order with its other calls.
+- `"copies": "once"` says that the coordinator runs a call once however many copies of it a worker uploads. Without it, a worker uploads each call once, and does not try a failed upload again.
+
+A change with no old way to fall back on raises the protocol. The change that next raises it also takes the announcements out, since every worker and coordinator of the new protocol knows them.
+
 In a later attempt without a coordinator, workers replay the failed tasks from the results of the last attempt with a done artifact and results of their queue. A worker whose queue has no such results after a coordinator that passed fails after the same short wait, and says to re-run all jobs. The done artifact says whether the coordinator passed, so after one that failed they wait as long for the next as in a first attempt; see [Running Jobs Again](docs/failures.md#running-jobs-again).
 
 ## Stores
