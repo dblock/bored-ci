@@ -136,7 +136,8 @@ async function runQueue(job: Job): Promise<void> {
     return ran;
   };
   // Re-running only failed jobs does not run a coordinator that passed again, so after a short wait for one that
-  // does run, the worker replays the tasks that failed in that coordinator's attempt.
+  // does run, the worker replays the tasks that failed in that coordinator's attempt. With no results to replay, say
+  // of a queue that started after that coordinator finished, it fails after the short wait and says to re-run all jobs.
   const attempt = Number(runAttempt());
   const previous =
     attempt > 1 ? await previousResults(id, attempt, core.info, undefined, queueKey(id, group, '-')) : undefined;
@@ -150,6 +151,12 @@ async function runQueue(job: Job): Promise<void> {
     );
   } catch (error) {
     if (!previous || error instanceof HostFailedError) throw error;
+    if (!previous.results) {
+      throw new Error(
+        `No coordinator started within ${replaySeconds} second(s) in attempt ${attempt}, and the one of attempt ${previous.attempt} passed without results of this worker's queue to replay. Re-run all jobs, or raise the replay input if a coordinator was still starting.`,
+        { cause: error },
+      );
+    }
     core.info(
       `No coordinator runs in attempt ${attempt}, so this worker replays the failed tasks of attempt ${previous.attempt}.`,
     );
