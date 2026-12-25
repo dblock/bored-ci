@@ -106,6 +106,24 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect((await ran()).filter((task) => task === 'fail-b')).toHaveLength(2);
   });
 
+  it('fails after replay, saying to re-run all jobs, when the last coordinator passed without its queue', async () => {
+    const coordinating = await coordinator({}, ['a']);
+    const working = await worker();
+    await Promise.all([coordinating.finished, working.finished]);
+
+    // A queue that started after the coordinator finished has no results, and no coordinator runs for it again.
+    vi.stubEnv('GITHUB_RUN_ATTEMPT', '2');
+    const started = Date.now();
+    const late = await worker({ queue: 'windows', replay: '1', wait: '60' });
+    await late.finished;
+
+    expect(late.lines).toContain('No earlier attempt has results of this queue.');
+    expect(late.failures).toEqual([
+      "No coordinator started within 1 second(s) in attempt 2, and the one of attempt 1 passed without results of this worker's queue to replay. Re-run all jobs, or raise the replay input if a coordinator was still starting.",
+    ]);
+    expect(Date.now() - started).toBeLessThan(30_000);
+  });
+
   it('waits for the next coordinator, past replay, when the last one failed', async () => {
     // Its task never runs, so it times out, and publishes that it failed.
     const first = await coordinator({ queues: '2', timeout: '1' }, ['a']);

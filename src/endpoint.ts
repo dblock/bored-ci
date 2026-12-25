@@ -286,18 +286,20 @@ export async function queuesFinishedBefore(
 }
 
 // The results of an earlier attempt whose coordinator finished, which attempt that was, and whether the last
-// coordinator that finished says that it failed, in which case it runs again with the failed jobs.
+// coordinator that finished says that it failed, in which case it runs again with the failed jobs. Without results,
+// the last coordinator that finished passed, in the attempt given, and no attempt has results of the queue to replay.
 export interface Previous {
   attempt: number;
-  results: Results;
+  results?: Results;
   coordinatorFailed?: true;
 }
 
 // Finds the results of the latest attempt before this one whose coordinator finished with this queue. Re-running only
 // failed jobs does not run a coordinator that passed again, so the workers that failed can replay its failed tasks. A
 // queue that started too late for the last coordinator has results only in an attempt before that one. Any error counts
-// as no earlier results, so that a worker goes on to wait for a coordinator as before. The results of a queue that
-// workers name are under the key of that queue.
+// as no earlier results, so that a worker goes on to wait for a coordinator as before. After a coordinator that passed,
+// a queue with no results to replay is said so, since no coordinator runs for it unless every job reruns. The results
+// of a queue that workers name are under the key of that queue.
 export async function previousResults(
   name: string,
   attempt: number,
@@ -306,6 +308,8 @@ export async function previousResults(
   key = name,
 ): Promise<Previous | undefined> {
   let failed: boolean | undefined;
+  // The attempt of the last coordinator that finished.
+  let last = 0;
   // Whether a later attempt has no results of this queue.
   let older = false;
   for (let earlier = attempt - 1; earlier >= 1; earlier -= 1) {
@@ -322,6 +326,7 @@ export async function previousResults(
     }
     // Only the last coordinator that finished says whether one runs again. When it cannot be read, the worker waits as
     // long as for one that does, rather than replay while it may still start.
+    last ||= earlier;
     failed ??= await readDone(client, id).then(
       ({ passed }) => passed === false,
       (error: unknown) => {
@@ -336,7 +341,7 @@ export async function previousResults(
       // Results list only the tasks that ran. Older ones that miss some would pass a worker that never ran them.
       if (older && Object.keys(results.results).length < results.total) {
         log(`Not replaying ${artifact}, since not every task in it ran.`);
-        return undefined;
+        return failed ? undefined : { attempt: last };
       }
       return { attempt: earlier, results, ...(failed && { coordinatorFailed: true }) };
     } catch (error) {
@@ -345,6 +350,7 @@ export async function previousResults(
       older = true;
     }
   }
-  if (failed === false) log('No earlier attempt has results of this queue. Re-run all jobs if no coordinator starts.');
-  return undefined;
+  if (failed !== false) return undefined;
+  log('No earlier attempt has results of this queue.');
+  return { attempt: last };
 }

@@ -12,7 +12,7 @@ With `tunnel: artifacts`, the coordinator opens no channel. It publishes an endp
 
 The endpoint artifact names the protocol that the coordinator speaks, a number that grows with every change to the calls of the queue or the keys of the store that the version before would not understand. A worker fails on a coordinator of another protocol, since the action and `bored-ci work` from npm may be of different versions. An endpoint that names none is of a coordinator that spoke protocol 1. Workers of 0.8.0 and before check nothing, so the first change of protocol must also break their reading of the endpoint.
 
-In a later attempt without a coordinator, workers replay the failed tasks from the results of the last attempt with a done artifact and results of their queue. The done artifact says whether the coordinator passed, so after one that failed they wait as long for the next as in a first attempt; see [Running Jobs Again](docs/failures.md#running-jobs-again).
+In a later attempt without a coordinator, workers replay the failed tasks from the results of the last attempt with a done artifact and results of their queue. A worker whose queue has no such results after a coordinator that passed fails after the same short wait, and says to re-run all jobs. The done artifact says whether the coordinator passed, so after one that failed they wait as long for the next as in a first attempt; see [Running Jobs Again](docs/failures.md#running-jobs-again).
 
 ## Stores
 

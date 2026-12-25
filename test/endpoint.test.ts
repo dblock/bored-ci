@@ -316,7 +316,7 @@ describe('previousResults', () => {
     });
     // The results of a queue that workers name are under its key, beside the coordinator's done artifact.
     await publishResults('queue-linux', { ...results, total: 7 }, artifacts.client());
-    expect((await previousResults('queue', 2, () => {}, artifacts.client(), 'queue-linux'))?.results.total).toBe(7);
+    expect((await previousResults('queue', 2, () => {}, artifacts.client(), 'queue-linux'))?.results?.total).toBe(7);
     expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toEqual({
       attempt: 1,
       results: { ...results, results: { a: 'failed' } },
@@ -354,8 +354,22 @@ describe('previousResults', () => {
       delete process.env.GITHUB_RUN_ATTEMPT;
     }
     const lines: string[] = [];
-    expect(await previousResults('queue', 3, (line) => lines.push(line), artifacts.client())).toBeUndefined();
+    // The last coordinator passed, in attempt 2, so none runs for this queue unless every job reruns.
+    expect(await previousResults('queue', 3, (line) => lines.push(line), artifacts.client())).toEqual({ attempt: 2 });
     expect(lines.at(-1)).toBe('Not replaying queue-results-1, since not every task in it ran.');
+  });
+
+  it('waits for a coordinator after one that failed when the older results miss tasks', async () => {
+    const artifacts = new MemoryArtifacts();
+    await publishResults('queue', { ...results, total: 3 }, artifacts.client());
+    await publishDone('queue', [], { passed: false }, artifacts.client());
+    process.env.GITHUB_RUN_ATTEMPT = '2';
+    try {
+      await publishDone('queue', [], { passed: false }, artifacts.client());
+    } finally {
+      delete process.env.GITHUB_RUN_ATTEMPT;
+    }
+    expect(await previousResults('queue', 3, () => {}, artifacts.client())).toBeUndefined();
   });
 
   it('waits for a coordinator when it cannot read whether the last one passed', async () => {
@@ -379,14 +393,14 @@ describe('previousResults', () => {
     expect(await previousResults('queue', 3, () => {}, artifacts.client())).toBeUndefined();
   });
 
-  it('finds nothing, saying why, when the artifacts cannot be read', async () => {
+  it('finds no results, saying why, when a coordinator passed without them or the artifacts cannot be read', async () => {
     const artifacts = new MemoryArtifacts();
     await publishDone('queue', [''], {}, artifacts.client());
     const lines: string[] = [];
-    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toBeUndefined();
+    expect(await previousResults('queue', 2, (line) => lines.push(line), artifacts.client())).toEqual({ attempt: 1 });
     expect(lines).toEqual([
       expect.stringMatching(/^Could not read queue-results-1: /),
-      'No earlier attempt has results of this queue. Re-run all jobs if no coordinator starts.',
+      'No earlier attempt has results of this queue.',
     ]);
     artifacts.failures = 1;
     lines.length = 0;
