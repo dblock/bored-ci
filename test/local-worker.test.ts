@@ -27,6 +27,7 @@ import {
 } from '../src/local-worker.js';
 import { IN_PROCESS, memoryStore } from '../src/stores/index.js';
 import { connectValkey } from '../src/stores/valkey.js';
+import type { Queue } from '../src/queue.js';
 import { coordinate } from '../src/coordinator.js';
 import { work } from '../src/worker.js';
 import { FakeGithub, run } from './helpers/github.js';
@@ -255,38 +256,92 @@ describe('help with a run', { timeout: 60_000 }, () => {
   });
 
   it('helps a run whose store is in the memory of its coordinator, through the gate, and goes back to its queue', async () => {
-    const { dir, sha } = repository();
-    const key = sshKey();
-    const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' }, true);
-    const record = join(temporary(), 'record');
-    const github = new FakeGithub();
-    github.runs = [run({ sha })];
-    github.artifacts.set('queue-endpoint-1', text);
-    await queue.fill(['a', 'b', 'c'], { batching: fixed(3), retries: 0 });
-    const { given, logs, controller } = options(github, {
-      key: key.file,
-      prepare: from(dir),
-      environment: { RECORD: record, PAUSE: '60' },
+    // This test timed out now and then, and its timeout said nothing of where it stopped (#199). So it gives up before
+    // its timeout does, and fails with the step that it was in and what each side logged until then.
+    const started = Date.now();
+    const steps: string[] = [];
+    const step = (name: string) => steps.push(`${Date.now() - started}ms ${name}`);
+    const said = { coordinator: [] as string[], worker: [] as string[], local: [] as string[] };
+    let held: Queue | undefined;
+    const body = async () => {
+      step('hosting the run');
+      const { dir, sha } = repository();
+      const key = sshKey();
+      const { queue, text } = await hosted(key.blob, { sha, repository: 'dblock/bored-ci' }, true);
+      held = queue;
+      const record = join(temporary(), 'record');
+      const github = new FakeGithub();
+      github.runs = [run({ sha })];
+      github.artifacts.set('queue-endpoint-1', text);
+      await queue.fill(['a', 'b', 'c'], { batching: fixed(3), retries: 0 });
+      const { given, logs, controller } = options(github, {
+        key: key.file,
+        prepare: from(dir),
+        environment: { RECORD: record, PAUSE: '60' },
+      });
+      said.local = logs;
+      step('waiting for the local worker to run the last task of its batch');
+      const helping = runLocalWorker(given);
+      await vi.waitFor(() => expect(readFileSync(record, 'utf8')).toContain('c|'), { timeout: 20_000, interval: 20 });
+      // Ctrl-C: the batch in flight is stopped and not reported, and the local worker stops sending heartbeats.
+      step('waiting for the local worker to stop');
+      controller.abort();
+      expect(await helping).toBe(0);
+      expect(logs.join('\n')).toContain('goes back to the queue when its lease ends, in about 2 seconds');
+      step('waiting for a worker of the run to run the batch that went back to the queue');
+      const coordinating = coordinate(queue, {
+        workers: 1,
+        timeoutMs: 30_000,
+        signalSeconds: 1,
+        log: (line) => said.coordinator.push(line),
+      });
+      void coordinating.then(
+        (result) => step(`the coordinator finished: ${JSON.stringify(result)}`),
+        () => undefined,
+      );
+      const ran: string[] = [];
+      await work(queue, {
+        info: { job: 'worker', runner: 'ci' },
+        run: async (batch) => (ran.push(...batch), { failed: [] }),
+        heartbeatSeconds: 30,
+        heartbeatIntervalMs: 1_000,
+        pollMs: 100,
+        log: (line) => said.worker.push(line),
+      });
+      step('waiting for the coordinator to finish');
+      expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 1 worker(s).' });
+      expect(ran).toEqual(['a', 'b', 'c']);
+      expect((await queue.summary()).workers[0]).toMatchObject({ job: 'work', status: 'lost', optional: true });
+    };
+    let timer: NodeJS.Timeout | undefined;
+    const stuck = new Promise<never>((_, fail) => {
+      timer = setTimeout(() => {
+        void (async () => {
+          // The queue may be what hangs, so its state gets a few seconds.
+          const state = await Promise.race([
+            Promise.all([held?.progress(), held?.summary()]).catch((error: unknown) => String(error)),
+            new Promise((done) => setTimeout(() => done('did not answer in 3 seconds'), 3_000)),
+          ]);
+          fail(
+            new Error(
+              [
+                'Stopped for 50 seconds. Steps:',
+                ...steps,
+                `The local worker said: ${JSON.stringify(said.local)}`,
+                `The coordinator said: ${JSON.stringify(said.coordinator)}`,
+                `The worker said: ${JSON.stringify(said.worker)}`,
+                `The queue: ${JSON.stringify(state)}`,
+              ].join('\n'),
+            ),
+          );
+        })();
+      }, 50_000);
     });
-    const helping = runLocalWorker(given);
-    await vi.waitFor(() => expect(readFileSync(record, 'utf8')).toContain('c|'), { timeout: 20_000, interval: 20 });
-    // Ctrl-C: the batch in flight is stopped and not reported, and the local worker stops sending heartbeats.
-    controller.abort();
-    expect(await helping).toBe(0);
-    expect(logs.join('\n')).toContain('goes back to the queue when its lease ends, in about 2 seconds');
-    const coordinating = coordinate(queue, { workers: 1, timeoutMs: 30_000, signalSeconds: 1, log: () => undefined });
-    const ran: string[] = [];
-    await work(queue, {
-      info: { job: 'worker', runner: 'ci' },
-      run: async (batch) => (ran.push(...batch), { failed: [] }),
-      heartbeatSeconds: 30,
-      heartbeatIntervalMs: 1_000,
-      pollMs: 100,
-      log: () => undefined,
-    });
-    expect(await coordinating).toEqual({ ok: true, message: 'Completed 3 task(s) on 1 worker(s).' });
-    expect(ran).toEqual(['a', 'b', 'c']);
-    expect((await queue.summary()).workers[0]).toMatchObject({ job: 'work', status: 'lost', optional: true });
+    try {
+      await Promise.race([body(), stuck]);
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   it('reports the tasks that failed on this machine, with their output', async () => {
