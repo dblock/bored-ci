@@ -2,7 +2,6 @@ import { createConnection, createServer, type AddressInfo, type Socket } from 'n
 import { afterEach, describe, expect, it } from 'vitest';
 import { IN_PROCESS, memoryStore } from '../src/stores/index.js';
 import { connectWire, connectWireRegistry, WireClient, type WireServer } from '../src/stores/wire.js';
-import { freePort } from '../src/util.js';
 import { work } from '../src/worker.js';
 import { fixed } from './valkey.js';
 
@@ -16,10 +15,9 @@ afterEach(async () => {
 // A memory store that serves its queues on a local port.
 async function served() {
   const store = memoryStore();
-  const port = await freePort();
-  const server: WireServer = await store.serve!(port);
+  const server: WireServer = await store.serve!();
   closing.push(() => server.close());
-  const endpoint = { host: '127.0.0.1', port };
+  const endpoint = { host: '127.0.0.1', port: server.port };
   return { store, endpoint, server };
 }
 

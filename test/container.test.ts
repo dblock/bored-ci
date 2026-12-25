@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { pullImage, startContainer, stopContainer } from '../src/stores/container.js';
-import { freePort } from '../src/util.js';
 import { STORES } from '../src/stores/index.js';
 import { fixed } from './valkey.js';
 
@@ -26,25 +25,6 @@ describe('startContainer', () => {
       await expect(stopContainer(container)).resolves.toBeUndefined();
     }
   });
-
-  it(
-    'starts a store on a local port chosen before it starts, after pulling its image',
-    { timeout: 120_000 },
-    async () => {
-      const kind = STORES.valkey!;
-      const image = `${kind.image}:${kind.tag}`;
-      const port = await freePort();
-      await pullImage(image);
-      const container = await startContainer(image, kind.port!, port);
-      try {
-        expect(container.port).toBe(port);
-        const queue = await kind.connect({ host: '127.0.0.1', port }, 'test', 30_000);
-        queue.close();
-      } finally {
-        await stopContainer(container);
-      }
-    },
-  );
 
   it('reports an image that cannot be pulled', async () => {
     await expect(pullImage('bored-ci/does-not-exist:none')).rejects.toThrow('docker pull failed');

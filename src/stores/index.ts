@@ -18,7 +18,7 @@ export interface StoreKind {
   worker(endpoint: Endpoint, name: string, timeoutMs: number): Promise<WorkerQueue>;
   workerRegistry(endpoint: Endpoint, id: string, timeoutMs: number): Promise<WorkerRegistry>;
   // Serves a store that runs no container on a local port, for the gate and the tunnel to lead to.
-  serve?(port: number): Promise<WireServer>;
+  serve?(port?: number): Promise<WireServer>;
 }
 
 // The address of a store that has none, since it is in the coordinator's process.
@@ -43,7 +43,7 @@ export function memoryStore(): StoreKind {
     registry,
     worker: connectWire,
     workerRegistry: connectWireRegistry,
-    serve: (port) =>
+    serve: (port = 0) =>
       serveWire(port, { queue: (name) => connect(IN_PROCESS, name), registry: (id) => registry(IN_PROCESS, id) }),
   };
 }

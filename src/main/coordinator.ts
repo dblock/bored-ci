@@ -4,6 +4,7 @@ import * as artifact from '@actions/artifact';
 import {
   actionsKeyCache,
   hostChannel,
+  type HostedChannel,
   parseAllow,
   parseAuth,
   parseEncrypt,
@@ -12,7 +13,8 @@ import {
   publishFailure,
 } from 'actions-tunnel';
 import { ARTIFACTS, ARTIFACTS_PER_JOB, ArtifactServer, replyCapacityMs } from '../artifact-transport.js';
-import { freePort, message, runAttempt } from '../util.js';
+import { message, runAttempt, type Endpoint } from '../util.js';
+import { forward } from '../forward.js';
 import { listTasks } from '../commands.js';
 import { parseList } from '../runners.js';
 import {
@@ -42,7 +44,6 @@ import { describeOptions, queueOptions } from '../settings.js';
 import { pullImage, startContainer, stopContainer, type Container } from '../stores/container.js';
 import { busySeconds, renderPhases, Stopwatch, type Phase } from '../phases.js';
 import { IN_PROCESS, parseStore } from '../stores/index.js';
-import type { WireServer } from '../stores/wire.js';
 import { renderSummary } from '../summary.js';
 import type { Timings } from '../timings.js';
 
@@ -197,52 +198,64 @@ async function main(id: string, label: string | undefined): Promise<void> {
     );
   }
 
-  // The store, the tunnel and the list of tasks do not wait for each other: the store listens on a port chosen before
-  // it starts, so that the gate and the tunnel can open in front of it while its image downloads and the tasks list.
+  // The store, the tunnel and the list of tasks do not wait for each other: the gate and the tunnel open in front of the
+  // store while its image downloads and the tasks list.
   let container: Container | undefined;
   let registry: Registry | undefined;
   const queues: Queue[] = [];
-  const port = await freePort();
+  // A store without an image is in this process, and starts no container. For a tunnel to lead to it, it serves its
+  // queues on a port of its own.
+  const served = tunnel && image === undefined ? await stopwatch.time('store', store.kind.serve!()) : undefined;
+  // The tunnel needs the port of the store before the container has one. A port found free and released could be taken
+  // by the time Docker binds it, so the coordinator listens on one itself, keeps it, and passes its connections on to
+  // the container once that runs.
+  const running = Promise.withResolvers<Endpoint>();
+  // A container that does not start fails the coordinator below, not here.
+  running.promise.catch(() => undefined);
+  const front = tunnel && image !== undefined ? await forward(running.promise) : undefined;
+  const port = served?.port ?? front?.port;
   // The channel decides how workers prove themselves before the store starts, so that a coordinator that requires a
   // gate and cannot have one fails at once. The gate and the tunnel open in front of the store while it starts. Through
   // the artifacts, there is no channel: only jobs of the run can upload them.
   let relay: ArtifactServer | undefined;
-  const channel = tunnel
-    ? hostChannel({
-        id,
-        auth,
-        encrypt,
-        allow,
-        tunnel,
-        services: { [STORE_SERVICE]: port },
-        scope: SCOPE,
-        keyCache: actionsKeyCache,
-        cacheAvailable: cache.available(),
-        log: core.info,
-        warn: core.warning,
-        hide: core.setSecret,
-        time: (phase, work) => stopwatch.time(phase, work),
-      })
-    : undefined;
-  // A store without an image is in this process, and starts no container. For a tunnel to lead to it, it serves its
-  // queues on the port.
-  let served: WireServer | undefined;
+  let channel: HostedChannel | undefined;
+  try {
+    channel = tunnel
+      ? hostChannel({
+          id,
+          auth,
+          encrypt,
+          allow,
+          tunnel,
+          services: { [STORE_SERVICE]: port! },
+          scope: SCOPE,
+          keyCache: actionsKeyCache,
+          cacheAvailable: cache.available(),
+          log: core.info,
+          warn: core.warning,
+          hide: core.setSecret,
+          time: (phase, work) => stopwatch.time(phase, work),
+        })
+      : undefined;
+  } catch (error) {
+    // Nothing else has started.
+    await served?.close();
+    await front?.close();
+    throw error;
+  }
   const starting =
     image === undefined
-      ? (async () => {
-          if (tunnel) served = await stopwatch.time('store', store.kind.serve!(port));
-          return undefined;
-        })()
+      ? Promise.resolve(undefined)
       : stopwatch
           .time(
             'pull',
             // An image that only this machine has cannot be pulled, and starts all the same.
             pullImage(image).catch(() => undefined),
           )
-          .then(() => stopwatch.time('store', startContainer(image, store.kind.port!, port)))
+          .then(() => stopwatch.time('store', startContainer(image, store.kind.port!)))
           .then((started) => (container = started));
   // Whichever fails first fails the coordinator; the others are cleaned up below.
-  starting.catch(() => undefined);
+  starting.then((started) => started && running.resolve(started), running.reject);
   try {
     if (list !== input) core.info(`Listing ${input.trim()} with: ${list}`);
     // Fixed batches hold as many tasks as they are told to, so only auto and time batches use timings.
@@ -393,6 +406,7 @@ async function main(id: string, label: string | undefined): Promise<void> {
     registry?.close();
     await channel?.close();
     await served?.close();
+    await front?.close();
     if (container) await stopContainer(container).catch((error: unknown) => core.warning(message(error)));
   }
 }

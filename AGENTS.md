@@ -18,6 +18,7 @@ The source:
 
 - `src/queue.ts` is the `Queue` interface, and `WorkerQueue` is the part of it that workers call.
 - `src/stores` holds the stores that implement it and the container that runs them. The memory store runs none: it keeps the queue in the coordinator's process, and `src/stores/wire.ts` serves it to workers through a tunnel, a line of JSON for each call and each answer.
+- `src/forward.ts` keeps the local port that a tunnel leads to, and passes its connections on to the store's container once Docker gave that a port. Never choose a port and release it for a service to bind later, since another process can take it.
 - `src/artifact-transport.ts` is `tunnel: artifacts`: it carries the calls of workers to the coordinator's store, and its answers back, in the run's artifacts. Every other tunnel and the channel come from the `actions-tunnel` dependency.
 - `src/plan.ts` estimates batches with the formulas of the Valkey store's `TAKE` script, by count and by time. Change both together, as tests compare them.
 - `src/timings.ts` learns task timings from a run's batches, and `src/history.ts` caches them between runs.
