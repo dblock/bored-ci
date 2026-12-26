@@ -418,6 +418,8 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
       'Input tunnel must be a kind or kind://server, not "pigeons"; the kinds are pinggy, bore. It may also be artifacts, which opens no tunnel.',
     ]);
 
+    // Another run, since GitHub lets a run upload each name once.
+    actions.artifacts = new MemoryArtifacts();
     const allowed = await coordinator({ tunnel: 'artifacts', allow: 'dblock' }, []);
     await allowed.finished;
     expect(allowed.failures).toEqual([
@@ -454,6 +456,8 @@ describe('the coordinator action', { timeout: 60_000 }, () => {
     expect(failing.failures).toEqual(['The list command exited with 3.']);
     expect(published('bored-ci-endpoint-1')).toEqual({ error: 'The list command exited with 3.' });
 
+    // Another run, since GitHub lets a run upload each name once.
+    actions.artifacts = new MemoryArtifacts();
     actions.cacheAvailable = false;
     const open = await coordinator({ auth: 'key' });
     await open.finished;

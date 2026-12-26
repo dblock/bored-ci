@@ -1092,22 +1092,34 @@ describe('the artifacts transport', { timeout: 30_000 }, () => {
   it('uploads the next copy of a call when GitHub says that its name is taken', async () => {
     const { id, artifacts, server, link, store } = transport();
     await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
-    const client = own(artifacts);
-    const upload = client.uploadArtifact.bind(client);
-    let first = true;
-    // The first copy lands, its answer is lost, and the library's own retry under the same name is refused.
-    client.uploadArtifact = async (...args) => {
-      const done = await upload(...args);
-      if (!first) return done;
-      first = false;
-      throw new Error(
-        'Failed to CreateArtifact: Received non-retryable error: Failed request: (409) Conflict: an artifact with this name already exists on the workflow run',
-      );
-    };
-    const q = new ArtifactQueue(link({ artifacts: client, retryDelayMs: 5 }), id);
+    // GitHub creates the artifact, its answer is lost, and the library's own retry under the same name is refused.
+    artifacts.lostCreates = 1;
+    const q = new ArtifactQueue(link({ retryDelayMs: 5 }), id);
     server.start();
     await expect(q.options()).resolves.toBeDefined();
     await server.stop();
+    const [taken] = [...artifacts.unfinalized];
+    expect(taken).toMatch(/-c-[0-9a-f]+-1$/);
+    expect(uploads(artifacts, id).calls).toEqual([`${taken}.1`]);
+  });
+
+  it('uploads the next copy of a call when it cannot finalize one, which leaves its name taken', async () => {
+    const { id, artifacts, server, link, store } = transport();
+    await (await store()).fill(['a'], { batching: fixed(1), retries: 0 });
+    // GitHub creates the artifact of the first two tries, which keeps their names, and lists neither.
+    artifacts.finalizeFailures = 2;
+    const q = new ArtifactQueue(link({ retryDelayMs: 5 }), id);
+    server.start();
+    expect(await q.register({ job: 'test', runner: 'runner' }, 30)).toBeDefined();
+    const [first, second] = [...artifacts.unfinalized];
+    expect(first).toMatch(/-c-[0-9a-f]+-1$/);
+    expect(second).toBe(`${first}.1`);
+    expect(uploads(artifacts, id).calls).toEqual([`${first}.2`]);
+    // The coordinator saw one copy, ran the call once, and deleted it. It cannot see the other two.
+    await vi.waitFor(() => expect([...artifacts.artifacts.keys()].filter((name) => name.includes('-c-'))).toEqual([]));
+    await server.stop();
+    expect((await (await store()).progress()).registered).toBe(1);
+    expect(artifacts.unfinalized.size).toBe(2);
   });
 
   it('uploads a call once to a coordinator that does not say it runs copies once', async () => {

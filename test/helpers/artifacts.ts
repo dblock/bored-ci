@@ -10,7 +10,30 @@ export class MemoryArtifacts {
   // The name of every artifact uploaded, deleted or not, in order, which numbers them.
   readonly uploaded: string[] = [];
 
+  // The names of artifacts that were created and not finalized. GitHub keeps such a name taken, and neither lists nor
+  // finds the artifact, so nothing can delete it either.
+  readonly unfinalized = new Set<string>();
+  // How many of the next uploads create the artifact and then fail to finalize it.
+  finalizeFailures = 0;
+  // How many of the next uploads create the artifact and lose GitHub's answer. The library then asks again under the
+  // same name by itself, and is refused, so the upload fails with that refusal.
+  lostCreates = 0;
+
   async uploadArtifact(name: string, files: string[], _root: string, options?: { retentionDays?: number }) {
+    const taken = new Error(
+      'Failed to CreateArtifact: Received non-retryable error: Failed request: (409) Conflict: an artifact with this name already exists on the workflow run',
+    );
+    if (this.artifacts.has(name) || this.unfinalized.has(name)) throw taken;
+    if (this.lostCreates > 0) {
+      this.lostCreates -= 1;
+      this.unfinalized.add(name);
+      throw taken;
+    }
+    if (this.finalizeFailures > 0) {
+      this.finalizeFailures -= 1;
+      this.unfinalized.add(name);
+      throw new Error('Failed to FinalizeArtifact: read ECONNRESET');
+    }
     const contents = new Map<string, string>();
     for (const file of files) contents.set(basename(file), await readFile(file, 'utf8'));
     const id = this.uploaded.push(name);
