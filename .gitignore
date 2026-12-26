@@ -11,3 +11,4 @@ __pycache__/
 test-results/
 blob-report/
 playwright-report/
+dump.rdb
