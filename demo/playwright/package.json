@@ -7,6 +7,6 @@
     "list": "playwright test --list --reporter=json | node list.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.1"
   }
 }
