@@ -20,11 +20,12 @@ async function validate({ run }) {
         await setTimeout(1000);
       }
     }
-    await run('npm', ['test'], { env: { VALKEY_PORT: port } });
+    // The tests take longer on a runner than the two minutes that a command of a hook gets unless it says otherwise.
+    await run('npm', ['test'], { env: { VALKEY_PORT: port }, timeout: 0 });
   } finally {
     await run('docker', ['rm', '--force', container]);
   }
-  await run('npm', ['run', 'lint']);
+  await run('npm', ['run', 'lint'], { timeout: 0 });
 }
 
 // Runs the bored-ci command from the npm package installed in a consumer; the action zip needs no check here.
