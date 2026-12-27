@@ -2,6 +2,7 @@
 
 ## 0.10.1 (Next)
 
+- [#216](https://github.com/dblock/bored-ci/pull/216): Pin GitHub Actions to commit SHAs, and have Dependabot update npm-package-release and its release workflow in one pull request - [@dblock](https://github.com/dblock).
 - Your contribution here.
 
 ## 0.10.0 (2026/12/26)
