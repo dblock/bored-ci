@@ -23,7 +23,7 @@ npm exec --offline -- npr bootstrap
    gh workflow run release.yml --field dry-run=true
    ```
 
-   The workflow comes from npm-package-release at the tag in [`release.yml`](.github/workflows/release.yml). Keep that tag and the `npm-package-release` version in `package.json` the same, since the workflow passes its flags to the installed package.
+   The workflow comes from npm-package-release at the version in [`release.yml`](.github/workflows/release.yml). Keep that version and the `npm-package-release` version in `package.json` the same, since the workflow passes its flags to the installed package. Dependabot updates them together in one pull request.
 
 3. Check the release: the `v0.1.0` and `v0` tags point at its build commit, the GitHub release has the zip and the npm package, npm serves the version, and `main` has a `## 0.1.1 (Next)` section.
 
