@@ -106,6 +106,29 @@ describe('GithubApi', () => {
     expect(elsewhere?.authorization).toBeUndefined();
   });
 
+  it('says what a job of an attempt is doing, on whichever page it is', async () => {
+    const job = (name: string, status: string, conclusion: string | null = null) => ({ name, status, conclusion });
+    const others = Array.from({ length: 100 }, (_, index) => job(`test (${index})`, 'in_progress'));
+    const jobs = '/repos/o/r/actions/runs/5/attempts/2/jobs?per_page=100';
+    const { api } = fetching({
+      [`${jobs}&page=1`]: json({ jobs: others }),
+      [`${jobs}&page=2`]: json({
+        jobs: [
+          job('Queue', 'queued'),
+          job('Held', 'waiting'),
+          job('Started', 'in_progress'),
+          job('Passed', 'completed', 'success'),
+          job('Cancelled', 'completed', 'cancelled'),
+        ],
+      }),
+    });
+    const states = ['Queue', 'Held', 'Started', 'Passed', 'Cancelled', 'Missing'].map((name) =>
+      api.jobState('o/r', 5, 2, name),
+    );
+    expect(await Promise.all(states)).toEqual(['queued', 'queued', 'started', 'started', 'failed', 'unknown']);
+    await expect(api.jobState('o/r', 6, 1, 'Queue')).rejects.toThrow('GitHub has no jobs of run 6 of o/r');
+  });
+
   it('says what GitHub did when it refuses', async () => {
     const status = (code: number) => () => new Response('', { status: code });
     const { api } = fetching({

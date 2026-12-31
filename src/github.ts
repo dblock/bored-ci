@@ -3,8 +3,8 @@ import { promisify } from 'node:util';
 import { message } from './util.js';
 
 // The little of GitHub's REST API that a person outside a run needs to find the runs of a repository and the endpoint
-// that one of them published. The token is for GitHub's API alone: it goes only to the API's address, never to a
-// redirect and never to the tunnel.
+// that one of them published, and that a worker needs to find what the coordinator's job is doing. The token is for
+// GitHub's API alone: it goes only to the API's address, never to a redirect and never to the tunnel.
 
 const run = promisify(execFile);
 
@@ -53,6 +53,18 @@ function runOf(json: RunJson, repo: string): Run {
     pulls: (json.pull_requests ?? []).map(({ number }) => number),
   };
 }
+
+// What a job of a run is doing: waiting for a runner, or for whatever else holds it back; started, or passed; or failed,
+// which includes cancelled. It is unknown when the run has no job of that name, such as one that still needs another.
+export type JobState = 'queued' | 'started' | 'failed' | 'unknown';
+
+interface JobJson {
+  name: string;
+  status: string;
+  conclusion: string | null;
+}
+
+const JOBS_PER_PAGE = 100;
 
 export interface GithubOptions {
   token: string;
@@ -144,6 +156,23 @@ export class GithubApi implements Github {
       `runs of ${repo}`,
     );
     return workflow_runs.map((json) => runOf(json, repo)).sort((first, second) => second.id - first.id);
+  }
+
+  // What the job of an attempt of a run that has this name is doing.
+  async jobState(repo: string, run: number, attempt: number, name: string): Promise<JobState> {
+    for (let page = 1; ; page += 1) {
+      const { jobs } = await this.json<{ jobs: JobJson[] }>(
+        `/repos/${repo}/actions/runs/${run}/attempts/${attempt}/jobs?per_page=${JOBS_PER_PAGE}&page=${page}`,
+        `jobs of run ${run} of ${repo}`,
+      );
+      const job = jobs.find((one) => one.name === name);
+      if (job) {
+        if (job.status === 'in_progress') return 'started';
+        if (job.status !== 'completed') return 'queued';
+        return job.conclusion === 'success' ? 'started' : 'failed';
+      }
+      if (jobs.length < JOBS_PER_PAGE) return 'unknown';
+    }
   }
 
   // The id of the artifact of a run that has this name, or nothing.

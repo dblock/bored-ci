@@ -1,9 +1,10 @@
 import * as artifact from '@actions/artifact';
 import * as core from '@actions/core';
-import { actionsKeyCache, HostFailedError, joinChannel, pollInterval, type JoinedChannel } from 'actions-tunnel';
+import { actionsKeyCache, HostFailedError, joinChannel, type JoinedChannel } from 'actions-tunnel';
 import { ARTIFACTS, ArtifactLink, ArtifactQueue, ArtifactRegistry } from '../artifact-transport.js';
 import { message, runAttempt, sleep } from '../util.js';
 import { runTasks } from '../commands.js';
+import { awaitCoordinator } from '../coordinator-job.js';
 import {
   checkProtocol,
   discoverEndpoint,
@@ -14,6 +15,7 @@ import {
   SCOPE,
   STORE_SERVICE,
 } from '../endpoint.js';
+import { GithubApi, type JobState } from '../github.js';
 import {
   adaptersDirectory,
   parseInteger,
@@ -119,6 +121,15 @@ interface Job {
   ready: Promise<void> | undefined;
 }
 
+// The coordinator's job, when the coordinator-job input names it, and how to ask GitHub what it is doing.
+function coordinatorJob(attempt: number): { name: string; state: () => Promise<JobState> } | undefined {
+  const name = core.getInput('coordinator-job');
+  if (name === '') return undefined;
+  const { GITHUB_REPOSITORY: repo = '', GITHUB_RUN_ID: run = '', GITHUB_API_URL: apiUrl } = process.env;
+  const github = new GithubApi({ token: core.getInput('github-token'), ...(apiUrl && { apiUrl }) });
+  return { name, state: () => github.jobState(repo, Number(run), attempt, name) };
+}
+
 async function runQueue(job: Job): Promise<void> {
   const { id, group, settings, waitSeconds, replaySeconds, lease, run, reproduction, processes, servers, ready } = job;
   const jobs = parseOptionalInteger('jobs', core.getInput('jobs'), 1);
@@ -143,12 +154,17 @@ async function runQueue(job: Job): Promise<void> {
     attempt > 1 ? await previousResults(id, attempt, core.info, undefined, queueKey(id, group, '-')) : undefined;
   let endpoint;
   try {
-    endpoint = await discoverEndpoint(
+    const replays = previous && !previous.coordinatorFailed;
+    const job = coordinatorJob(attempt);
+    endpoint = await awaitCoordinator({
       id,
-      (previous && !previous.coordinatorFailed ? replaySeconds : waitSeconds) * 1000,
-      pollInterval,
-      core.info,
-    );
+      discover: (timeoutMs, intervalMs, log) => discoverEndpoint(id, timeoutMs, intervalMs, log),
+      seconds: replays ? replaySeconds : waitSeconds,
+      input: replays ? 'replay' : 'wait',
+      ...(job && { job }),
+      log: core.info,
+      warn: core.warning,
+    });
   } catch (error) {
     if (!previous || error instanceof HostFailedError) throw error;
     if (!previous.results) {
