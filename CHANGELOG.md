@@ -3,6 +3,7 @@
 ## 0.10.1 (Next)
 
 - [#216](https://github.com/dblock/bored-ci/pull/216): Pin GitHub Actions to commit SHAs, and have Dependabot update npm-package-release and its release workflow in one pull request - [@dblock](https://github.com/dblock).
+- [#218](https://github.com/dblock/bored-ci/pull/218): Added the `coordinator-job` input, so that a worker does not count the time that the coordinator waits for a runner against `wait`, and fails soon after a coordinator that ended without publishing its queue - [@sferik](https://github.com/sferik).
 - Your contribution here.
 
 ## 0.10.0 (2026/12/26)

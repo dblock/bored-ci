@@ -29,7 +29,7 @@ With `bail` above `0`, workers stop taking tasks once that many tasks have faile
 
 ## Coordinator Fails to Start
 
-When the coordinator fails before it publishes the queue, such as when the `list` command fails, Docker cannot start the store, or the tunnel cannot open, it publishes its error instead, and every worker fails at once with that error rather than waiting `wait` seconds. A worker that finds no coordinator at all, such as when their `name` inputs differ, fails after `wait` seconds.
+When the coordinator fails before it publishes the queue, such as when the `list` command fails, Docker cannot start the store, or the tunnel cannot open, it publishes its error instead, and every worker fails at once with that error rather than waiting `wait` seconds. A worker that finds no coordinator at all, such as when their `name` inputs differ, fails after `wait` seconds. With `coordinator-job` set, it fails within about a minute of when that job ends without publishing anything, such as when it is cancelled.
 
 ## Lost Workers
 
@@ -52,6 +52,29 @@ The coordinator fails when the workers have not finished within `timeout` second
 `timeout` counts from when the coordinator starts, so the time that workers wait for a runner is part of it. When runners are scarce, such as the few macOS jobs that an account runs at once, set `queue-wait`, in seconds, to how long the coordinator may wait for the first worker of each queue to start. With `queue-wait`, `timeout` counts for each queue from when its first worker starts, so a queue that waits for a runner still gets all of it, and a worker that hangs still fails the run after `timeout`. It does not cover the other workers of a queue: with `workers` set, a worker that starts later than `timeout` after the first can still fail the run.
 
 The coordinator stops waiting for queues after `queue-wait` seconds. With `queues` set, it fails when it has not heard from that many queues, and a run takes at most `queue-wait` plus `timeout`. Queues that already started still get their `timeout`. The coordinator then refuses queues that ask, and workers that start later fail at once and say that `queue-wait` ran out. Without `queues`, `queue-wait` only bounds the wait for the first queue, and every queue that joins after that gets its own `timeout`, so a run can take longer. Without `queue-wait`, nothing changes.
+
+The coordinator may be the one that waits for a runner, while workers that started before it give up after `wait` seconds. Set their `coordinator-job` input to the name of the coordinator's job, and give their job the `actions: read` permission:
+
+```yaml
+jobs:
+  coordinator:
+    name: Queue
+    runs-on: ubuntu-latest
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dblock/bored-ci/worker@v0
+        with:
+          run: rspec
+          coordinator-job: Queue
+```
+
+The name is the one that the run shows: the job's `name`, or else its id, and `caller / name` for a job of a reusable workflow. Workers ask GitHub about the job once a minute until they find the coordinator, and do not count the time that it is queued. A job that still needs another one is not queued yet, so that time counts. A worker holds its runner as it waits, for as long as its job's `timeout-minutes` allows, so set that too. When the token may not read the job, the worker warns, and all the time counts, as it does without `coordinator-job`.
 
 ## Running Jobs Again
 

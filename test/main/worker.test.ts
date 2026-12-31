@@ -144,6 +144,44 @@ describe('the worker action', { timeout: 60_000 }, () => {
     expect(await ran()).toEqual(['b']);
   });
 
+  it('fails when the job that coordinator-job names ended without a coordinator, asking GitHub with its token', async () => {
+    vi.stubEnv('GITHUB_REPOSITORY', 'o/r');
+    vi.stubEnv('GITHUB_RUN_ID', '5');
+    vi.stubEnv('GITHUB_API_URL', 'https://github.example/api/v3');
+    const jobs = { jobs: [{ name: 'Queue', status: 'completed', conclusion: 'cancelled' }] };
+    const asked = vi.fn<(url: string, init: { headers: Record<string, string> }) => Promise<Response>>(() =>
+      Promise.resolve(new Response(JSON.stringify(jobs))),
+    );
+    vi.stubGlobal('fetch', asked);
+    try {
+      const working = await worker({ wait: '1', 'coordinator-job': 'Queue', 'github-token': 'secret' });
+      await working.finished;
+
+      expect(working.failures).toEqual(["The coordinator's job, Queue, ended before it published its queue."]);
+      const [url, { headers }] = asked.mock.calls[0]!;
+      expect(url).toBe('https://github.example/api/v3/repos/o/r/actions/runs/5/attempts/1/jobs?per_page=100&page=1');
+      expect(headers.Authorization).toBe('Bearer secret');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('asks GitHub about no job, and says which inputs help, when it finds no coordinator', async () => {
+    const asked = vi.fn();
+    vi.stubGlobal('fetch', asked);
+    try {
+      const working = await worker({ wait: '1' });
+      await working.finished;
+
+      expect(working.failures).toEqual([
+        expect.stringContaining('set the coordinator-job input or raise the wait input'),
+      ]);
+      expect(asked).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sends heartbeats within the lease that its inputs set', async () => {
     const coordinating = await coordinator({}, ['a']);
     // Outside GitHub Actions, the worker has no job or runner to say.
